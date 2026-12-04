@@ -56,10 +56,10 @@ abstract class GpgSignCentralPortalStagingTask @Inject constructor(
 
 plugins {
     // Newer Kotlin Gradle Plugin avoids Gradle 8.14+ deprecation warnings (and is future-proof for Gradle 10).
-    kotlin("jvm") version "2.3.0"
+    kotlin("jvm") version "2.4.20"
     // Shadow plugin (fat jar + relocation). "com.github.johnrengelman.shadow" is unmaintained.
     // We use the maintained GradleUp coordinates.
-    id("com.gradleup.shadow") version "9.4.1"
+    id("com.gradleup.shadow") version "9.6.0"
     `maven-publish`
 }
 

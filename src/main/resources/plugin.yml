@@ -21,7 +21,7 @@ softdepend:
   - floodgate
 
 libraries:
-  - org.jetbrains.kotlin:kotlin-stdlib:2.3.0
+  - org.jetbrains.kotlin:kotlin-stdlib:2.4.20
   - org.jetbrains.kotlinx:kotlinx-coroutines-core:1.11.0
   - org.incendo:cloud-paper:${cloudVersion}
   - com.google.code.gson:gson:2.14.0
