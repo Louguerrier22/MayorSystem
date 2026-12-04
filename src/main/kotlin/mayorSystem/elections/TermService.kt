@@ -110,20 +110,19 @@ class TermService(private val plugin: MayorPlugin) {
     ): String {
         val rawMayorName = mayorRawName(mayorName)
         val titledMayor = mayorDisplayName(mayorUuid, mayorName)
-        var built = raw
+        val built = raw
             .replace("%term%", termHuman.toString())
-            .replace("%mayor_name%", rawMayorName)
-            .replace("%mayor_display_name%", titledMayor)
             .replace("%title_name%", plugin.settings.titleName)
             .replace("%title_name_lower%", plugin.settings.titleNameLower())
             .replace("%title_command%", plugin.settings.titleCommand)
             .replace("%title_player_prefix%", plugin.settings.resolvedTitlePlayerPrefix())
-        if (extraPlaceholders.isNotEmpty()) {
-            extraPlaceholders.forEach { (key, value) ->
-                built = built.replace("%$key%", value)
+        return MiniMessageSafety.replaceTextPlaceholders(built) { token ->
+            when (token) {
+                "%mayor_name%" -> rawMayorName
+                "%mayor_display_name%" -> titledMayor
+                else -> extraPlaceholders[token.substring(1, token.lastIndex)]
             }
         }
-        return built
     }
 
     private fun mayorRawName(mayorName: String?): String {

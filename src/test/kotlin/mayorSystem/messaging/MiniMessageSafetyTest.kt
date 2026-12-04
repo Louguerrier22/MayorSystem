@@ -40,6 +40,20 @@ class MiniMessageSafetyTest {
     }
 
     @Test
+    fun `dynamic placeholders stay literal in tag arguments`() {
+        val inputs = mutableListOf<String>()
+        val template = "<hover:show_text:'<gold>%name%</gold>'>%name%</hover>"
+        val rendered = MiniMessageSafety.applyPlaceholderApiSafely(template) { token ->
+            inputs += token
+            "Alice"
+        }
+
+        assertEquals(listOf("%name%"), inputs)
+        assertEquals("<hover:show_text:'<gold>%name%</gold>'>Alice</hover>", rendered)
+        assertEquals("Alice", plain.serialize(mini.deserialize(rendered)))
+    }
+
+    @Test
     fun `untrusted minimessage escaping preserves literal angle brackets`() {
         val escaped = MiniMessageSafety.escapeUntrustedMiniMessage("Builder bio: <redstone> and <farmer> <")
 

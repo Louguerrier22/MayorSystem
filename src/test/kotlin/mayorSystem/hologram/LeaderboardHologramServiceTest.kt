@@ -62,14 +62,15 @@ class LeaderboardHologramServiceTest {
 
         val rendered = method.invoke(
             service,
-            "%mayorsystem_leaderboard_1_name%|%mayorsystem_leaderboard_1_display_name%",
+            "<hover:show_text:'%mayorsystem_leaderboard_1_name%'>" +
+                "%mayorsystem_leaderboard_1_name%|%mayorsystem_leaderboard_1_display_name%</hover>",
             0,
             listOf(entry to 7),
             1,
             null
         ) as String
 
-        assertEquals("Alice \\<Builder>|Citizen Alice", rendered)
+        assertEquals("<hover:show_text:'%mayorsystem_leaderboard_1_name%'>Alice \\<Builder>|Citizen Alice</hover>", rendered)
     }
 
     @Test

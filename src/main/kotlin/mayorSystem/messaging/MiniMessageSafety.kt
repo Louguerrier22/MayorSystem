@@ -1,7 +1,7 @@
 package mayorSystem.messaging
 
 object MiniMessageSafety {
-    private val papiPlaceholderRegex = Regex("%[^%\\s]+%")
+    private val placeholderRegex = Regex("%[^%\\s]+%")
     private val escapedTagRegex = Regex("\\\\<([^<>]+)>")
     private val colorTags = setOf(
         "black",
@@ -36,9 +36,30 @@ object MiniMessageSafety {
     )
 
     fun applyPlaceholderApiSafely(raw: String, resolver: (String) -> String): String =
-        papiPlaceholderRegex.replace(raw) { match ->
-            sanitizeUntrustedMiniMessage(resolver(match.value))
+        replaceTextPlaceholders(raw) { token ->
+            sanitizeUntrustedMiniMessage(resolver(token))
         }
+
+    fun replaceTextPlaceholders(template: String, replacement: (String) -> String?): String {
+        var cursor = 0
+        var inTag = false
+        var quote: Char? = null
+        var escaped = false
+        return placeholderRegex.replace(template) { match ->
+            while (cursor < match.range.first) {
+                val ch = template[cursor++]
+                when {
+                    escaped -> escaped = false
+                    ch == '\\' -> escaped = true
+                    quote != null -> if (ch == quote) quote = null
+                    inTag && (ch == '\'' || ch == '"') -> quote = ch
+                    ch == '<' -> inTag = true
+                    ch == '>' -> inTag = false
+                }
+            }
+            if (inTag || escaped) match.value else replacement(match.value) ?: match.value
+        }
+    }
 
     fun sanitizeUntrustedMiniMessage(raw: String): String =
         escapeUntrustedMiniMessage(raw)

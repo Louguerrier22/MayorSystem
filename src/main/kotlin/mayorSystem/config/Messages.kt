@@ -115,13 +115,14 @@ class Messages(private val plugin: MayorPlugin) {
         holder: ConfigHolder = this.holder
     ): String {
         var out = applyGlobalTokens(text, holder)
-        placeholders.forEach { (k, v) ->
-            val replacement = if (k in trustedMiniMessagePlaceholders) {
-                MiniMessageSafety.sanitizeTrustedFormattingMiniMessage(v)
+        out = MiniMessageSafety.replaceTextPlaceholders(out) { token ->
+            val key = token.substring(1, token.lastIndex)
+            val value = placeholders[key] ?: return@replaceTextPlaceholders null
+            if (key in trustedMiniMessagePlaceholders) {
+                MiniMessageSafety.sanitizeTrustedFormattingMiniMessage(value)
             } else {
-                MiniMessageSafety.escapeUntrustedMiniMessage(v)
+                MiniMessageSafety.escapeUntrustedMiniMessage(value)
             }
-            out = out.replace("%$k%", replacement)
         }
         out = applyPapi(sender, out)
         return out

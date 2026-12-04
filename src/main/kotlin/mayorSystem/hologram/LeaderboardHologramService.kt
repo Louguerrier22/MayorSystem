@@ -248,6 +248,7 @@ class LeaderboardHologramService(private val plugin: MayorPlugin) : Listener {
         out = out.replace("%mayorsystem_term_start%", formatInstant(times?.termStart))
         out = out.replace("%mayorsystem_term_end%", formatInstant(times?.termEnd))
 
+        val names = mutableMapOf<String, String>()
         for (i in 1..maxEntries) {
             val entry = entries.getOrNull(i - 1)
             val name = entry?.first?.lastKnownName ?: ""
@@ -256,13 +257,13 @@ class LeaderboardHologramService(private val plugin: MayorPlugin) : Listener {
             } ?: ""
             val votes = entry?.second?.toString() ?: ""
             val uuid = entry?.first?.uuid?.toString() ?: ""
-            out = out.replace("%mayorsystem_leaderboard_${i}_name%", MiniMessageSafety.escapeUntrustedMiniMessage(name))
-            out = out.replace("%mayorsystem_leaderboard_${i}_display_name%", displayName)
+            names["%mayorsystem_leaderboard_${i}_name%"] = MiniMessageSafety.escapeUntrustedMiniMessage(name)
+            names["%mayorsystem_leaderboard_${i}_display_name%"] = displayName
             out = out.replace("%mayorsystem_leaderboard_${i}_votes%", votes)
             out = out.replace("%mayorsystem_leaderboard_${i}_uuid%", uuid)
         }
 
-        return out
+        return MiniMessageSafety.replaceTextPlaceholders(out, names::get)
     }
 
     private fun resolveSwitchingYOffset(): Double {
