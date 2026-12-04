@@ -68,6 +68,7 @@ version = "1.1.9"
 
 // Capture once during configuration so task actions don't reach for Task.project at execution time.
 val pluginVersion = project.version.toString()
+val cloudVersion = "2.0.1"
 // Only bump after manually running publish-maven-central-api for the new API artifact version.
 val apiPublicationVersion = "1.1.5"
 val apiArtifactsDir = layout.buildDirectory.dir("api-libs")
@@ -125,7 +126,6 @@ dependencies {
     // Cloud v2
     // NOTE: Cloud v2 "standard" parsers live in cloud-core (transitive via cloud-paper),
     // so we DON'T need a separate cloud-parser-standard dependency.
-    val cloudVersion = "2.0.1"
     implementation(platform("org.incendo:cloud-minecraft-bom:$cloudVersion"))
     implementation("org.incendo:cloud-paper:$cloudVersion")
 
@@ -154,10 +154,10 @@ dependencies {
 tasks.processResources {
     filteringCharset = "UTF-8"
     inputs.property("pluginVersion", pluginVersion)
+    inputs.property("cloudVersion", cloudVersion)
 
-    // Allow plugin.yml to reference ${version}
     filesMatching("plugin.yml") {
-        expand("version" to pluginVersion)
+        expand("version" to pluginVersion, "cloudVersion" to cloudVersion)
     }
 }
 
@@ -217,6 +217,9 @@ val verifySpigotUploadJar = tasks.register("verifySpigotUploadJar") {
             }
             if (pluginYml.lineSequence().none { it == "version: $pluginVersion" }) {
                 throw GradleException("${jarFile.name} must declare version $pluginVersion in plugin.yml.")
+            }
+            if (pluginYml.lineSequence().none { it.trim() == "- org.incendo:cloud-paper:$cloudVersion" }) {
+                throw GradleException("${jarFile.name} must declare cloud-paper:$cloudVersion in plugin.yml.")
             }
         }
     }
