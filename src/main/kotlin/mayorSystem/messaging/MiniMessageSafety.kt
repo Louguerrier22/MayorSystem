@@ -2,6 +2,7 @@ package mayorSystem.messaging
 
 object MiniMessageSafety {
     private val placeholderRegex = Regex("%[^%\\s]+%")
+    private val simpleTag = Regex("</?[!?#]?[a-zA-Z0-9_-]+(?::[a-zA-Z0-9!?#_.,/+=-]+)*>")
     private val escapedTagRegex = Regex("\\\\<([^<>]+)>")
     private val colorTags = setOf(
         "black",
@@ -41,23 +42,28 @@ object MiniMessageSafety {
         }
 
     fun replaceTextPlaceholders(template: String, replacement: (String) -> String?): String {
+        if ('%' !in template || '\\' in template) return template
+        val tags = simpleTag.findAll(template).map { it.range }.toList()
         var cursor = 0
-        var inTag = false
-        var quote: Char? = null
-        var escaped = false
-        return placeholderRegex.replace(template) { match ->
-            while (cursor < match.range.first) {
-                val ch = template[cursor++]
-                when {
-                    escaped -> escaped = false
-                    ch == '\\' -> escaped = true
-                    quote != null -> if (ch == quote) quote = null
-                    inTag && (ch == '\'' || ch == '"') -> quote = ch
-                    ch == '<' -> inTag = true
-                    ch == '>' -> inTag = false
-                }
+        for (tag in tags) {
+            if (template.indexOf('<', cursor) != tag.first) return template
+            cursor = tag.last + 1
+        }
+        if (template.indexOf('<', cursor) >= 0) return template
+
+        fun replaceSegment(start: Int, end: Int): String =
+            placeholderRegex.replace(template.substring(start, end)) { match ->
+                replacement(match.value) ?: match.value
             }
-            if (inTag || escaped) match.value else replacement(match.value) ?: match.value
+
+        return buildString(template.length) {
+            var start = 0
+            for (tag in tags) {
+                append(replaceSegment(start, tag.first))
+                append(template, tag.first, tag.last + 1)
+                start = tag.last + 1
+            }
+            append(replaceSegment(start, template.length))
         }
     }
 

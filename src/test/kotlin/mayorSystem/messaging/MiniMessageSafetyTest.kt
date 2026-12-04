@@ -40,17 +40,23 @@ class MiniMessageSafetyTest {
     }
 
     @Test
-    fun `dynamic placeholders stay literal in tag arguments`() {
+    fun `complex or incomplete tags leave dynamic placeholders literal`() {
         val inputs = mutableListOf<String>()
-        val template = "<hover:show_text:'<gold>%name%</gold>'>%name%</hover>"
-        val rendered = MiniMessageSafety.applyPlaceholderApiSafely(template) { token ->
-            inputs += token
-            "Alice"
+        val templates = listOf(
+            "<hover:show_text:'<gold>%name%</gold>'>%name%</hover>",
+            "<gradient:%color%:gold>%name%</gradient>",
+            "<blue %name%",
+            "\\<gold> %name%"
+        )
+        for (template in templates) {
+            val rendered = MiniMessageSafety.applyPlaceholderApiSafely(template) { token ->
+                inputs += token
+                "Alice"
+            }
+            assertEquals(template, rendered)
         }
 
-        assertEquals(listOf("%name%"), inputs)
-        assertEquals("<hover:show_text:'<gold>%name%</gold>'>Alice</hover>", rendered)
-        assertEquals("Alice", plain.serialize(mini.deserialize(rendered)))
+        assertTrue(inputs.isEmpty())
     }
 
     @Test
