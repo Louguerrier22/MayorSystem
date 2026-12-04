@@ -64,7 +64,7 @@ plugins {
 }
 
 group = "mayorSystem"
-version = "1.1.9-beta"
+version = "1.1.9"
 
 // Capture once during configuration so task actions don't reach for Task.project at execution time.
 val pluginVersion = project.version.toString()
@@ -125,7 +125,7 @@ dependencies {
     // Cloud v2
     // NOTE: Cloud v2 "standard" parsers live in cloud-core (transitive via cloud-paper),
     // so we DON'T need a separate cloud-parser-standard dependency.
-    val cloudVersion = "2.0.0-beta.15"
+    val cloudVersion = "2.0.1"
     implementation(platform("org.incendo:cloud-minecraft-bom:$cloudVersion"))
     implementation("org.incendo:cloud-paper:$cloudVersion")
 
