@@ -188,19 +188,18 @@ class GuiManager(private val plugin: MayorPlugin) : Listener {
         // Normal menus
         val data = open[top]
         if (data != null) {
+            e.isCancelled = true
             if (who.uniqueId != data.viewer) return
             if (!isFingerprintValid(who, data.permFingerprint, data.permFingerprintScope)) {
-                e.isCancelled = true
                 open.remove(top)
                 plugin.server.scheduler.runTask(plugin, Runnable {
-                    if (!who.isOnline) return@Runnable
+                    if (!who.isOnline || who.openInventory.topInventory != top) return@Runnable
                     who.updateInventory()
                     denyNoPermission(who, close = true)
                 })
                 return
             }
 
-            e.isCancelled = true
             val slot = e.rawSlot
             if (slot < 0 || slot >= top.size) return
 
@@ -222,6 +221,13 @@ class GuiManager(private val plugin: MayorPlugin) : Listener {
             val menuName = data.menu::class.java.simpleName
             plugin.server.scheduler.runTask(plugin, Runnable {
                 if (!who.isOnline) return@Runnable
+                if (open[top] !== data || who.openInventory.topInventory != top) return@Runnable
+                if (!isFingerprintValid(who, data.permFingerprint, data.permFingerprintScope)) {
+                    open.remove(top)
+                    denyNoPermission(who, close = true)
+                    return@Runnable
+                }
+                if (data.menu.buttonAt(slot) !== btn) return@Runnable
                 try {
                     who.updateInventory()
                     btn.onClick(who, click)
@@ -236,9 +242,9 @@ class GuiManager(private val plugin: MayorPlugin) : Listener {
 
         // Anvil prompts
         val prompt = openAnvil[top] ?: return
+        e.isCancelled = true
         if (who.uniqueId != prompt.viewer) return
         if (!isFingerprintValid(who, prompt.permFingerprint, prompt.permFingerprintScope)) {
-            e.isCancelled = true
             prompt.completed = true
             openAnvil.remove(top)
             runCatching { prompt.onResult(who, null) }
@@ -246,8 +252,6 @@ class GuiManager(private val plugin: MayorPlugin) : Listener {
             denyNoPermission(who, close = true)
             return
         }
-
-        e.isCancelled = true
 
         // Confirm by clicking the output slot.
         if (e.rawSlot != 2) return
@@ -274,19 +278,7 @@ class GuiManager(private val plugin: MayorPlugin) : Listener {
     @EventHandler(priority = EventPriority.HIGHEST)
     fun onDrag(e: InventoryDragEvent) {
         val top = e.view.topInventory
-        val who = e.whoClicked as? Player ?: return
-
-        val menu = open[top]
-        if (menu != null) {
-            if (who.uniqueId != menu.viewer) return
-            if (e.rawSlots.any { it >= 0 && it < top.size }) {
-                e.isCancelled = true
-            }
-            return
-        }
-
-        val prompt = openAnvil[top] ?: return
-        if (who.uniqueId != prompt.viewer) return
+        if (open[top] == null && openAnvil[top] == null) return
         if (e.rawSlots.any { it >= 0 && it < top.size }) {
             e.isCancelled = true
         }

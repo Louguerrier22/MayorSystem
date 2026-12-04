@@ -13,6 +13,7 @@ import java.io.OutputStream
 import java.net.HttpURLConnection
 import java.net.URI
 import java.nio.charset.StandardCharsets
+import java.nio.file.AtomicMoveNotSupportedException
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import java.time.Duration
@@ -248,18 +249,18 @@ class SkinService(private val plugin: MayorPlugin) {
         gson.toJson(cache.mapKeys { it.key.toString() })
 
     private fun writeSnapshot(snapshot: String) {
-        cacheFile.parentFile?.let { if (!it.exists()) it.mkdirs() }
-        val tmp = File(cacheFile.parentFile ?: plugin.dataFolder, cacheFile.name + ".tmp")
-        Files.writeString(tmp.toPath(), snapshot, StandardCharsets.UTF_8)
+        val target = cacheFile.toPath()
+        val directory = Files.createDirectories(target.parent)
+        val tmp = Files.createTempFile(directory, cacheFile.name, ".tmp")
         try {
-            Files.move(
-                tmp.toPath(),
-                cacheFile.toPath(),
-                StandardCopyOption.REPLACE_EXISTING,
-                StandardCopyOption.ATOMIC_MOVE
-            )
-        } catch (_: Throwable) {
-            Files.move(tmp.toPath(), cacheFile.toPath(), StandardCopyOption.REPLACE_EXISTING)
+            Files.writeString(tmp, snapshot, StandardCharsets.UTF_8)
+            try {
+                Files.move(tmp, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
+            } catch (_: AtomicMoveNotSupportedException) {
+                Files.move(tmp, target, StandardCopyOption.REPLACE_EXISTING)
+            }
+        } finally {
+            Files.deleteIfExists(tmp)
         }
     }
 

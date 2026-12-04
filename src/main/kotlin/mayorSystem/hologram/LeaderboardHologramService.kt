@@ -3,6 +3,7 @@ package mayorSystem.hologram
 import mayorSystem.MayorPlugin
 import mayorSystem.data.CandidateEntry
 import mayorSystem.elections.TermTimes
+import mayorSystem.messaging.MiniMessageSafety
 import mayorSystem.showcase.ShowcaseMode
 import mayorSystem.util.LeaderboardLimits
 import mayorSystem.util.loggedTask
@@ -255,7 +256,7 @@ class LeaderboardHologramService(private val plugin: MayorPlugin) : Listener {
             } ?: ""
             val votes = entry?.second?.toString() ?: ""
             val uuid = entry?.first?.uuid?.toString() ?: ""
-            out = out.replace("%mayorsystem_leaderboard_${i}_name%", name)
+            out = out.replace("%mayorsystem_leaderboard_${i}_name%", MiniMessageSafety.escapeUntrustedMiniMessage(name))
             out = out.replace("%mayorsystem_leaderboard_${i}_display_name%", displayName)
             out = out.replace("%mayorsystem_leaderboard_${i}_votes%", votes)
             out = out.replace("%mayorsystem_leaderboard_${i}_uuid%", uuid)

@@ -42,7 +42,7 @@ class LeaderboardHologramServiceTest {
     fun `leaderboard hologram placeholders support display names`() {
         val plugin = mockPlugin()
         val uuid = UUID.fromString("00000000-0000-0000-0000-000000000123")
-        val entry = CandidateEntry(uuid, "Alice", CandidateStatus.ACTIVE)
+        val entry = CandidateEntry(uuid, "Alice <Builder>", CandidateStatus.ACTIVE)
         val service = LeaderboardHologramService(plugin)
         val online = mockk<org.bukkit.entity.Player>(relaxed = true)
         val displayNames = PlayerDisplayNameService(plugin, NoDisplayRewardTagResolver)
@@ -69,7 +69,7 @@ class LeaderboardHologramServiceTest {
             null
         ) as String
 
-        assertEquals("Alice|Citizen Alice", rendered)
+        assertEquals("Alice \\<Builder>|Citizen Alice", rendered)
     }
 
     @Test
