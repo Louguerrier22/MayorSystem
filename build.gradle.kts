@@ -153,6 +153,7 @@ dependencies {
 
 tasks.processResources {
     filteringCharset = "UTF-8"
+    inputs.property("pluginVersion", pluginVersion)
 
     // Allow plugin.yml to reference ${version}
     filesMatching("plugin.yml") {
@@ -214,8 +215,8 @@ val verifySpigotUploadJar = tasks.register("verifySpigotUploadJar") {
             if (!hasMainClass) {
                 throw GradleException("${jarFile.name} is missing mayorSystem/MayorPlugin.class; it is not the server plugin jar.")
             }
-            if ("\${version}" in pluginYml) {
-                throw GradleException("${jarFile.name} contains an unexpanded plugin.yml version placeholder.")
+            if (pluginYml.lineSequence().none { it == "version: $pluginVersion" }) {
+                throw GradleException("${jarFile.name} must declare version $pluginVersion in plugin.yml.")
             }
         }
     }
