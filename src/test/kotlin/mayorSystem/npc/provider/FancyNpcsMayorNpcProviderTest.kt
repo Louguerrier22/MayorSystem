@@ -11,8 +11,9 @@ import mayorSystem.npc.MayorNpcService
 import org.bukkit.configuration.file.YamlConfiguration
 import org.bukkit.entity.Player
 import kotlin.test.Test
-import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 class FancyNpcsMayorNpcProviderTest {
@@ -42,25 +43,37 @@ class FancyNpcsMayorNpcProviderTest {
     }
 
     @Test
-    fun `persisted npc purge targets only matching FancyNpcs npc sections`() {
+    fun `npc lookup requires the recorded id even when another npc has matching display text`() {
         val provider = FancyNpcsMayorNpcProvider()
-        val yaml = YamlConfiguration().apply {
-            set("npcs.mayor-id.name", "mayorsystem_mayor_npc")
-            set("npcs.mayor-id.displayName", "<gold>President Warhero</gold>")
-            set("npcs.other-id.name", "shopkeeper")
-            set("npcs.other-id.displayName", "<gold>President Warhero</gold>")
+        val config = YamlConfiguration().apply {
+            set("npc.mayor.fancynpcs.npc_id", "mayor-id")
         }
+        val plugin = mockk<MayorPlugin>()
+        every { plugin.config } returns config
+        FancyNpcsMayorNpcProvider::class.java.getDeclaredField("plugin").apply {
+            isAccessible = true
+            set(provider, plugin)
+        }
+        val owned = StubNpc(StubNpcData("mayor-id", "mayorsystem_mayor_npc", "Mayor"))
+        val unrelated = StubNpc(StubNpcData("other-id", "mayorsystem_mayor_npc", "mayor-id"))
         val method = FancyNpcsMayorNpcProvider::class.java.getDeclaredMethod(
-            "persistedNpcSectionPaths",
-            YamlConfiguration::class.java,
-            Set::class.java
+            "findOwnedNpc",
+            Any::class.java
         )
         method.isAccessible = true
 
-        val paths = method.invoke(provider, yaml, setOf("mayorsystem_mayor_npc", "mayor-id")) as List<*>
-
-        assertEquals(listOf("npcs.mayor-id"), paths)
+        assertNull(method.invoke(provider, StubNpcManager(unrelated)))
+        assertSame(owned, method.invoke(provider, StubNpcManager(owned)))
     }
+
+    class StubNpcManager(private val npc: StubNpc) {
+        fun getNpcById(id: String): StubNpc? = npc.takeIf { it.data.id == id }
+        fun getNpc(name: String): StubNpc? = npc.takeIf { it.data.name == name }
+    }
+
+    class StubNpc(val data: StubNpcData)
+
+    data class StubNpcData(val id: String, val name: String, val displayName: String)
 
     private class FakeFancyNpcData {
         private var callback: Consumer<Player>? = null

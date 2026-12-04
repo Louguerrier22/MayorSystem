@@ -81,7 +81,12 @@ repositories {
     maven("https://repo.papermc.io/repository/maven-public/")
     maven("https://repo.extendedclip.com/content/repositories/placeholderapi/")
     maven("https://repo.lucko.me/")
-    maven("https://repo.nexomc.com/releases")
+    maven("https://repo.nexomc.com/releases") {
+        content {
+            includeModule("com.nexomc", "nexo")
+            includeModule("team.unnamed", "creative-api")
+        }
+    }
 }
 
 java {

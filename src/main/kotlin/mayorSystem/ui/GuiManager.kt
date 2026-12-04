@@ -87,12 +87,15 @@ class GuiManager(private val plugin: MayorPlugin) : Listener {
 
     fun reopenIfViewing(viewer: UUID, menu: Menu) {
         val player = org.bukkit.Bukkit.getPlayer(viewer) ?: return
-        if (!isViewing(viewer, menu)) return
-        menu.open(player)
-    }
-
-    private fun isViewing(viewer: UUID, menu: Menu): Boolean {
-        return open.values.any { it.viewer == viewer && it.menu === menu }
+        val top = player.openInventory.topInventory
+        val data = open[top] ?: return
+        if (data.viewer != viewer || data.menu !== menu) return
+        if (!isFingerprintValid(player, data.permFingerprint, data.permFingerprintScope)) {
+            open.remove(top)
+            denyNoPermission(player, close = true)
+            return
+        }
+        open(player, menu)
     }
 
     fun open(player: Player, menu: Menu) {

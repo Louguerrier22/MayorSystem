@@ -76,13 +76,7 @@ class FancyNpcsMayorNpcProvider : MayorNpcProvider, Listener {
         registerLoadedEvent()
 
         if (!plugin.config.getBoolean("npc.mayor.enabled", false)) {
-            runWhenLoaded {
-                val removed = removeKnownNpcInstances()
-                val purged = purgePersistedNpcConfig()
-                if (removed > 0 || purged > 0) {
-                    plugin.logger.info("[MayorNPC] Cleaned up disabled FancyNpcs mayor NPC state (live=$removed, persisted=$purged).")
-                }
-            }
+            runWhenLoaded { removeOwnedNpc() }
         }
     }
 
@@ -146,7 +140,6 @@ class FancyNpcsMayorNpcProvider : MayorNpcProvider, Listener {
             val npc = getNpc()
             if (npc != null) {
                 disablePersistence(npc)
-                purgePersistedNpcConfig()
                 val locationKey = loc.stableLocationKey()
                 val locationChanged = locationKey != lastAppliedLocationKey
                 var data: Any? = null
@@ -191,7 +184,12 @@ class FancyNpcsMayorNpcProvider : MayorNpcProvider, Listener {
                 return@runWhenLoaded
             }
 
-            // Create new NPC
+            val manager = npcManager() ?: return@runWhenLoaded
+            if (lookupNpc(manager, "getNpc", npcName) != null) {
+                plugin.logger.warning("[MayorNPC] FancyNpcs already has an NPC named '$npcName' that MayorSystem does not own.")
+                return@runWhenLoaded
+            }
+
             val created = createNpc(loc, actorName) ?: return@runWhenLoaded
             registerAndSpawn(created)
             lastAppliedLocationKey = loc.stableLocationKey()
@@ -202,15 +200,11 @@ class FancyNpcsMayorNpcProvider : MayorNpcProvider, Listener {
 
     override fun remove() {
         runWhenLoaded {
-            val removed = removeKnownNpcInstances()
-            val purged = purgePersistedNpcConfig()
+            removeOwnedNpc()
             clearStoredNpcIdentity()
             lastSkinRefreshKey = null
             lastAppliedLocationKey = null
             lastIdentityRefreshKey = null
-            if (removed > 0 || purged > 0) {
-                plugin.logger.info("[MayorNPC] Removed $removed FancyNpcs mayor NPC instance(s) and $purged persisted FancyNpcs config entr${if (purged == 1) "y" else "ies"}.")
-            }
         }
     }
 
@@ -460,48 +454,24 @@ class FancyNpcsMayorNpcProvider : MayorNpcProvider, Listener {
         return p.javaClass.methods.firstOrNull { it.name == "getNpcManager" && it.parameterCount == 0 }?.invoke(p)
     }
 
-    private fun getNpc(): Any? {
-        val manager = npcManager() ?: return null
+    private fun getNpc(): Any? = npcManager()?.let(::findOwnedNpc)
 
+    private fun findOwnedNpc(manager: Any): Any? {
         val storedId = plugin.config.getString("npc.mayor.fancynpcs.npc_id")
-        val creatorUuid = plugin.config.getString("npc.mayor.creator_uuid")
-            ?.let { runCatching { UUID.fromString(it) }.getOrNull() }
+            ?.takeIf { it.isNotBlank() } ?: return null
+        val npc = lookupNpc(manager, "getNpcById", storedId)
+            ?: lookupNpc(manager, "getNpc", npcName)
+            ?: return null
+        val (id, name) = readNpcIdentity(npc) ?: return null
+        return npc.takeIf { id == storedId && name == npcName }
+    }
 
-        val byName = manager.javaClass.methods.firstOrNull {
-            it.name == "getNpc" && it.parameterCount == 1 && it.parameterTypes[0] == String::class.java
-        }
-        val byId = manager.javaClass.methods.firstOrNull {
-            it.name == "getNpcById" && it.parameterCount == 1 && it.parameterTypes[0] == String::class.java
-        }
-        val byNameCreator = manager.javaClass.methods.firstOrNull {
-            it.name == "getNpc" && it.parameterCount == 2 &&
-                it.parameterTypes[0] == String::class.java &&
-                it.parameterTypes[1] == UUID::class.java
-        }
-
-        val byNameResult = byName?.let { runCatching { it.invoke(manager, npcName) }.getOrNull() }
-        if (byNameResult != null) {
-            val unwrapped = unwrapOptional(byNameResult)
-            if (unwrapped != null) return unwrapped
-        }
-
-        if (!storedId.isNullOrBlank() && storedId != npcName) {
-            val byIdResult = byId?.let { runCatching { it.invoke(manager, storedId) }.getOrNull() }
-            if (byIdResult != null) {
-                val unwrapped = unwrapOptional(byIdResult)
-                if (unwrapped != null) return unwrapped
-            }
-        }
-
-        if (creatorUuid != null) {
-            val byNameCreatorResult = byNameCreator?.let { runCatching { it.invoke(manager, npcName, creatorUuid) }.getOrNull() }
-            if (byNameCreatorResult != null) {
-                val unwrapped = unwrapOptional(byNameCreatorResult)
-                if (unwrapped != null) return unwrapped
-            }
-        }
-
-        return null
+    private fun lookupNpc(manager: Any, methodName: String, key: String): Any? {
+        val method = manager.javaClass.methods.firstOrNull {
+            it.name == methodName && it.parameterCount == 1 && it.parameterTypes[0] == String::class.java
+        } ?: return null
+        val result = runCatching { method.invoke(manager, key) }.getOrNull() ?: return null
+        return unwrapOptional(result)
     }
 
     private fun paramAccepts(param: Class<*>, arg: Class<*>): Boolean {
@@ -646,8 +616,8 @@ class FancyNpcsMayorNpcProvider : MayorNpcProvider, Listener {
             val manager = npcManager() ?: return@runCatching
             // Pick the overload that matches the NPC instance type.
             disablePersistence(npc)
-            purgePersistedNpcConfig()
-            findSingleArgMethod(manager.javaClass, "registerNpc", npc)?.invoke(manager, npc)
+            val register = findSingleArgMethod(manager.javaClass, "registerNpc", npc) ?: return@runCatching
+            register.invoke(manager, npc)
 
             // Store ids (best-effort) to support FancyNpcs versions that only provide UUID/Int/etc lookup.
             rememberNpcLookupKeys(npc)
@@ -672,46 +642,14 @@ class FancyNpcsMayorNpcProvider : MayorNpcProvider, Listener {
         }.getOrDefault(false)
     }
 
-    private fun removeKnownNpcInstances(): Int {
-        val manager = npcManager() ?: return 0
-        val candidates = knownNpcLookupKeys()
-            .mapNotNull { lookupNpc(manager, it) }
-            .distinctBy { npcIdentityKey(it) }
-        for (npc in candidates) {
-            removeNpcInstance(manager, npc)
-        }
-        return candidates.size
-    }
-
-    private fun knownNpcLookupKeys(): List<String> =
-        listOfNotNull(
-            npcName,
-            plugin.config.getString("npc.mayor.fancynpcs.npc_id")?.trim()?.takeIf { it.isNotBlank() },
-            plugin.config.getString("npc.mayor.fancynpcs.npc_name")?.trim()?.takeIf { it.isNotBlank() }
-        ).distinct()
-
-    private fun lookupNpc(manager: Any, key: String): Any? {
-        val methods = manager.javaClass.methods.filter {
-            it.parameterCount == 1 &&
-                it.parameterTypes[0] == String::class.java &&
-                it.name in setOf("getNpc", "getNpcById")
-        }
-        for (method in methods) {
-            val raw = runCatching { method.invoke(manager, key) }.getOrNull() ?: continue
-            unwrapOptional(raw)?.let { return it }
-        }
-        return null
-    }
-
-    private fun removeNpcInstance(manager: Any, npc: Any) {
-        disablePersistence(npc)
-
-        // FancyNpcs docs have used both orders across versions, so invoke both sides idempotently.
-        tryInvoke0(npc, listOf("removeForAll", "despawnForAll", "hideForAll"))
-        findSingleArgMethod(manager.javaClass, "removeNpc", npc)?.let { method ->
-            runCatching { method.invoke(manager, npc) }
-        }
-        tryInvoke0(npc, listOf("removeForAll", "despawnForAll", "hideForAll"))
+    private fun removeOwnedNpc() {
+        val manager = npcManager() ?: return
+        val npc = findOwnedNpc(manager) ?: return
+        val remove = findSingleArgMethod(manager.javaClass, "removeNpc", npc) ?: return
+        runCatching {
+            remove.invoke(manager, npc)
+            tryInvoke0(npc, listOf("removeForAll", "despawnForAll", "hideForAll"))
+        }.onFailure { plugin.logger.warning("[MayorNPC] FancyNpcs could not remove the owned mayor NPC: ${it.message}") }
     }
 
     private fun clearStoredNpcIdentity() {
@@ -720,70 +658,7 @@ class FancyNpcsMayorNpcProvider : MayorNpcProvider, Listener {
         plugin.saveConfig()
     }
 
-    private fun purgePersistedNpcConfig(): Int {
-        val dataFolder = fancyNpcsDataFolder() ?: return 0
-        val file = File(dataFolder, "npcs.yml")
-        if (!file.isFile) return 0
 
-        val yaml = YamlConfiguration.loadConfiguration(file)
-        val keys = knownNpcLookupKeys().map { it.lowercase() }.toSet()
-        if (keys.isEmpty()) return 0
-
-        val paths = persistedNpcSectionPaths(yaml, keys)
-        if (paths.isEmpty()) return 0
-
-        for (path in paths) {
-            yaml.set(path, null)
-        }
-        runCatching { yaml.save(file) }
-            .onFailure { ex ->
-                plugin.logger.warning("[MayorNPC] Failed to purge stale FancyNpcs NPC config from ${file.path}: ${ex.message}")
-                return 0
-            }
-        return paths.size
-    }
-
-    private fun fancyNpcsDataFolder(): File? =
-        (plugin.server.pluginManager.getPlugin("FancyNpcs") ?: plugin.server.pluginManager.getPlugin("FancyNPCs"))
-            ?.dataFolder
-
-    private fun persistedNpcSectionPaths(root: YamlConfiguration, keys: Set<String>): List<String> {
-        val paths = linkedSetOf<String>()
-
-        fun consider(parentPath: String?, section: ConfigurationSection) {
-            for (key in section.getKeys(false)) {
-                val path = if (parentPath == null) key else "$parentPath.$key"
-                val child = section.getConfigurationSection(key) ?: continue
-                if (key.lowercase() in keys || sectionContainsKey(child, keys)) {
-                    paths += path
-                }
-            }
-        }
-
-        val npcs = root.getConfigurationSection("npcs")
-        if (npcs != null) {
-            consider("npcs", npcs)
-        } else {
-            // Legacy/fallback shape only; current FancyNpcs persists under "npcs.<id>".
-            consider(null, root)
-        }
-        return paths
-            .filterNot { path -> paths.any { other -> other != path && path.startsWith("$other.") } }
-            .toList()
-    }
-
-    private fun sectionContainsKey(section: ConfigurationSection, keys: Set<String>): Boolean {
-        for (path in section.getKeys(true)) {
-            val value = section.get(path)
-            val text = when (value) {
-                is String -> value
-                is Number, is Boolean -> value.toString()
-                else -> continue
-            }.trim()
-            if (text.lowercase() in keys) return true
-        }
-        return false
-    }
 
     private fun disablePersistence(npc: Any) {
         runCatching {
@@ -792,36 +667,18 @@ class FancyNpcsMayorNpcProvider : MayorNpcProvider, Listener {
         }
     }
 
-    private fun npcIdentityKey(npc: Any): String =
-        runCatching {
-            val data = npc.javaClass.methods.firstOrNull { it.name == "getData" && it.parameterCount == 0 }?.invoke(npc)
-            val id = data?.javaClass?.methods?.firstOrNull { it.name == "getId" && it.parameterCount == 0 }?.invoke(data)
-            val name = data?.javaClass?.methods?.firstOrNull { it.name == "getName" && it.parameterCount == 0 }?.invoke(data)
-            listOf(id?.toString().orEmpty(), name?.toString().orEmpty()).joinToString("|")
-        }.getOrDefault(npc.javaClass.name + "@" + System.identityHashCode(npc))
-
     private fun rememberNpcLookupKeys(npc: Any) {
-        var changed = false
-        val data = npc.javaClass.methods.firstOrNull { it.name == "getData" && it.parameterCount == 0 }?.invoke(npc)
-        if (data != null) {
-            val idMethod = data.javaClass.methods.firstOrNull { it.name == "getId" && it.parameterCount == 0 }
-            val rawId = idMethod?.let { runCatching { it.invoke(data) }.getOrNull() }
-            val id = rawId as? String
-            if (!id.isNullOrBlank()) {
-                plugin.config.set("npc.mayor.fancynpcs.npc_id", id)
-                changed = true
-            }
-
-            val nameMethod = data.javaClass.methods.firstOrNull { it.name == "getName" && it.parameterCount == 0 }
-            val rawName = nameMethod?.let { runCatching { it.invoke(data) }.getOrNull() } as? String
-            if (!rawName.isNullOrBlank() && rawName != npcName) {
-                plugin.config.set("npc.mayor.fancynpcs.npc_id", rawName)
-                changed = true
-            }
-        }
-
-        if (changed) plugin.saveConfig()
+        val (id, _) = readNpcIdentity(npc) ?: return
+        plugin.config.set("npc.mayor.fancynpcs.npc_id", id)
+        plugin.saveConfig()
     }
+
+    private fun readNpcIdentity(npc: Any): Pair<String, String>? = runCatching {
+        val data = npc.javaClass.getMethod("getData").invoke(npc) ?: return null
+        val id = data.javaClass.getMethod("getId").invoke(data)?.toString()?.takeIf { it.isNotBlank() } ?: return null
+        val name = data.javaClass.getMethod("getName").invoke(data) as? String ?: return null
+        id to name
+    }.getOrNull()
 
     private fun findSingleArgMethod(owner: Class<*>, name: String, arg: Any): Method? {
         val argClass = arg.javaClass

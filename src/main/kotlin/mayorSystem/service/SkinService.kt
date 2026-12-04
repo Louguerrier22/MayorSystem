@@ -43,6 +43,7 @@ class SkinService(private val plugin: MayorPlugin) {
     private val saveDelayTicks = plugin.config.getInt("skins.cache_save_delay_ticks", 60).coerceAtLeast(1)
     private val saveScheduled = AtomicBoolean(false)
     private val savePending = AtomicBoolean(false)
+    private val snapshotLock = Any()
 
     data class RefreshKey(val viewer: UUID, val menu: Menu)
 
@@ -220,11 +221,8 @@ class SkinService(private val plugin: MayorPlugin) {
         scheduleSave()
     }
 
-    fun flush(): Job {
-        val snapshot = snapshotCache()
-        return plugin.scope.launch(Dispatchers.IO) {
-            writeSnapshot(snapshot)
-        }
+    fun flush(): Job = plugin.scope.launch(Dispatchers.IO) {
+        saveCurrentSnapshot()
     }
 
     private fun scheduleSave() {
@@ -234,8 +232,7 @@ class SkinService(private val plugin: MayorPlugin) {
         }
         plugin.server.scheduler.runTaskLaterAsynchronously(plugin, Runnable {
             try {
-                val snapshot = snapshotCache()
-                writeSnapshot(snapshot)
+                saveCurrentSnapshot()
             } finally {
                 saveScheduled.set(false)
                 if (savePending.getAndSet(false)) {
@@ -245,8 +242,9 @@ class SkinService(private val plugin: MayorPlugin) {
         }, saveDelayTicks.toLong())
     }
 
-    private fun snapshotCache(): String =
-        gson.toJson(cache.mapKeys { it.key.toString() })
+    private fun saveCurrentSnapshot() = synchronized(snapshotLock) {
+        writeSnapshot(gson.toJson(cache.mapKeys { it.key.toString() }))
+    }
 
     private fun writeSnapshot(snapshot: String) {
         val target = cacheFile.toPath()
