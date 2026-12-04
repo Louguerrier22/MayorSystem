@@ -5,6 +5,7 @@ import io.mockk.mockk
 import kotlinx.coroutines.runBlocking
 import mayorSystem.MayorPlugin
 import org.bukkit.configuration.file.YamlConfiguration
+import java.util.UUID
 import kotlin.io.path.createTempDirectory
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -24,7 +25,8 @@ class SkinServiceTest {
             cache.writeText("stale cache")
             existingTemporaryFile.writeText("leave this alone")
 
-            service.flush().join()
+            service.closeAndFlush().join()
+            service.request(UUID.randomUUID(), null, null, null)
 
             assertEquals("{}", cache.readText())
             assertEquals("leave this alone", existingTemporaryFile.readText())

@@ -44,6 +44,7 @@ class SkinService(private val plugin: MayorPlugin) {
     private val saveScheduled = AtomicBoolean(false)
     private val savePending = AtomicBoolean(false)
     private val snapshotLock = Any()
+    @Volatile private var closing = false
 
     data class RefreshKey(val viewer: UUID, val menu: Menu)
 
@@ -61,6 +62,7 @@ class SkinService(private val plugin: MayorPlugin) {
 
     @Suppress("UNUSED_PARAMETER")
     fun request(uuid: UUID, name: String?, viewer: UUID?, menu: Menu?) {
+        if (closing) return
         if (cache[uuid]?.let { isFresh(it) } == true) return
         if (viewer != null && menu != null) {
             val key = RefreshKey(viewer, menu)
@@ -72,8 +74,12 @@ class SkinService(private val plugin: MayorPlugin) {
             var fetched = false
             try {
                 val skin = fetchSkin(uuid) ?: return@launch
+                synchronized(snapshotLock) {
+                    if (closing) return@launch
+                    cache[uuid] = skin
+                }
                 fetched = true
-                cache[uuid] = skin
+                if (closing) return@launch
                 save()
                 scheduleReopen(uuid)
                 if (plugin.hasMayorNpc()) {
@@ -223,6 +229,13 @@ class SkinService(private val plugin: MayorPlugin) {
 
     fun flush(): Job = plugin.scope.launch(Dispatchers.IO) {
         saveCurrentSnapshot()
+    }
+
+    fun closeAndFlush(): Job {
+        synchronized(snapshotLock) {
+            closing = true
+        }
+        return flush()
     }
 
     private fun scheduleSave() {

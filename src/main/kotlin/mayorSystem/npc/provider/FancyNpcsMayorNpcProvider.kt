@@ -201,7 +201,6 @@ class FancyNpcsMayorNpcProvider : MayorNpcProvider, Listener {
     override fun remove() {
         runWhenLoaded {
             removeOwnedNpc()
-            clearStoredNpcIdentity()
             lastSkinRefreshKey = null
             lastAppliedLocationKey = null
             lastIdentityRefreshKey = null
@@ -647,8 +646,9 @@ class FancyNpcsMayorNpcProvider : MayorNpcProvider, Listener {
         val npc = findOwnedNpc(manager) ?: return
         val remove = findSingleArgMethod(manager.javaClass, "removeNpc", npc) ?: return
         runCatching {
-            remove.invoke(manager, npc)
+            if (remove.invoke(manager, npc) == false) return
             tryInvoke0(npc, listOf("removeForAll", "despawnForAll", "hideForAll"))
+            clearStoredNpcIdentity()
         }.onFailure { plugin.logger.warning("[MayorNPC] FancyNpcs could not remove the owned mayor NPC: ${it.message}") }
     }
 
@@ -657,9 +657,6 @@ class FancyNpcsMayorNpcProvider : MayorNpcProvider, Listener {
         plugin.config.set("npc.mayor.fancynpcs.npc_name", npcName)
         plugin.saveConfig()
     }
-
-
-
     private fun disablePersistence(npc: Any) {
         runCatching {
             npc.javaClass.methods.firstOrNull { it.name == "setSaveToFile" && it.parameterCount == 1 }

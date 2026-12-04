@@ -143,7 +143,7 @@ class MayorRuntime(private val plugin: MayorPlugin) {
             services.leaderboardHologram.onDisable()
         }
         val skinFlushJob = if (services.hasSkins()) {
-            services.skins.flush()
+            services.skins.closeAndFlush()
         } else {
             null
         }
