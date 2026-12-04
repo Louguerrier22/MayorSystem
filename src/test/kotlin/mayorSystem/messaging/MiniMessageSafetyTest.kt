@@ -26,6 +26,20 @@ class MiniMessageSafetyTest {
     }
 
     @Test
+    fun `placeholder resolution preserves the trusted template around adjacent expansions`() {
+        val inputs = mutableListOf<String>()
+        val rendered = MiniMessageSafety.applyPlaceholderApiSafely("<gold>Hello %prefix%%name%</gold>") { placeholder ->
+            inputs += placeholder
+            if (placeholder == "%prefix%") "<red>Builder</red> " else "Alice"
+        }
+
+        assertEquals(listOf("%prefix%", "%name%"), inputs)
+        assertTrue(rendered.startsWith("<gold>Hello "))
+        assertTrue(rendered.endsWith("</gold>"))
+        assertEquals("Hello <red>Builder</red> Alice", plain.serialize(mini.deserialize(rendered)))
+    }
+
+    @Test
     fun `untrusted minimessage escaping preserves literal angle brackets`() {
         val escaped = MiniMessageSafety.escapeUntrustedMiniMessage("Builder bio: <redstone> and <farmer> <")
 
