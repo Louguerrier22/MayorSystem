@@ -112,6 +112,20 @@ tasks.withType<KotlinCompile>().configureEach {
 }
 
 dependencies {
+    constraints {
+        // Keep Paper's transitive dependencies patched on the compile and test classpaths.
+        val patchedPaperDependencies = listOf(
+            "com.google.guava:guava:33.7.2-jre",
+            "org.apache.commons:commons-lang3:3.20.0",
+            "org.apache.logging.log4j:log4j-api:2.26.1",
+            "org.codehaus.plexus:plexus-utils:3.6.1"
+        )
+        for (dependency in patchedPaperDependencies) {
+            compileOnly(dependency)
+            testImplementation(dependency)
+        }
+    }
+
     // Paper API (provided by the server)
     compileOnly("io.papermc.paper:paper-api:1.21.4-R0.1-SNAPSHOT")
 
