@@ -22,3 +22,5 @@
 ```
 
 Fallback command root: `/mayor`.
+
+`tag display`, `tag description` and `tag before_rank` need `mayor.admin.reward.edit`. Every other change also needs `mayor.reward.authority`, because it decides which players receive the reward.

@@ -32,7 +32,8 @@ Admin panel access is feature-permission driven. Staff can open `/mayor admin` w
 | `mayor.admin.settings.edit` | op | Edit settings |
 | `mayor.admin.settings.reload` | op | Reload config and store |
 | `mayor.admin.reward.view` | op | View display reward settings |
-| `mayor.admin.reward.edit` | op | Edit display reward settings |
+| `mayor.admin.reward.edit` | op | Edit display reward appearance (tag display, description, order) |
+| `mayor.reward.authority` | op | Change who gets Display Rewards: LuckPerms group, default mode, targets and other reward settings. Not part of `mayor.admin` or `mayor.admin.*`; grant it on its own |
 | `mayor.admin.maintenance.reload` | op | Reload config and store |
 | `mayor.admin.maintenance.debug` | op | Maintenance debug tools |
 | `mayor.admin.audit.view` | op | View audit log |
@@ -43,6 +44,6 @@ Admin panel access is feature-permission driven. Staff can open `/mayor admin` w
 ## Wildcards
 | Node | Default | Description |
 | --- | --- | --- |
-| `mayor.*` | false | All public and admin permissions |
+| `mayor.*` | false | All public and admin permissions, including `mayor.reward.authority` |
 | `mayor.admin` | false | Full admin tree |
 | `mayor.admin.*` | false | All admin action nodes |
