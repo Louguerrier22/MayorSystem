@@ -1,10 +1,13 @@
 package mayorSystem.messaging
 
 import mayorSystem.MayorPlugin
+import mayorSystem.config.CustomRequestCondition
 import mayorSystem.data.CandidateStatus
+import mayorSystem.security.Perms
 import io.papermc.paper.event.player.AsyncChatEvent
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer
 import org.bukkit.Bukkit
+import org.bukkit.Statistic
 import org.bukkit.entity.Player
 import org.bukkit.event.EventHandler
 import org.bukkit.event.Listener
@@ -58,7 +61,7 @@ class ChatPrompts(private val plugin: MayorPlugin) : Listener {
     }
 
     private suspend fun beginCustomPerkRequestFlowAsync(player: Player, term: Int) {
-        if (blockIfActionsPaused(player)) return
+        if (!canUseCandidatePrompts(player)) return
         if (!plugin.termService.isElectionOpen(java.time.Instant.now(), term)) {
             plugin.messages.msg(player, "public.apply_closed")
             return
@@ -67,10 +70,7 @@ class ChatPrompts(private val plugin: MayorPlugin) : Listener {
             plugin.messages.msg(player, "public.apply_first_candidate")
             return
         }
-        if (plugin.settings.customRequestCondition == mayorSystem.config.CustomRequestCondition.DISABLED) {
-            plugin.messages.msg(player, "public.custom_requests_closed")
-            return
-        }
+        if (!canUseCandidatePrompts(player) || !canRequestCustomPerk(player)) return
         flows[player.uniqueId] = Flow.CustomReq(term, step = 0)
         val maxTitle = plugin.settings.chatPromptMaxTitleChars
         plugin.messages.msg(player, "prompts.custom.title_prompt", mapOf("max" to maxTitle.toString()))
@@ -83,7 +83,7 @@ class ChatPrompts(private val plugin: MayorPlugin) : Listener {
     }
 
     private suspend fun beginBioEditFlowAsync(player: Player, term: Int) {
-        if (blockIfActionsPaused(player)) return
+        if (!canUseCandidatePrompts(player)) return
         flows[player.uniqueId] = Flow.BioEdit(term)
         val maxBio = plugin.settings.chatPromptMaxBioChars
         plugin.messages.msg(player, "prompts.bio.start", mapOf("max" to maxBio.toString()))
@@ -122,15 +122,15 @@ class ChatPrompts(private val plugin: MayorPlugin) : Listener {
         }
 
         plugin.scope.launch(plugin.mainDispatcher) {
-            handlePromptMessage(player, raw)
+            handlePromptMessage(player, flow, raw)
         }
     }
 
-    private suspend fun handlePromptMessage(player: Player, raw: String) {
-        val flow = flows[player.uniqueId] ?: return
+    private suspend fun handlePromptMessage(player: Player, flow: Flow, raw: String) {
+        if (flows[player.uniqueId] !== flow) return
 
-        if (blockIfActionsPaused(player)) {
-            flows.remove(player.uniqueId)
+        if (!canUseCandidatePrompts(player)) {
+            flows.remove(player.uniqueId, flow)
             return
         }
 
@@ -178,6 +178,11 @@ class ChatPrompts(private val plugin: MayorPlugin) : Listener {
                         flows[player.uniqueId] = flow.copy(lastActivityMs = System.currentTimeMillis())
                         return
                     }
+                    if (!canUseCandidatePrompts(player) || !canRequestCustomPerk(player)) {
+                        flows.remove(player.uniqueId, flow)
+                        return
+                    }
+                    if (!flows.remove(player.uniqueId, flow)) return
                     val limit = plugin.settings.customRequestsLimitPerTerm
                     val id = withContext(Dispatchers.IO) {
                         if (limit > 0) {
@@ -198,13 +203,11 @@ class ChatPrompts(private val plugin: MayorPlugin) : Listener {
                         }
                     }
                     if (id == null) {
-                        flows.remove(player.uniqueId)
                         plugin.messages.msg(player, "prompts.custom.limit_reached")
                         plugin.messages.msg(player, "prompts.custom.limit_value", mapOf("limit" to limit.toString()))
                         return
                     }
 
-                    flows.remove(player.uniqueId)
                     // Successfully completed a prompt flow: reset cancel streak.
                     cancelStreaks.remove(player.uniqueId)
                     plugin.messages.msg(player, "prompts.custom.submitted", mapOf("id" to id.toString()))
@@ -230,10 +233,14 @@ class ChatPrompts(private val plugin: MayorPlugin) : Listener {
                     return
                 }
 
+                if (!canUseCandidatePrompts(player)) {
+                    flows.remove(player.uniqueId, flow)
+                    return
+                }
+                if (!flows.remove(player.uniqueId, flow)) return
                 withContext(Dispatchers.IO) {
                     plugin.store.setCandidateBio(flow.term, player.uniqueId, trimmed)
                 }
-                flows.remove(player.uniqueId)
                 cancelStreaks.remove(player.uniqueId)
                 plugin.messages.msg(player, "prompts.bio.saved")
                 plugin.gui.open(player, mayorSystem.ui.menus.CandidateMenu(plugin))
@@ -250,16 +257,38 @@ class ChatPrompts(private val plugin: MayorPlugin) : Listener {
         return System.currentTimeMillis() - last > timeoutMs
     }
 
-    private fun blockIfActionsPaused(player: Player): Boolean {
+    private fun canUseCandidatePrompts(player: Player): Boolean {
+        if (!player.isOnline) return false
+        if (!player.hasPermission(Perms.CANDIDATE)) {
+            plugin.messages.msg(player, "errors.no_permission")
+            return false
+        }
+        if (!plugin.settings.publicEnabled && !Perms.isAdmin(player)) {
+            plugin.messages.msg(player, "public.closed")
+            return false
+        }
         if (plugin.settings.isDisabled(mayorSystem.config.SystemGateOption.ACTIONS)) {
             plugin.messages.msg(player, "public.disabled")
-            return true
+            return false
         }
         if (plugin.settings.isPaused(mayorSystem.config.SystemGateOption.ACTIONS)) {
             plugin.messages.msg(player, "public.paused")
-            return true
+            return false
         }
-        return false
+        return true
+    }
+
+    private fun canRequestCustomPerk(player: Player): Boolean {
+        val settings = plugin.settings
+        val eligible = when (settings.customRequestCondition) {
+            CustomRequestCondition.DISABLED -> false
+            CustomRequestCondition.NONE -> true
+            CustomRequestCondition.ELECTED_ONCE -> plugin.store.hasEverBeenMayor(player.uniqueId)
+            CustomRequestCondition.APPLY_REQUIREMENTS -> settings.applyPlaytimeMinutes <= 0 ||
+                player.getStatistic(Statistic.PLAY_ONE_MINUTE) >= settings.applyPlaytimeMinutes * 60L * 20L
+        }
+        if (!eligible) plugin.messages.msg(player, "public.custom_requests_closed")
+        return eligible
     }
 
     private suspend fun isActiveCandidateForTerm(player: Player, term: Int): Boolean {

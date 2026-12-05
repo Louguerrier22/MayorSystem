@@ -411,6 +411,40 @@ class AdminActionsTest {
     }
 
     @Test
+    fun `reward appearance editors cannot change the reward assignment policy`() {
+        val plugin = mockAdminActionsPlugin(mockk(relaxed = true))
+        val editor = mockk<Player>(relaxed = true)
+        every { editor.hasPermission(Perms.ADMIN_REWARD_EDIT) } returns true
+        val actions = AdminActions(plugin)
+
+        val result = runBlocking { actions.setDisplayRewardDefaultMode(editor, DisplayRewardMode.BOTH) }
+
+        assertTrue(result is ActionResult.Rejected)
+        assertEquals("errors.no_permission", result.key)
+        assertNull(plugin.config.getString("display_reward.default_mode"))
+        verify(exactly = 0) { plugin.saveConfig() }
+    }
+
+    @Test
+    fun `reward appearance editors can still update a tag description`() {
+        val plugin = mockAdminActionsPlugin(mockk(relaxed = true))
+        val editor = mockk<Player>(relaxed = true)
+        every { editor.hasPermission(Perms.ADMIN_REWARD_EDIT) } returns true
+
+        val result = runBlocking {
+            AdminActions(plugin).updateDisplayRewardConfig(
+                editor,
+                "display_reward.tag.description",
+                "Elected mayor",
+                "admin.settings.display_reward_tag_description_set"
+            )
+        }
+
+        assertTrue(result.isSuccess)
+        assertEquals("Elected mayor", plugin.config.getString("display_reward.tag.description"))
+    }
+
+    @Test
     fun `display reward user target rejects unknown never joined names`() {
         val store = mockk<MayorStore>(relaxed = true)
         val plugin = mockAdminActionsPlugin(store)

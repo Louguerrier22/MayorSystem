@@ -40,6 +40,7 @@ permissions:
       mayor.candidate: true
       mayor.admin: true
       mayor.admin.*: true
+      mayor.reward.authority: true
   mayor.use:
     description: Access the /mayor menu
     default: true
@@ -231,10 +232,13 @@ permissions:
     children:
       mayor.admin.access: true
   mayor.admin.reward.edit:
-    description: Edit Display Reward settings
+    description: Edit Display Reward appearance
     default: op
     children:
       mayor.admin.access: true
+  mayor.reward.authority:
+    description: Configure Display Rewards that grant or revoke player privileges
+    default: op
 
   # Maintenance
   mayor.admin.maintenance.reload:

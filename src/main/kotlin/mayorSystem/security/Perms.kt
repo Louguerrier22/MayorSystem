@@ -53,6 +53,7 @@ object Perms {
     const val ADMIN_SETTINGS_RELOAD = "mayor.admin.settings.reload"
     const val ADMIN_REWARD_VIEW = "mayor.admin.reward.view"
     const val ADMIN_REWARD_EDIT = "mayor.admin.reward.edit"
+    const val REWARD_AUTHORITY = "mayor.reward.authority"
 
     const val ADMIN_MAINTENANCE_RELOAD = "mayor.admin.maintenance.reload"
     const val ADMIN_MAINTENANCE_DEBUG = "mayor.admin.maintenance.debug"

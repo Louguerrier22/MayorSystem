@@ -12,19 +12,17 @@ import mayorSystem.security.Perms
 import mayorSystem.service.ActionResult
 import org.bukkit.entity.Player
 
-/**
- * Command-facing display reward admin actions.
- *
- * Keeps display reward config paths, optional LuckPerms validation, audit
- * logging, prefix/tag refresh behavior, and permission fallbacks identical while
- * moving this workflow out of the broad AdminActions facade.
- */
 class AdminDisplayRewardCommandActions(private val plugin: MayorPlugin) {
     private val support = AdminActionSupport(plugin)
 
     private companion object {
         private const val KEY_SETTINGS = "settings"
         private const val TARGET_USER_NAMES_PATH = "admin.display_reward.target_user_names"
+        private val APPEARANCE_PATHS = setOf(
+            "display_reward.tag.display",
+            "display_reward.tag.description",
+            "display_reward.tag.render_before_luckperms"
+        )
     }
 
     suspend fun updateDisplayRewardConfig(
@@ -38,6 +36,9 @@ class AdminDisplayRewardCommandActions(private val plugin: MayorPlugin) {
             return it
         }
         return support.serializedResult(KEY_SETTINGS) {
+            if (path !in APPEARANCE_PATHS) {
+                support.requirePerms(actor, Perms.REWARD_AUTHORITY)?.let { return@serializedResult it }
+            }
             runCatching {
                 support.updateConfig(actor, path, value, reload = false)
                 reloadSettingsOnly()
@@ -93,6 +94,7 @@ class AdminDisplayRewardCommandActions(private val plugin: MayorPlugin) {
             "admin.settings.display_reward_target_invalid"
         )
         return support.serializedResult(KEY_SETTINGS) {
+            support.requirePerms(actor, Perms.REWARD_AUTHORITY)?.let { return@serializedResult it }
             runCatching {
                 support.updateConfig(actor, "${type.configPath}.${resolved.key}", mode.name, reload = false)
                 rememberRewardTargetName(type, resolved)
@@ -124,6 +126,7 @@ class AdminDisplayRewardCommandActions(private val plugin: MayorPlugin) {
             "admin.settings.display_reward_target_invalid"
         )
         return support.serializedResult(KEY_SETTINGS) {
+            support.requirePerms(actor, Perms.REWARD_AUTHORITY)?.let { return@serializedResult it }
             runCatching {
                 support.updateConfig(actor, "${type.configPath}.${resolved.key}", null, reload = false)
                 forgetRewardTargetName(type, resolved.key)
