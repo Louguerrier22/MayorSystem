@@ -1,5 +1,6 @@
 package mayorSystem.service
 
+import com.google.gson.JsonParser
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -12,10 +13,11 @@ import org.bukkit.event.Listener
 import org.bukkit.event.player.PlayerJoinEvent
 import java.net.HttpURLConnection
 import java.net.URI
+import java.time.Instant
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.logging.Level
 
-class SpigotUpdateNotifier(private val plugin: MayorPlugin) : Listener {
+class UpdateNotifier(private val plugin: MayorPlugin) : Listener {
     private val mini = MiniMessage.miniMessage()
     private val refreshInFlight = AtomicBoolean(false)
 
@@ -35,12 +37,12 @@ class SpigotUpdateNotifier(private val plugin: MayorPlugin) : Listener {
                 val installed = withContext(Dispatchers.Default) { plugin.pluginMeta.version.trim() }
                 val latest = fetchLatestVersion() ?: return@launch
                 val outdated = withContext(Dispatchers.Default) {
-                    SpigotVersionComparator.isInstalledOlder(installed, latest)
+                    VersionComparator.isInstalledOlder(installed, latest)
                 }
                 state = UpdateState(installed = installed, latest = latest, outdated = outdated)
                 if (outdated) {
                     plugin.logger.warning(
-                        "Update available: installed=${displayVersion(installed)} -> latest=${displayVersion(latest)} ($SPIGOT_PAGE_URL)"
+                        "Update available: installed=${displayVersion(installed)} -> latest=${displayVersion(latest)} ($MODRINTH_PAGE_URL)"
                     )
                 }
             } finally {
@@ -67,16 +69,15 @@ class SpigotUpdateNotifier(private val plugin: MayorPlugin) : Listener {
 
     private suspend fun fetchLatestVersion(): String? = withContext(Dispatchers.IO) {
         runCatching {
-            val connection = (URI(SPIGOT_API_URL).toURL().openConnection() as HttpURLConnection).apply {
+            val connection = (URI(MODRINTH_API_URL).toURL().openConnection() as HttpURLConnection).apply {
                 requestMethod = "GET"
                 connectTimeout = 5000
                 readTimeout = 5000
                 setRequestProperty("User-Agent", "MayorSystem/${plugin.pluginMeta.version}")
             }
-            connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText().trim() }
-                .takeIf { it.isNotBlank() }
+            ModrinthVersions.latestRelease(connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() })
         }.onFailure {
-            plugin.logger.log(Level.WARNING, "Failed to check Spigot updates.", it)
+            plugin.logger.log(Level.WARNING, "Failed to check Modrinth updates.", it)
         }.getOrNull()
     }
 
@@ -92,7 +93,7 @@ class SpigotUpdateNotifier(private val plugin: MayorPlugin) : Listener {
         player.sendMessage(
             mini.deserialize(
                 "<gray>Download:</gray> " +
-                    "<aqua><click:open_url:'$SPIGOT_PAGE_URL'><hover:show_text:'<gray>Open Spigot page</gray>'>$SPIGOT_PAGE_URL</hover></click></aqua>"
+                    "<aqua><click:open_url:'$MODRINTH_PAGE_URL'><hover:show_text:'<gray>Open Modrinth page</gray>'>$MODRINTH_PAGE_URL</hover></click></aqua>"
             )
         )
     }
@@ -107,14 +108,26 @@ class SpigotUpdateNotifier(private val plugin: MayorPlugin) : Listener {
     )
 
     private companion object {
-        private const val SPIGOT_RESOURCE_ID = 132472
-        private const val SPIGOT_PAGE_URL = "https://www.spigotmc.org/resources/mayorsystem.$SPIGOT_RESOURCE_ID/"
-        private const val SPIGOT_API_URL = "https://api.spigotmc.org/legacy/update.php?resource=$SPIGOT_RESOURCE_ID"
+        private const val MODRINTH_PAGE_URL = "https://modrinth.com/plugin/mayorsystem"
+        private const val MODRINTH_API_URL =
+            "https://api.modrinth.com/v2/project/mayorsystem/version?loaders=%5B%22paper%22%5D&include_changelog=false"
         private const val JOIN_NOTIFY_DELAY_MS = 2000L
     }
 }
 
-internal object SpigotVersionComparator {
+internal object ModrinthVersions {
+    /** Newest `release` entry of a project version list; betas and alphas are never offered as updates. */
+    fun latestRelease(json: String): String? =
+        JsonParser.parseString(json).asJsonArray
+            .map { it.asJsonObject }
+            .filter { it.get("version_type")?.asString == "release" }
+            .maxByOrNull { Instant.parse(it.get("date_published").asString) }
+            ?.get("version_number")?.asString
+            ?.trim()
+            ?.takeIf { it.isNotEmpty() }
+}
+
+internal object VersionComparator {
     fun isInstalledOlder(installed: String, latest: String): Boolean {
         val left = tokenize(installed)
         val right = tokenize(latest)

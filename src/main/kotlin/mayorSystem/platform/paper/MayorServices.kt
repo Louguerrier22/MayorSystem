@@ -27,7 +27,7 @@ import mayorSystem.service.OfflinePlayerCache
 import mayorSystem.service.PlayerIdentityService
 import mayorSystem.service.PlayerDisplayNameService
 import mayorSystem.service.SkinService
-import mayorSystem.service.SpigotUpdateNotifier
+import mayorSystem.service.UpdateNotifier
 import mayorSystem.service.VoteAccessService
 import mayorSystem.showcase.ShowcaseService
 import mayorSystem.ui.GuiManager
@@ -47,7 +47,7 @@ class MayorServices {
     lateinit var audit: AuditService
     lateinit var health: HealthService
     lateinit var prompts: ChatPrompts
-    lateinit var updateNotifier: SpigotUpdateNotifier
+    lateinit var updateNotifier: UpdateNotifier
     lateinit var termService: TermService
     lateinit var applyFlow: ApplyFlowService
     lateinit var adminUseCases: AdminUseCases

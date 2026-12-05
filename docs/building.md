@@ -7,8 +7,8 @@
 
 The normal plugin jar is written to `build/libs/`.
 
-Use `build/libs/MayorSystem-<version>.jar` for server installs and Spigot uploads.
-Do not upload `-api`, `-sources`, `-javadoc`, or `-all` jars to Spigot; those are not the normal server plugin upload artifact.
+Use `build/libs/MayorSystem-<version>.jar` for server installs and Modrinth uploads.
+Do not upload `-api`, `-sources`, `-javadoc`, or `-all` jars to Modrinth; those are not the normal server plugin upload artifact.
 
 ## Addon API Package
 MayorSystem provides the addon API on Maven Central so addon developers can use `mavenCentral()` with no repository credentials:

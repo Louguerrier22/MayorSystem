@@ -31,7 +31,7 @@ const links = [
   ['SystemSellAddon', project.systemSellAddon, 'Economy perk addon source on GitHub.'],
   ['SystemSkyblockStyleAddon', project.systemSkyblockStyleAddon, 'Skyblock-style perk addon source on GitHub.'],
   ['Discord support', project.discord, 'Community support and plugin update discussion.'],
-  ['Spigot page', project.spigot, 'Public resource page for server owners.'],
+  ['Modrinth page', project.modrinth, 'Public project page for server owners.'],
 ];
 
 const structuredData = {
@@ -55,7 +55,7 @@ const structuredData = {
     codeRepository: project.repository,
     sameAs: [
       project.repository,
-      project.spigot,
+      project.modrinth,
     ],
   },
 };
@@ -113,7 +113,7 @@ const structuredData = {
           <nav aria-label="Primary navigation">
             <a href={docsUrl} {...externalLinkAttrs(docsUrl)}>Docs</a>
             <a href={project.discord} {...externalLinkAttrs(project.discord)}>Discord</a>
-            <a href={project.spigot} {...externalLinkAttrs(project.spigot)}>Spigot</a>
+            <a href={project.modrinth} {...externalLinkAttrs(project.modrinth)}>Modrinth</a>
             <a href={project.repository} {...externalLinkAttrs(project.repository)}>GitHub</a>
           </nav>
         </header>

@@ -1,6 +1,6 @@
 {
   "name": "MayorSystem",
-  "version": "1.1.6",
+  "version": "1.1.9",
   "minecraft": "Paper 1.21.4+",
   "java": "Java 21",
   "_apiCoordinateComment": "Only bump apiCoordinate after manually running the publish-maven-central-api GitHub Actions workflow for that version.",
@@ -8,8 +8,7 @@
   "website": "https://louguerrier22.github.io/MayorSystem/",
   "repository": "https://github.com/Louguerrier22/MayorSystem",
   "discord": "https://discord.gg/e3h8RAAs6G",
-  "spigot": "https://www.spigotmc.org/resources/mayorsystem.132472/",
-  "spigotUpdate": "https://www.spigotmc.org/resources/mayorsystem.132472/update?update=639873",
+  "modrinth": "https://modrinth.com/plugin/mayorsystem",
   "deepWiki": "https://deepwiki.com/Louguerrier22/MayorSystem",
   "deepWikiAddonApi": "https://deepwiki.com/Louguerrier22/MayorSystem/7-addon-api",
   "systemSellAddon": "https://github.com/Louguerrier22/SystemSellAddon",

@@ -17,7 +17,7 @@ export const GET: APIRoute = () => {
       `- Documentation: ${project.deepWiki}`,
       `- Addon API docs: ${project.deepWikiAddonApi}`,
       `- Discord support: ${project.discord}`,
-      `- Spigot: ${project.spigot}`,
+      `- Modrinth: ${project.modrinth}`,
       '',
       '## Addons',
       `- SystemSellAddon: ${project.systemSellAddon}`,

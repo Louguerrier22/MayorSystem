@@ -42,7 +42,7 @@ import mayorSystem.service.OfflinePlayerCache
 import mayorSystem.service.PlayerIdentityService
 import mayorSystem.service.PlayerDisplayNameService
 import mayorSystem.service.SkinService
-import mayorSystem.service.SpigotUpdateNotifier
+import mayorSystem.service.UpdateNotifier
 import mayorSystem.service.VoteAccessService
 import mayorSystem.showcase.ShowcaseService
 import mayorSystem.ui.GuiManager
@@ -98,7 +98,7 @@ class MayorRuntime(private val plugin: MayorPlugin) {
         services.playerIdentities = PlayerIdentityService(plugin)
         services.gui = GuiManager(plugin)
         services.prompts = ChatPrompts(plugin)
-        services.updateNotifier = SpigotUpdateNotifier(plugin)
+        services.updateNotifier = UpdateNotifier(plugin)
 
         services.termService = TermService(plugin)
         services.mayorUsernamePrefix = MayorUsernamePrefixService(plugin)

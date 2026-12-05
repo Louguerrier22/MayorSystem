@@ -28,7 +28,7 @@ import mayorSystem.service.OfflinePlayerCache
 import mayorSystem.service.PlayerIdentityService
 import mayorSystem.service.PlayerDisplayNameService
 import mayorSystem.service.SkinService
-import mayorSystem.service.SpigotUpdateNotifier
+import mayorSystem.service.UpdateNotifier
 import mayorSystem.service.VoteAccessService
 import mayorSystem.showcase.ShowcaseService
 import mayorSystem.ui.GuiManager
@@ -56,7 +56,7 @@ class MayorPlugin : JavaPlugin() {
             runtime.services.health = value
         }
     val prompts: ChatPrompts get() = runtime.services.prompts
-    val updateNotifier: SpigotUpdateNotifier get() = runtime.services.updateNotifier
+    val updateNotifier: UpdateNotifier get() = runtime.services.updateNotifier
     val termService: TermService get() = runtime.services.termService
     val applyFlow: ApplyFlowService get() = runtime.services.applyFlow
     val adminUseCases: AdminUseCases get() = runtime.services.adminUseCases
