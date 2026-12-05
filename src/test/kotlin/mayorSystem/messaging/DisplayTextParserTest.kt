@@ -231,6 +231,15 @@ class DisplayTextParserTest {
     }
 
     @Test
+    fun `translation arguments lose click actions too`() {
+        val parsed = DisplayTextParser.component("<lang:chat.type.text:'<click:run_command:/op Eve>x</click>':y>")
+
+        val mini = DisplayTextParser.mini(DisplayTextParser.withoutInteractivity(parsed))
+
+        assertFalse("click" in mini, mini)
+    }
+
+    @Test
     fun `interactive tags are detected in reward text`() {
         assertTrue(DisplayTextParser.hasInteractiveTags("<click:run_command:'/op Eve'>x</click>"))
         assertTrue(DisplayTextParser.hasInteractiveTags("< HOVER:show_text:'x'>y"))

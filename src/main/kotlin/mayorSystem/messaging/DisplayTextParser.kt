@@ -2,6 +2,8 @@ package mayorSystem.messaging
 
 import mayorSystem.integration.text.GlyphTextProvider
 import net.kyori.adventure.text.Component
+import net.kyori.adventure.text.TranslatableComponent
+import net.kyori.adventure.text.TranslationArgument
 import net.kyori.adventure.text.minimessage.MiniMessage
 import net.kyori.adventure.text.minimessage.Context
 import net.kyori.adventure.text.minimessage.tag.Tag
@@ -92,10 +94,20 @@ object DisplayTextParser {
     fun hasInteractiveTags(raw: String): Boolean = interactiveTagPattern.containsMatchIn(raw)
 
     /** Removes click, hover and insertion actions so a prefix renders as plain styled text wherever it is reused. */
-    fun withoutInteractivity(component: Component): Component =
-        component
+    fun withoutInteractivity(component: Component): Component {
+        var cleaned = component
             .style(component.style().toBuilder().clickEvent(null).hoverEvent(null).insertion(null).build())
             .children(component.children().map(::withoutInteractivity))
+        if (cleaned is TranslatableComponent) {
+            cleaned = cleaned.arguments(
+                cleaned.arguments().map { argument ->
+                    val value = argument.value()
+                    if (value is Component) TranslationArgument.component(withoutInteractivity(value)) else argument
+                }
+            )
+        }
+        return cleaned
+    }
 
     fun plain(raw: String, parseMiniMessage: Boolean = true): String =
         plain(component(raw, parseMiniMessage))
