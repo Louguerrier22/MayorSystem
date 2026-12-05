@@ -130,7 +130,9 @@ class PlayerDisplayNameService(
         luckPermsPrefixPlain: String?
     ): ResolvedPlayerName {
         val components = listOfNotNull(tagPrefix, luckPermsPrefix, Component.text(baseName))
-        val component = components.reduce { acc, part -> acc.append(Component.space()).append(part) }
+        val component = DisplayTextParser.withoutInteractivity(
+            components.reduce { acc, part -> acc.append(Component.space()).append(part) }
+        )
         val plainParts = listOf(
             tagPrefix?.let { DisplayTextParser.plain(it) },
             luckPermsPrefixPlain,

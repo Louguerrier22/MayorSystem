@@ -70,6 +70,13 @@ object MiniMessageSafety {
     fun sanitizeUntrustedMiniMessage(raw: String): String =
         escapeUntrustedMiniMessage(raw)
 
+    /**
+     * Escapes player-written text that is later passed through PlaceholderAPI. A fullwidth percent sign
+     * keeps the text readable while stopping it from forming a `%identifier%` token.
+     */
+    fun escapeUntrustedPlayerText(raw: String): String =
+        escapeUntrustedMiniMessage(raw).replace('%', '％')
+
     fun escapeUntrustedMiniMessage(raw: String): String =
         buildString(raw.length) {
             for (ch in raw) {

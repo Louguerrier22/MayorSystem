@@ -3,6 +3,7 @@ package mayorSystem.application.usecase
 import java.util.UUID
 import java.util.concurrent.CompletableFuture
 import mayorSystem.MayorPlugin
+import mayorSystem.messaging.DisplayTextParser
 import mayorSystem.rewards.DisplayRewardMode
 import mayorSystem.rewards.DisplayRewardSettings
 import mayorSystem.rewards.DisplayRewardSubject
@@ -33,6 +34,9 @@ class AdminDisplayRewardCommandActions(private val plugin: MayorPlugin) {
         return support.serializedResult(KEY_SETTINGS) {
             if (!RewardConfigPaths.isAppearance(path)) {
                 support.requirePerms(actor, Perms.REWARD_AUTHORITY)?.let { return@serializedResult it }
+            }
+            if (value is String && DisplayTextParser.hasInteractiveTags(value)) {
+                return@serializedResult ActionResult.Rejected("admin.settings.display_reward_text_interactive")
             }
             runCatching {
                 support.updateConfig(actor, path, value, reload = false)

@@ -14,6 +14,8 @@ import java.io.InputStreamReader
 import java.lang.reflect.Method
 import java.util.logging.Level
 
+private const val VALUE_MARKER = '\u0000'
+
 class Messages(private val plugin: MayorPlugin) {
     private val file = File(plugin.dataFolder, "messages.yml")
     @Volatile private var holder: ConfigHolder = ConfigHolder(YamlConfiguration(), YamlConfiguration())
@@ -115,16 +117,22 @@ class Messages(private val plugin: MayorPlugin) {
         holder: ConfigHolder = this.holder
     ): String {
         var out = applyGlobalTokens(text, holder)
+        // Values go in after PlaceholderAPI so player-written text is never scanned for %tokens%.
+        val values = ArrayList<String>()
         out = MiniMessageSafety.replaceTextPlaceholders(out) { token ->
             val key = token.substring(1, token.lastIndex)
             val value = placeholders[key] ?: return@replaceTextPlaceholders null
-            if (key in trustedMiniMessagePlaceholders) {
+            values += if (key in trustedMiniMessagePlaceholders) {
                 MiniMessageSafety.sanitizeTrustedFormattingMiniMessage(value)
             } else {
                 MiniMessageSafety.escapeUntrustedMiniMessage(value)
-            }
+            }.replace(VALUE_MARKER, ' ')
+            "$VALUE_MARKER${values.lastIndex}$VALUE_MARKER"
         }
         out = applyPapi(sender, out)
+        values.forEachIndexed { index, value ->
+            out = out.replace("$VALUE_MARKER$index$VALUE_MARKER", value)
+        }
         return out
     }
 

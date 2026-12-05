@@ -63,7 +63,7 @@ data class TermTimes(
  */
 class TermService(private val plugin: MayorPlugin) {
     private val plain = PlainTextComponentSerializer.plainText()
-    private fun mmSafe(input: String): String = MiniMessageSafety.escapeUntrustedMiniMessage(input)
+    private fun mmSafe(input: String): String = MiniMessageSafety.escapeUntrustedPlayerText(input)
 
     /**
      * Hard guardrail: any admin action or scheduled tick that mutates

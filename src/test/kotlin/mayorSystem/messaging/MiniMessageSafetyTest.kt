@@ -4,6 +4,7 @@ import net.kyori.adventure.text.minimessage.MiniMessage
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class MiniMessageSafetyTest {
@@ -76,5 +77,13 @@ class MiniMessageSafetyTest {
             "[Mod] <click:run_command:'/op me'>Alice</click>",
             plain.serialize(mini.deserialize(escaped))
         )
+    }
+
+    @Test
+    fun `player text cannot form placeholder api tokens`() {
+        val safe = MiniMessageSafety.escapeUntrustedPlayerText("Free %server_online% <red>stuff")
+
+        assertFalse('%' in safe, safe)
+        assertEquals("Free ％server_online％ <red>stuff", plain.serialize(mini.deserialize(safe)))
     }
 }

@@ -214,4 +214,28 @@ class DisplayTextParserTest {
         installGlyphs()
         assertEquals("[town badge] Hello", DisplayTextParser.plain(MayorBroadcasts.deserialize("<glyph:town_badge> Hello")))
     }
+
+    @Test
+    fun `reused prefixes lose click hover and insertion actions`() {
+        val parsed = DisplayTextParser.component(
+            "<click:run_command:'/op Eve'><hover:show_text:'hi'><insert:x><gold>[Mayor]</gold></insert></hover></click>"
+        )
+
+        val cleaned = DisplayTextParser.withoutInteractivity(parsed)
+        val mini = DisplayTextParser.mini(cleaned)
+
+        assertFalse("click" in mini, mini)
+        assertFalse("hover" in mini, mini)
+        assertFalse("insert" in mini, mini)
+        assertEquals("[Mayor]", DisplayTextParser.plain(cleaned))
+    }
+
+    @Test
+    fun `interactive tags are detected in reward text`() {
+        assertTrue(DisplayTextParser.hasInteractiveTags("<click:run_command:'/op Eve'>x</click>"))
+        assertTrue(DisplayTextParser.hasInteractiveTags("< HOVER:show_text:'x'>y"))
+        assertTrue(DisplayTextParser.hasInteractiveTags("<score:name:obj>"))
+        assertFalse(DisplayTextParser.hasInteractiveTags("<gold><bold>[Mayor]</bold></gold>"))
+        assertFalse(DisplayTextParser.hasInteractiveTags("<gradient:red:gold>Clicker</gradient>"))
+    }
 }

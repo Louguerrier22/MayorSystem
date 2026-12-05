@@ -293,7 +293,7 @@ class PerkService(private val plugin: MayorPlugin) {
     /**
      * MiniMessage safety: keep user text literal while preventing tag injection.
      */
-    private fun mmSafe(input: String): String = MiniMessageSafety.escapeUntrustedMiniMessage(input)
+    private fun mmSafe(input: String): String = MiniMessageSafety.escapeUntrustedPlayerText(input)
 
     private fun syncActiveEffectsToOnlinePlayers() {
         enqueueBatch(Bukkit.getOnlinePlayers().toList(), force = false)

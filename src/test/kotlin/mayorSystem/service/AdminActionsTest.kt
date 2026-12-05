@@ -457,6 +457,26 @@ class AdminActionsTest {
     }
 
     @Test
+    fun `reward tag text cannot carry click actions`() {
+        val plugin = mockAdminActionsPlugin(mockk(relaxed = true))
+        val editor = mockk<Player>(relaxed = true)
+        every { editor.hasPermission(Perms.ADMIN_REWARD_EDIT) } returns true
+
+        val result = runBlocking {
+            AdminActions(plugin).updateDisplayRewardConfig(
+                editor,
+                "display_reward.tag.display",
+                "<click:run_command:'/op Eve'><gold>[Mayor]</gold></click>",
+                "admin.settings.display_reward_tag_display_set"
+            )
+        }
+
+        assertTrue(result is ActionResult.Rejected)
+        assertEquals("admin.settings.display_reward_text_interactive", result.key)
+        assertNull(plugin.config.getString("display_reward.tag.display"))
+    }
+
+    @Test
     fun `reward appearance editors can still update a tag description`() {
         val plugin = mockAdminActionsPlugin(mockk(relaxed = true))
         val editor = mockk<Player>(relaxed = true)

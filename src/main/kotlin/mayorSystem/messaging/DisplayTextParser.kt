@@ -83,6 +83,20 @@ object DisplayTextParser {
     fun mini(component: Component): String =
         mini.serialize(component)
 
+    private val interactiveTagPattern = Regex(
+        "<\\s*/?\\s*(click|hover|insert|insertion|selector|sel|nbt|data|score)\\b",
+        RegexOption.IGNORE_CASE
+    )
+
+    /** True when [raw] uses a MiniMessage tag that can run commands, insert chat text or read server data. */
+    fun hasInteractiveTags(raw: String): Boolean = interactiveTagPattern.containsMatchIn(raw)
+
+    /** Removes click, hover and insertion actions so a prefix renders as plain styled text wherever it is reused. */
+    fun withoutInteractivity(component: Component): Component =
+        component
+            .style(component.style().toBuilder().clickEvent(null).hoverEvent(null).insertion(null).build())
+            .children(component.children().map(::withoutInteractivity))
+
     fun plain(raw: String, parseMiniMessage: Boolean = true): String =
         plain(component(raw, parseMiniMessage))
 
