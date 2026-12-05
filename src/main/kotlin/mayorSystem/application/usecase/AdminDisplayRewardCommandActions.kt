@@ -18,11 +18,6 @@ class AdminDisplayRewardCommandActions(private val plugin: MayorPlugin) {
     private companion object {
         private const val KEY_SETTINGS = "settings"
         private const val TARGET_USER_NAMES_PATH = "admin.display_reward.target_user_names"
-        private val APPEARANCE_PATHS = setOf(
-            "display_reward.tag.display",
-            "display_reward.tag.description",
-            "display_reward.tag.render_before_luckperms"
-        )
     }
 
     suspend fun updateDisplayRewardConfig(
@@ -36,7 +31,7 @@ class AdminDisplayRewardCommandActions(private val plugin: MayorPlugin) {
             return it
         }
         return support.serializedResult(KEY_SETTINGS) {
-            if (path !in APPEARANCE_PATHS) {
+            if (!RewardConfigPaths.isAppearance(path)) {
                 support.requirePerms(actor, Perms.REWARD_AUTHORITY)?.let { return@serializedResult it }
             }
             runCatching {

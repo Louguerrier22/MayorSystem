@@ -40,6 +40,9 @@ class AdminSettingsCommandActions(private val plugin: MayorPlugin) {
         successPlaceholders: Map<String, String> = emptyMap()
     ): ActionResult {
         support.requirePerms(actor, Perms.ADMIN_SETTINGS_EDIT)?.let { return it }
+        if (RewardConfigPaths.requiresAuthority(path)) {
+            support.requirePerms(actor, Perms.REWARD_AUTHORITY)?.let { return it }
+        }
         return support.serializedResult(if (reload) KEY_RELOAD else KEY_SETTINGS) {
             runCatching {
                 support.updateConfig(actor, path, value, reload)

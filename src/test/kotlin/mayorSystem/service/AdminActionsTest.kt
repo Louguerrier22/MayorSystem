@@ -426,6 +426,37 @@ class AdminActionsTest {
     }
 
     @Test
+    fun `reward authority holders can change the reward assignment policy`() {
+        val plugin = mockAdminActionsPlugin(mockk(relaxed = true))
+        val editor = mockk<Player>(relaxed = true)
+        every { editor.hasPermission(any<String>()) } returns false
+        every { editor.hasPermission(Perms.ADMIN_REWARD_EDIT) } returns true
+        every { editor.hasPermission(Perms.REWARD_AUTHORITY) } returns true
+
+        val result = runBlocking { AdminActions(plugin).setDisplayRewardDefaultMode(editor, DisplayRewardMode.BOTH) }
+
+        assertTrue(result.isSuccess)
+        assertEquals("BOTH", plugin.config.getString("display_reward.default_mode"))
+    }
+
+    @Test
+    fun `settings editors cannot write reward group paths through the generic config writer`() {
+        val plugin = mockAdminActionsPlugin(mockk(relaxed = true))
+        val editor = mockk<Player>(relaxed = true)
+        every { editor.hasPermission(any<String>()) } returns false
+        every { editor.hasPermission(Perms.ADMIN_SETTINGS_EDIT) } returns true
+        val actions = AdminActions(plugin)
+
+        for (path in listOf("display_reward.rank.luckperms_group", "title.username_group", "display_reward.default_mode")) {
+            val result = runBlocking { actions.updateConfig(editor, path, "owner", reload = false) }
+            assertTrue(result is ActionResult.Rejected, path)
+            assertEquals("errors.no_permission", result.key)
+        }
+        assertNull(plugin.config.getString("display_reward.rank.luckperms_group"))
+        verify(exactly = 0) { plugin.saveConfig() }
+    }
+
+    @Test
     fun `reward appearance editors can still update a tag description`() {
         val plugin = mockAdminActionsPlugin(mockk(relaxed = true))
         val editor = mockk<Player>(relaxed = true)

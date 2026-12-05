@@ -6,6 +6,25 @@ import mayorSystem.service.ActionResult
 import org.bukkit.entity.Player
 import java.util.logging.Level
 
+/** Config paths that decide which players receive Display Reward privileges, such as a LuckPerms group. */
+internal object RewardConfigPaths {
+    private val APPEARANCE_PATHS = setOf(
+        "display_reward.tag.display",
+        "display_reward.tag.description",
+        "display_reward.tag.render_before_luckperms"
+    )
+
+    fun isAppearance(path: String): Boolean = path in APPEARANCE_PATHS
+
+    fun requiresAuthority(path: String): Boolean {
+        val normalized = path.trim().lowercase()
+        val rewardPath = normalized == "display_reward" ||
+            normalized.startsWith("display_reward.") ||
+            normalized.startsWith("title.username_group")
+        return rewardPath && !isAppearance(normalized)
+    }
+}
+
 internal class AdminActionSupport(private val plugin: MayorPlugin) {
     fun requirePerms(actor: Player?, vararg perms: String): ActionResult? {
         if (actor == null) return null
