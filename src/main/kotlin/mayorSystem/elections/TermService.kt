@@ -400,14 +400,7 @@ class TermService(private val plugin: MayorPlugin) {
         val chosen = plugin.store.chosenPerks(termIndex, mayorUuid)
         if (chosen.isEmpty()) return null
 
-        val displayNames = chosen.map { plugin.perks.displayNameFor(termIndex, it, null) }
-            .map { plain.serialize(MayorBroadcasts.deserialize(it)).trim() }
-            .filter { it.isNotBlank() }
-
-        if (displayNames.isEmpty()) return null
-
-        val mayorColor = "<yellow>"
-        return "<gray>Perks:</gray> $mayorColor${displayNames.joinToString(", ")}"
+        return perkSummaryLine(chosen.map { plugin.perks.displayNameFor(termIndex, it, null) })
     }
 
 
@@ -1855,3 +1848,16 @@ class TermService(private val plugin: MayorPlugin) {
     )
 }
 
+/**
+ * Joins perk display names into one broadcast line. The plain-text round trip drops the names' own
+ * MiniMessage escapes, so the text is escaped again before the broadcast parses the line.
+ */
+internal fun perkSummaryLine(displayNames: List<String>): String? {
+    val plainSerializer = PlainTextComponentSerializer.plainText()
+    val names = displayNames
+        .map { plainSerializer.serialize(MayorBroadcasts.deserialize(it)).trim() }
+        .filter { it.isNotBlank() }
+        .map { MiniMessageSafety.escapeUntrustedPlayerText(it) }
+    if (names.isEmpty()) return null
+    return "<gray>Perks:</gray> <yellow>${names.joinToString(", ")}"
+}
