@@ -96,24 +96,8 @@ object MayorBroadcasts {
      *
      *   Use /mayor for more info! (bold + gold)
      */
-    fun broadcastChat(messageLines: List<String>) {
-        val header = Component.text("$titleName Broadcast", NamedTextColor.GOLD).decorate(TextDecoration.BOLD)
-        val footer = Component.text(footerText(), NamedTextColor.GOLD).decorate(TextDecoration.BOLD)
-
-        Bukkit.getOnlinePlayers().forEach { p ->
-            p.sendMessage(header)
-            p.sendMessage(Component.text(" "))
-
-            for (raw in messageLines) {
-                if (raw.isBlank()) continue
-                val withPapi = if (hasPapi()) applyPapi(p, raw) else raw
-                p.sendMessage(deserialize(withPapi))
-            }
-
-            p.sendMessage(Component.text(" "))
-            p.sendMessage(footer)
-        }
-    }
+    fun broadcastChat(messageLines: List<String>) =
+        broadcastChat(messageLines) { _, raw -> raw }
 
     /**
      * Same as [broadcastChat] but lets the caller generate per-player strings

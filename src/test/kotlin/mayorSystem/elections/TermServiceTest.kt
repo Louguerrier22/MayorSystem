@@ -32,6 +32,7 @@ import mayorSystem.service.MayorUsernamePrefixService
 import mayorSystem.service.NoDisplayRewardTagResolver
 import net.kyori.adventure.text.Component
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer
+import net.kyori.adventure.title.Title
 import org.bukkit.Bukkit
 import org.bukkit.OfflinePlayer
 import org.bukkit.configuration.file.YamlConfiguration
@@ -476,6 +477,43 @@ class TermServiceTest {
         assertEquals("Alice|Citizen Alice|Bob|Citizen Bob", payload)
     }
 
+    @Test
+    fun `application announcements honor both channels title timings and disabled mode`() {
+        val actor = UUID.randomUUID()
+        val viewer = mockk<Player>(relaxed = true)
+        val messages = mutableListOf<Component>()
+        val titles = mutableListOf<Title>()
+        val config = YamlConfiguration()
+        every { viewer.sendMessage(capture(messages)) } answers {
+            config.set("election.broadcast.apply.title", "After reload")
+        }
+        every { viewer.showTitle(capture(titles)) } just runs
+        every { Bukkit.getPlayer(actor) } returns null
+        every { Bukkit.getOnlinePlayers() } returns mutableSetOf(viewer)
+
+        fun announce(mode: String) = termService(config = config, overrides = arrayOf(
+            "election.broadcast.enabled" to true,
+            "election.broadcast.apply.mode" to mode,
+            "election.broadcast.apply.chat_lines" to listOf("Applied %player_name%"),
+            "election.broadcast.apply.title" to "Term %term%",
+            "election.broadcast.apply.subtitle" to "%player_name%",
+            "election.broadcast.title.stay_ms" to 1750L
+        )).broadcastApplyActivity(4, actor, "Alice")
+
+        announce("OFF")
+        assertTrue(messages.isEmpty() && titles.isEmpty())
+        announce("BOTH")
+        assertEquals(1, messages.count { plain.serialize(it) == "Applied Alice" })
+        val title = titles.single()
+        assertEquals("Term 5", plain.serialize(title.title()))
+        assertEquals("Alice", plain.serialize(title.subtitle()))
+        assertEquals(1750L, title.times()?.stay()?.toMillis())
+        messages.clear()
+        announce("TITLE")
+        assertTrue(messages.isEmpty())
+        assertEquals(2, titles.size)
+    }
+
     private fun termService(vararg overrides: Pair<String, Any?>): TermService =
         termService(
             firstTermStart = OffsetDateTime.parse("2026-02-18T16:32:32.463414700-05:00"),
@@ -484,9 +522,10 @@ class TermServiceTest {
 
     private fun termService(
         firstTermStart: OffsetDateTime = OffsetDateTime.parse("2026-02-18T16:32:32.463414700-05:00"),
-        overrides: Array<out Pair<String, Any?>>
+        overrides: Array<out Pair<String, Any?>>,
+        config: YamlConfiguration = YamlConfiguration()
     ): TermService {
-        val config = YamlConfiguration().apply {
+        config.apply {
             set("title.name", "Mayor")
             set("title.player_prefix", "<gold><bold>%title_name%</bold></gold>")
             set("title.username_group_enabled", false)

@@ -82,12 +82,6 @@ class TermService(private val plugin: MayorPlugin) {
 
     private enum class BroadcastMode { DISABLED, CHAT, TITLE, BOTH }
 
-
-    /**
-     * Deserialize a MiniMessage-formatted string into an Adventure Component.
-     */
-    private fun deserializeMini(raw: String) = MayorBroadcasts.deserialize(raw)
-
     // Reflection-only support for PlaceholderAPI (optional dependency)
     private val papiSetPlaceholders: Method? = runCatching {
         val cls = Class.forName("me.clip.placeholderapi.PlaceholderAPI")
@@ -151,25 +145,35 @@ class TermService(private val plugin: MayorPlugin) {
         }
     }
 
-    private fun broadcastMode(): BroadcastMode {
-        val raw = plugin.config.getString("election.broadcast.mode", "TITLE")
-        return parseBroadcastMode(raw, BroadcastMode.TITLE)
-    }
+    private fun broadcastMode(
+        path: String = "election.broadcast.mode",
+        default: BroadcastMode = BroadcastMode.TITLE
+    ): BroadcastMode = parseBroadcastMode(plugin.config.getString(path, default.name), default)
 
-    private fun broadcastMode(path: String, default: BroadcastMode): BroadcastMode {
-        val raw = plugin.config.getString(path, default.name)
-        return parseBroadcastMode(raw, default)
-    }
+    private fun sendAnnouncement(
+        event: String,
+        mode: BroadcastMode,
+        chatLines: List<String> = plugin.config.getStringList("election.broadcast.$event.chat_lines"),
+        expand: (String) -> String
+    ) {
+        if (mode == BroadcastMode.DISABLED) return
+        val config = plugin.config
+        val title = config.getString("election.broadcast.$event.title").orEmpty()
+        val subtitle = config.getString("election.broadcast.$event.subtitle").orEmpty()
+        val times = Title.Times.times(
+            Duration.ofMillis(config.getLong("election.broadcast.title.fade_in_ms", 500L)),
+            Duration.ofMillis(config.getLong("election.broadcast.title.stay_ms", 4000L)),
+            Duration.ofMillis(config.getLong("election.broadcast.title.fade_out_ms", 800L))
+        )
 
-    private fun sendByMode(mode: BroadcastMode, sendChat: () -> Unit, sendTitle: () -> Unit) {
-        when (mode) {
-            BroadcastMode.DISABLED -> {}
-            BroadcastMode.CHAT -> sendChat()
-            BroadcastMode.TITLE -> sendTitle()
-            BroadcastMode.BOTH -> {
-                sendChat()
-                sendTitle()
-            }
+        if (mode != BroadcastMode.TITLE && chatLines.isNotEmpty()) {
+            MayorBroadcasts.broadcastChat(chatLines) { _, line -> expand(line) }
+        }
+        if (mode == BroadcastMode.CHAT) return
+
+        for (player in Bukkit.getOnlinePlayers()) {
+            fun render(raw: String) = MayorBroadcasts.deserialize(applyPlaceholders(player, expand(raw)))
+            player.showTitle(Title.title(render(title), render(subtitle), times))
         }
     }
 
@@ -197,43 +201,9 @@ class TermService(private val plugin: MayorPlugin) {
             "candidate_display_name" to plugin.playerDisplayNames.resolve(candidateUuid, rawCandidateName).mini
         )
 
-        val chatLines = plugin.config.getStringList("election.broadcast.vote.chat_lines")
-        if (chatLines.isEmpty() && mode == BroadcastMode.CHAT) return
-
-        val titleRawCfg = plugin.config.getString("election.broadcast.vote.title") ?: ""
-        val subRawCfg = plugin.config.getString("election.broadcast.vote.subtitle") ?: ""
-        val fadeInMs = plugin.config.getLong("election.broadcast.title.fade_in_ms", 500L)
-        val stayMs = plugin.config.getLong("election.broadcast.title.stay_ms", 4000L)
-        val fadeOutMs = plugin.config.getLong("election.broadcast.title.fade_out_ms", 800L)
-
-        val sendChat = {
-            if (chatLines.isNotEmpty()) {
-                MayorBroadcasts.broadcastChat(chatLines) { _, raw ->
-                    replaceBuiltins(raw, termHuman, extraPlaceholders = placeholders)
-                }
-            }
+        sendAnnouncement("vote", mode) { raw ->
+            replaceBuiltins(raw, termHuman, extraPlaceholders = placeholders)
         }
-        val sendTitle = {
-            Bukkit.getOnlinePlayers().forEach { p ->
-                val titleBuilt = replaceBuiltins(titleRawCfg, termHuman, extraPlaceholders = placeholders)
-                val subBuilt = replaceBuiltins(subRawCfg, termHuman, extraPlaceholders = placeholders)
-                val title = deserializeMini(applyPlaceholders(p, titleBuilt))
-                val sub = deserializeMini(applyPlaceholders(p, subBuilt))
-                p.showTitle(
-                    Title.title(
-                        title,
-                        sub,
-                        Title.Times.times(
-                            Duration.ofMillis(fadeInMs),
-                            Duration.ofMillis(stayMs),
-                            Duration.ofMillis(fadeOutMs)
-                        )
-                    )
-                )
-            }
-        }
-
-        sendByMode(mode, sendChat, sendTitle)
     }
 
     fun broadcastApplyActivity(termIndex: Int, playerUuid: UUID, playerName: String) {
@@ -251,43 +221,9 @@ class TermService(private val plugin: MayorPlugin) {
             "player_display_name" to plugin.playerDisplayNames.resolve(playerUuid, rawPlayerName).mini
         )
 
-        val chatLines = plugin.config.getStringList("election.broadcast.apply.chat_lines")
-        if (chatLines.isEmpty() && mode == BroadcastMode.CHAT) return
-
-        val titleRawCfg = plugin.config.getString("election.broadcast.apply.title") ?: ""
-        val subRawCfg = plugin.config.getString("election.broadcast.apply.subtitle") ?: ""
-        val fadeInMs = plugin.config.getLong("election.broadcast.title.fade_in_ms", 500L)
-        val stayMs = plugin.config.getLong("election.broadcast.title.stay_ms", 4000L)
-        val fadeOutMs = plugin.config.getLong("election.broadcast.title.fade_out_ms", 800L)
-
-        val sendChat = {
-            if (chatLines.isNotEmpty()) {
-                MayorBroadcasts.broadcastChat(chatLines) { _, raw ->
-                    replaceBuiltins(raw, termHuman, extraPlaceholders = placeholders)
-                }
-            }
+        sendAnnouncement("apply", mode) { raw ->
+            replaceBuiltins(raw, termHuman, extraPlaceholders = placeholders)
         }
-        val sendTitle = {
-            Bukkit.getOnlinePlayers().forEach { p ->
-                val titleBuilt = replaceBuiltins(titleRawCfg, termHuman, extraPlaceholders = placeholders)
-                val subBuilt = replaceBuiltins(subRawCfg, termHuman, extraPlaceholders = placeholders)
-                val title = deserializeMini(applyPlaceholders(p, titleBuilt))
-                val sub = deserializeMini(applyPlaceholders(p, subBuilt))
-                p.showTitle(
-                    Title.title(
-                        title,
-                        sub,
-                        Title.Times.times(
-                            Duration.ofMillis(fadeInMs),
-                            Duration.ofMillis(stayMs),
-                            Duration.ofMillis(fadeOutMs)
-                        )
-                    )
-                )
-            }
-        }
-
-        sendByMode(mode, sendChat, sendTitle)
     }
 
     private suspend fun maybeBroadcastElectionOpen(now: Instant, electionTermIndex: Int) {
@@ -305,44 +241,9 @@ class TermService(private val plugin: MayorPlugin) {
         val termHuman = electionTermIndex + 1
         val mode = broadcastMode()
 
-        val chatLines = plugin.config.getStringList("election.broadcast.open.chat_lines")
-        if (chatLines.isEmpty() && mode == BroadcastMode.CHAT) return
-
-        val titleRawCfg = plugin.config.getString("election.broadcast.open.title") ?: ""
-        val subRawCfg = plugin.config.getString("election.broadcast.open.subtitle") ?: ""
-        val fadeInMs = plugin.config.getLong("election.broadcast.title.fade_in_ms", 500L)
-        val stayMs = plugin.config.getLong("election.broadcast.title.stay_ms", 4000L)
-        val fadeOutMs = plugin.config.getLong("election.broadcast.title.fade_out_ms", 800L)
-
-        val sendChat = {
-            if (chatLines.isNotEmpty()) {
-                MayorBroadcasts.broadcastChat(chatLines) { _, raw ->
-                    // Built-ins first; PlaceholderAPI is applied inside MayorBroadcasts if installed.
-                    replaceBuiltins(raw, termHuman)
-                }
-            }
+        sendAnnouncement("open", mode) { raw ->
+            replaceBuiltins(raw, termHuman)
         }
-
-        val sendTitle = {
-            Bukkit.getOnlinePlayers().forEach { p ->
-                val titleBuilt = replaceBuiltins(titleRawCfg, termHuman)
-                val subBuilt = replaceBuiltins(subRawCfg, termHuman)
-                val title = deserializeMini(applyPlaceholders(p, titleBuilt))
-                val sub = deserializeMini(applyPlaceholders(p, subBuilt))
-                val t = Title.title(
-                    title,
-                    sub,
-                    Title.Times.times(
-                        Duration.ofMillis(fadeInMs),
-                        Duration.ofMillis(stayMs),
-                        Duration.ofMillis(fadeOutMs)
-                    )
-                )
-                p.showTitle(t)
-            }
-        }
-
-        sendByMode(mode, sendChat, sendTitle)
     }
 
     private suspend fun maybeBroadcastMayorElected(termIndex: Int, mayorUuid: UUID, mayorName: String) {
@@ -360,40 +261,9 @@ class TermService(private val plugin: MayorPlugin) {
         val perkLine = buildPerkSummaryLine(termIndex, mayorUuid, baseChatLines)
         val chatLines = if (perkLine == null) baseChatLines else baseChatLines + perkLine
 
-        val titleRawCfg = plugin.config.getString("election.broadcast.elected.title") ?: ""
-        val subRawCfg = plugin.config.getString("election.broadcast.elected.subtitle") ?: ""
-        val fadeInMs = plugin.config.getLong("election.broadcast.title.fade_in_ms", 500L)
-        val stayMs = plugin.config.getLong("election.broadcast.title.stay_ms", 4000L)
-        val fadeOutMs = plugin.config.getLong("election.broadcast.title.fade_out_ms", 800L)
-
-        val sendChat = {
-            if (chatLines.isNotEmpty()) {
-                MayorBroadcasts.broadcastChat(chatLines) { _, raw ->
-                    replaceBuiltins(raw, termHuman, mayorUuid = mayorUuid, mayorName = mayorName)
-                }
-            }
+        sendAnnouncement("elected", mode, chatLines) { raw ->
+            replaceBuiltins(raw, termHuman, mayorUuid = mayorUuid, mayorName = mayorName)
         }
-
-        val sendTitle = {
-            Bukkit.getOnlinePlayers().forEach { p ->
-                val titleBuilt = replaceBuiltins(titleRawCfg, termHuman, mayorUuid = mayorUuid, mayorName = mayorName)
-                val subBuilt = replaceBuiltins(subRawCfg, termHuman, mayorUuid = mayorUuid, mayorName = mayorName)
-                val title = deserializeMini(applyPlaceholders(p, titleBuilt))
-                val sub = deserializeMini(applyPlaceholders(p, subBuilt))
-                val t = Title.title(
-                    title,
-                    sub,
-                    Title.Times.times(
-                        Duration.ofMillis(fadeInMs),
-                        Duration.ofMillis(stayMs),
-                        Duration.ofMillis(fadeOutMs)
-                    )
-                )
-                p.showTitle(t)
-            }
-        }
-
-        sendByMode(mode, sendChat, sendTitle)
     }
 
     private fun buildPerkSummaryLine(termIndex: Int, mayorUuid: UUID, chatLines: List<String>): String? {
@@ -1180,45 +1050,7 @@ class TermService(private val plugin: MayorPlugin) {
             val chatLines = plugin.config.getStringList("election.broadcast.no_candidates.chat_lines").ifEmpty {
                 plugin.config.getString("election.broadcast.no_candidates.chat")?.let { listOf(it) } ?: emptyList()
             }
-            val shouldBroadcastNoCandidates = !(chatLines.isEmpty() && mode == BroadcastMode.CHAT)
-
-            val titleRawCfg = plugin.config.getString("election.broadcast.no_candidates.title") ?: ""
-            val subRawCfg = plugin.config.getString("election.broadcast.no_candidates.subtitle") ?: ""
-            val fadeInMs = plugin.config.getLong("election.broadcast.title.fade_in_ms", 500L)
-            val stayMs = plugin.config.getLong("election.broadcast.title.stay_ms", 4000L)
-            val fadeOutMs = plugin.config.getLong("election.broadcast.title.fade_out_ms", 800L)
-
-            val sendChat = {
-                // Keep chat announcements consistent (header/footer + PAPI if installed).
-                if (chatLines.isNotEmpty()) {
-                    MayorBroadcasts.broadcastChat(chatLines) { _, line ->
-                        replaceBuiltins(line, termHuman)
-                    }
-                }
-            }
-
-            val sendTitle = {
-                Bukkit.getOnlinePlayers().forEach { p ->
-                    val titleBuilt = replaceBuiltins(titleRawCfg, termHuman)
-                    val subBuilt = replaceBuiltins(subRawCfg, termHuman)
-                    val title = deserializeMini(applyPlaceholders(p, titleBuilt))
-                    val sub = deserializeMini(applyPlaceholders(p, subBuilt))
-                    val t = Title.title(
-                        title,
-                        sub,
-                        Title.Times.times(
-                            Duration.ofMillis(fadeInMs),
-                            Duration.ofMillis(stayMs),
-                            Duration.ofMillis(fadeOutMs)
-                        )
-                    )
-                    p.showTitle(t)
-                }
-            }
-
-            if (shouldBroadcastNoCandidates) {
-                sendByMode(mode, sendChat, sendTitle)
-            }
+            sendAnnouncement("no_candidates", mode, chatLines) { replaceBuiltins(it, termHuman) }
 
             val now = Instant.now()
             val requestedStart = now.plus(plugin.settings.voteWindow)
