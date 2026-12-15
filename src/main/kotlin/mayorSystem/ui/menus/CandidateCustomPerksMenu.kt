@@ -6,6 +6,7 @@ import mayorSystem.data.CustomPerkRequest
 import mayorSystem.data.RequestStatus
 import mayorSystem.security.Perms
 import mayorSystem.ui.Menu
+import mayorSystem.ui.menuPageCount
 import net.kyori.adventure.text.Component
 import org.bukkit.Material
 import org.bukkit.Statistic
@@ -82,7 +83,7 @@ class CandidateCustomPerksMenu(plugin: MayorPlugin, private val page: Int = 0) :
         val limit = plugin.settings.customRequestsLimitPerTerm
         val limitReached = limit > 0 && used >= limit
         val slots = contentSlots(inv)
-        val totalPages = maxOf(1, (requests.size + slots.size - 1) / slots.size)
+        val totalPages = menuPageCount(requests.size, slots.size)
         val currentPage = page.coerceIn(0, totalPages - 1)
         val shownRequests = requests.drop(currentPage * slots.size).take(slots.size)
 

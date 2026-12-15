@@ -2,6 +2,7 @@ package mayorSystem.elections.ui
 
 import mayorSystem.MayorPlugin
 import mayorSystem.ui.Menu
+import mayorSystem.ui.menuPageCount
 import net.kyori.adventure.text.Component
 import org.bukkit.Bukkit
 import org.bukkit.Material
@@ -163,7 +164,7 @@ class AdminForceElectMenu(plugin: MayorPlugin) : Menu(plugin, "admin_force_elect
             .distinctBy { it.first }
             .sortedBy { it.second.lowercase() }
 
-        val pages = maxOf(1, (entries.size + PAGE_SIZE - 1) / PAGE_SIZE)
+        val pages = menuPageCount(entries.size, PAGE_SIZE)
         st.page = st.page.coerceIn(0, pages - 1)
         val start = st.page * PAGE_SIZE
         val slice = entries.drop(start).take(PAGE_SIZE)

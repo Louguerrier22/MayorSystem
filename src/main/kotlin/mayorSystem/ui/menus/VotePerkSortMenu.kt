@@ -2,6 +2,7 @@ package mayorSystem.ui.menus
 
 import mayorSystem.MayorPlugin
 import mayorSystem.ui.Menu
+import mayorSystem.ui.menuPageCount
 import net.kyori.adventure.text.Component
 import org.bukkit.Material
 import org.bukkit.entity.Player
@@ -46,7 +47,7 @@ class VotePerkSortMenu(
 
         val slots = perkSlots()
         val pageSize = slots.size
-        val totalPages = maxOf(1, (entries.size + pageSize - 1) / pageSize)
+        val totalPages = menuPageCount(entries.size, pageSize)
         page = page.coerceIn(0, totalPages - 1)
         val start = page * pageSize
         val shown = entries.drop(start).take(pageSize)

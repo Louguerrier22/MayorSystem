@@ -4,6 +4,8 @@ import mayorSystem.MayorPlugin
 import mayorSystem.data.CandidateStatus
 import mayorSystem.security.Perms
 import mayorSystem.ui.Menu
+import mayorSystem.ui.menuPageCount
+import mayorSystem.ui.borderedContentSlots
 import net.kyori.adventure.text.Component
 import org.bukkit.Bukkit
 import org.bukkit.Material
@@ -100,9 +102,9 @@ class VoteMenu(plugin: MayorPlugin) : Menu(plugin, "vote") {
             }
         }
 
-        val slots = candidateSlots()
+        val slots = borderedContentSlots(rows)
         val pageSize = slots.size
-        val totalPages = maxOf(1, (ordered.size + pageSize - 1) / pageSize)
+        val totalPages = menuPageCount(ordered.size, pageSize)
         if (page >= totalPages) page = 0
         val start = page * pageSize
         val shown = ordered.drop(start).take(pageSize)
@@ -376,8 +378,8 @@ class VoteMenu(plugin: MayorPlugin) : Menu(plugin, "vote") {
     private fun totalPagesFor(term: Int): Int {
         ensureCache(term)
         val count = filterByName(cache, filter) { it.plainName }.size
-        val pageSize = candidateSlots().size
-        return maxOf(1, (count + pageSize - 1) / pageSize)
+        val pageSize = borderedContentSlots(rows).size
+        return menuPageCount(count, pageSize)
     }
 
     private fun ensureCache(term: Int) {
@@ -395,16 +397,6 @@ class VoteMenu(plugin: MayorPlugin) : Menu(plugin, "vote") {
                 online = online
             )
         }
-    }
-
-    private fun candidateSlots(): List<Int> {
-        val out = ArrayList<Int>(28)
-        for (row in 1..4) {
-            for (col in 1..7) {
-                out += row * 9 + col
-            }
-        }
-        return out
     }
 
     private fun nextSort(mode: SortMode): SortMode = when (mode) {

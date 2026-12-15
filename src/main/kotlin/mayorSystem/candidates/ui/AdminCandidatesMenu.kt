@@ -4,6 +4,7 @@ import mayorSystem.MayorPlugin
 import mayorSystem.data.CandidateStatus
 import mayorSystem.security.Perms
 import mayorSystem.ui.Menu
+import mayorSystem.ui.menuPageCount
 import mayorSystem.system.ui.AdminMenu
 import mayorSystem.ui.UiClickSound
 import net.kyori.adventure.text.Component
@@ -37,7 +38,7 @@ class AdminCandidatesMenu(plugin: MayorPlugin) : Menu(plugin, "admin_candidates"
         val candidates = plugin.store.candidates(term, includeRemoved = true)
         val votes = plugin.store.voteCounts(term)
         val slots = contentSlots(inv)
-        val totalPages = maxOf(1, (candidates.size + slots.size - 1) / slots.size)
+        val totalPages = menuPageCount(candidates.size, slots.size)
         page = page.coerceIn(0, totalPages - 1)
         val shown = candidates.drop(page * slots.size).take(slots.size)
 

@@ -6,6 +6,7 @@ import mayorSystem.MayorPlugin
 import mayorSystem.config.SystemGateOption
 import mayorSystem.messaging.DisplayTextParser
 import mayorSystem.messaging.MiniMessageSafety
+import mayorSystem.perks.PerkDef
 import mayorSystem.platform.paper.BedrockPlayerDetector
 import mayorSystem.service.ActionResult
 import net.kyori.adventure.text.Component
@@ -327,6 +328,32 @@ abstract class Menu @JvmOverloads constructor(protected val plugin: MayorPlugin,
             }
         }
 
+    internal fun drawProfilePerkPage(player: Player, inv: Inventory, perks: List<PerkDef>, page: Int) {
+        val pagePerks = perks.drop(page * PROFILE_PERKS_PER_PAGE).take(PROFILE_PERKS_PER_PAGE)
+        val slots = profilePerkSlots(pagePerks.size)
+        pagePerks.forEachIndexed { index, perk ->
+            inv.setItem(slots[index], perkIcon(perkMenuItem(player, perk), showResistancePotion = true))
+        }
+    }
+
+    internal fun perkMenuItem(player: Player, perk: PerkDef): PerkMenuItem = PerkMenuItem(
+        perk.id,
+        perk.icon,
+        plugin.perks.resolveText(player, perk.displayNameMm),
+        plugin.perks.resolveLore(player, perk.loreMm)
+    )
+
+    internal fun perkIcon(
+        perk: PerkMenuItem,
+        namePrefix: String = "",
+        footer: List<String> = emptyList(),
+        showResistancePotion: Boolean = false
+    ): ItemStack {
+        val lore = if (footer.isEmpty()) perk.lore else perk.lore + "" + footer
+        return icon(perk.material, namePrefix + perk.name, lore)
+            .withPerkPotion(perk.material, perk.id, showResistancePotion)
+    }
+
     protected fun iconCfg(mat: Material, baseKey: String, placeholders: Map<String, String> = emptyMap()): ItemStack =
         icon(mat, g("$baseKey.name", placeholders), gl("$baseKey.lore", placeholders))
 
@@ -414,15 +441,7 @@ abstract class Menu @JvmOverloads constructor(protected val plugin: MayorPlugin,
         }
     }
 
-    protected fun contentSlots(inv: Inventory): List<Int> {
-        val slots = ArrayList<Int>((rows - 2).coerceAtLeast(0) * 7)
-        for (row in 1 until inv.size / 9 - 1) {
-            for (col in 1..7) {
-                slots += row * 9 + col
-            }
-        }
-        return slots
-    }
+    protected fun contentSlots(inv: Inventory): List<Int> = borderedContentSlots(inv.size / 9)
 
     /**
      * Word-wrap a plain-text blob into lore-sized lines.

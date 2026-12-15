@@ -2,6 +2,7 @@ package mayorSystem.candidates.ui
 
 import mayorSystem.MayorPlugin
 import mayorSystem.ui.Menu
+import mayorSystem.ui.menuPageCount
 import net.kyori.adventure.text.Component
 import org.bukkit.Bukkit
 import org.bukkit.Material
@@ -109,7 +110,7 @@ class AdminApplyBanSearchMenu(
         val players = buildPlayerList(offlineSnapshot)
             .filter { (uuid, _) -> !state.showOnlyBanned || plugin.store.activeApplyBan(uuid) != null }
         val slots = contentSlots(inv)
-        val totalPages = maxOf(1, (players.size + slots.size - 1) / slots.size)
+        val totalPages = menuPageCount(players.size, slots.size)
         val page = state.page.coerceIn(0, totalPages - 1)
         val shown = players.drop(page * slots.size).take(slots.size)
         for ((index, pair) in shown.withIndex()) {

@@ -4,14 +4,12 @@ import mayorSystem.MayorPlugin
 import mayorSystem.data.CustomPerkRequest
 import mayorSystem.data.RequestStatus
 import mayorSystem.ui.Menu
+import mayorSystem.ui.PerkMenuItem
 import mayorSystem.ui.menus.ApplyPerksMenu
 import net.kyori.adventure.text.Component
 import org.bukkit.Material
 import org.bukkit.entity.Player
 import org.bukkit.inventory.Inventory
-import org.bukkit.inventory.ItemStack
-import org.bukkit.inventory.meta.PotionMeta
-import org.bukkit.potion.PotionType
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -69,7 +67,7 @@ class AdminForceElectPerksMenu(
             )
         )
 
-        val perkItems: List<Pair<String, Triple<String, List<String>, Material>>> = when (sectionId) {
+        val perkItems: List<PerkMenuItem> = when (sectionId) {
             ApplyPerksMenu.CUSTOM_SECTION_ID -> {
                 val approved = customRequests ?: emptyList()
 
@@ -85,7 +83,7 @@ class AdminForceElectPerksMenu(
                             add("<dark_gray>$safeDesc</dark_gray>")
                         }
                     }
-                    perkId to Triple(name, lore, Material.ANVIL)
+                    PerkMenuItem(perkId, Material.ANVIL, name, lore)
                 }
             }
 
@@ -108,7 +106,7 @@ class AdminForceElectPerksMenu(
                                     ?: "POTION").uppercase()
                                 val iconMat = runCatching { Material.valueOf(iconKey) }.getOrDefault(Material.POTION)
 
-                                perkId to Triple(name, lore, iconMat)
+                                PerkMenuItem(perkId, iconMat, name, lore)
                             }
                     }
                 }
@@ -128,16 +126,13 @@ class AdminForceElectPerksMenu(
             val slots = contentSlots(inv)
             for ((index, entry) in perkItems.take(slots.size).withIndex()) {
                 val slot = slots[index]
-                val (perkId, triple) = entry
-                val (name, lore, fallback) = triple
+                val perkId = entry.id
                 val selected = chosen.contains(perkId)
 
                 val item = perkIcon(
-                    fallback,
-                    perkId,
-                    (if (selected) g("menus.admin_force_elect_perks.x") else "<gray>[ ]</gray> ") + name,
-                    lore + listOf(
-                        "",
+                    entry,
+                    if (selected) g("menus.admin_force_elect_perks.x") else "<gray>[ ]</gray> ",
+                    listOf(
                         g("menus.admin_force_elect_perks.click_to", mapOf("state" to (if (selected) g("menus.admin_force_elect_perks.remove") else g("menus.admin_force_elect_perks.select")))),
                         g("menus.admin_force_elect_perks.selected_2", mapOf("selected" to chosen.size.toString(), "allowed" to allowed.toString()))
                     )
@@ -196,33 +191,5 @@ class AdminForceElectPerksMenu(
         }
     }
 
-    private fun perkIcon(mat: Material, perkId: String, nameMm: String, loreMm: List<String>): ItemStack {
-        val item = icon(mat, nameMm, loreMm)
-        if (!isPotionMaterial(mat)) return item
-        val potionType = potionTypeFor(perkId) ?: return item
-        val meta = item.itemMeta as? PotionMeta ?: return item
-        meta.setBasePotionType(potionType)
-        item.itemMeta = meta
-        return item
-    }
-
-    private fun isPotionMaterial(mat: Material): Boolean =
-        mat == Material.POTION || mat == Material.SPLASH_POTION || mat == Material.LINGERING_POTION
-
-    private fun potionTypeFor(perkId: String): PotionType? {
-        val key = perkId.lowercase()
-        return when {
-            key.startsWith("speed") -> PotionType.SWIFTNESS
-            key.startsWith("jump_boost") || key.startsWith("jump") -> PotionType.LEAPING
-            key.startsWith("night_vision") -> PotionType.NIGHT_VISION
-            key.startsWith("fire_resistance") -> PotionType.FIRE_RESISTANCE
-            key.startsWith("water_breathing") -> PotionType.WATER_BREATHING
-            key.startsWith("slow_falling") -> PotionType.SLOW_FALLING
-            key.startsWith("luck") -> PotionType.LUCK
-            key.startsWith("strength") -> PotionType.STRENGTH
-            key.startsWith("regeneration") -> PotionType.REGENERATION
-            else -> null
-        }
-    }
 }
 

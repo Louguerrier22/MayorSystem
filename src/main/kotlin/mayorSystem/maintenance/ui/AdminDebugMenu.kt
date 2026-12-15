@@ -4,6 +4,7 @@ import mayorSystem.MayorPlugin
 import mayorSystem.security.Perms
 import mayorSystem.system.ui.AdminMenu
 import mayorSystem.ui.Menu
+import mayorSystem.ui.centeredToolSlots
 import kotlinx.coroutines.launch
 import net.kyori.adventure.text.Component
 import org.bukkit.Material
@@ -79,7 +80,7 @@ class AdminDebugMenu(plugin: MayorPlugin) : Menu(plugin, "admin_debug") {
             tools += MenuAction(item) { p -> plugin.gui.open(p, AdminResetElectionConfirmMenu(plugin)) }
         }
 
-        centeredSlots(tools.size).forEachIndexed { index, slot ->
+        centeredToolSlots(tools.size).forEachIndexed { index, slot ->
             val action = tools[index]
             inv.setItem(slot, action.item)
             if (action.confirm) {
@@ -92,12 +93,6 @@ class AdminDebugMenu(plugin: MayorPlugin) : Menu(plugin, "admin_debug") {
         val back = icon(Material.ARROW, g("menus.admin_debug.back"))
         inv.setItem(BACK_SLOT, back)
         set(BACK_SLOT, back) { p -> plugin.gui.open(p, AdminMenu(plugin)) }
-    }
-
-    private fun centeredSlots(count: Int): List<Int> = when (count) {
-        1 -> listOf(13)
-        2 -> listOf(12, 14)
-        else -> listOf(11, 13, 15).take(count)
     }
 
     private data class MenuAction(

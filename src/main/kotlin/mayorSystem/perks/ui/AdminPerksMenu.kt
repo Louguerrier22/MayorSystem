@@ -4,6 +4,7 @@ import mayorSystem.MayorPlugin
 import mayorSystem.security.Perms
 import mayorSystem.system.ui.AdminMenu
 import mayorSystem.ui.Menu
+import mayorSystem.ui.centeredToolSlots
 import net.kyori.adventure.text.Component
 import org.bukkit.Material
 import org.bukkit.entity.Player
@@ -65,7 +66,7 @@ class AdminPerksMenu(plugin: MayorPlugin) : Menu(plugin, "admin_perks") {
             tools += MenuAction(refresh) { p -> plugin.gui.open(p, AdminPerkRefreshMenu(plugin)) }
         }
 
-        centeredSlots(tools.size).forEachIndexed { index, slot ->
+        centeredToolSlots(tools.size).forEachIndexed { index, slot ->
             val action = tools[index]
             inv.setItem(slot, action.item)
             set(slot, action.item, action.onClick)
@@ -74,12 +75,6 @@ class AdminPerksMenu(plugin: MayorPlugin) : Menu(plugin, "admin_perks") {
         val back = icon(Material.ARROW, g("menus.admin_perks.back"))
         inv.setItem(BACK_SLOT, back)
         set(BACK_SLOT, back) { p -> plugin.gui.open(p, AdminMenu(plugin)) }
-    }
-
-    private fun centeredSlots(count: Int): List<Int> = when (count) {
-        1 -> listOf(13)
-        2 -> listOf(12, 14)
-        else -> listOf(11, 13, 15).take(count)
     }
 
     private data class MenuAction(

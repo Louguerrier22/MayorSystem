@@ -3,6 +3,7 @@ package mayorSystem.monitoring.ui
 import mayorSystem.MayorPlugin
 import mayorSystem.monitoring.AuditEvent
 import mayorSystem.ui.Menu
+import mayorSystem.ui.menuPageCount
 import mayorSystem.monitoring.ui.AdminMonitoringMenu
 import net.kyori.adventure.text.Component
 import org.bukkit.Material
@@ -47,10 +48,10 @@ class AdminAuditMenu(
             )
         )
 
-        val slots = contentSlots(inv.size)
+        val slots = contentSlots(inv)
         // Keep stable ordering: oldest -> newest, page from the end.
         val perPage = slots.size
-        val totalPages = ((filtered.size + perPage - 1) / perPage).coerceAtLeast(1)
+        val totalPages = menuPageCount(filtered.size, perPage)
         val safePage = page.coerceIn(0, totalPages - 1)
 
         val startFromEnd = (filtered.size - (safePage + 1) * perPage).coerceAtLeast(0)
@@ -150,17 +151,6 @@ class AdminAuditMenu(
         val refresh = icon(Material.SPYGLASS, g("menus.admin_audit.refresh"))
         inv.setItem(52, refresh)
         set(52, refresh) { p, _ -> plugin.gui.open(p, AdminAuditMenu(plugin, safePage, termFilter, actorFilter, actionFilter)) }
-    }
-
-    private fun contentSlots(size: Int): List<Int> {
-        val rows = size / 9
-        val slots = mutableListOf<Int>()
-        for (r in 1 until rows - 1) {
-            for (c in 1..7) {
-                slots += r * 9 + c
-            }
-        }
-        return slots
     }
 
     private fun eventItem(e: AuditEvent): org.bukkit.inventory.ItemStack {

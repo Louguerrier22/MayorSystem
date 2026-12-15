@@ -4,6 +4,7 @@ import mayorSystem.MayorPlugin
 import mayorSystem.data.RequestStatus
 import mayorSystem.security.Perms
 import mayorSystem.ui.Menu
+import mayorSystem.ui.menuPageCount
 import mayorSystem.perks.ui.AdminPerksMenu
 import mayorSystem.ui.UiClickSound
 import net.kyori.adventure.text.Component
@@ -42,7 +43,7 @@ class AdminPerkRequestsMenu(plugin: MayorPlugin) : Menu(plugin, "admin_perk_requ
         val term = plugin.termService.computeNow().second
         val pending = plugin.store.listRequests(term, RequestStatus.PENDING)
         val slots = contentSlots(inv)
-        val totalPages = maxOf(1, (pending.size + slots.size - 1) / slots.size)
+        val totalPages = menuPageCount(pending.size, slots.size)
         page = page.coerceIn(0, totalPages - 1)
         val shown = pending.drop(page * slots.size).take(slots.size)
 

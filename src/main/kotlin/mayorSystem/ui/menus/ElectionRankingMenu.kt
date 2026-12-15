@@ -3,6 +3,8 @@ package mayorSystem.ui.menus
 import mayorSystem.MayorPlugin
 import mayorSystem.data.CandidateStatus
 import mayorSystem.ui.Menu
+import mayorSystem.ui.menuPageCount
+import mayorSystem.ui.borderedContentSlots
 import net.kyori.adventure.text.Component
 import org.bukkit.Bukkit
 import org.bukkit.Material
@@ -55,9 +57,9 @@ class ElectionRankingMenu(
 
         val ordered = sortCandidates(filtered)
 
-        val slots = candidateSlots()
+        val slots = borderedContentSlots(rows)
         val pageSize = slots.size
-        val totalPages = maxOf(1, (ordered.size + pageSize - 1) / pageSize)
+        val totalPages = menuPageCount(ordered.size, pageSize)
         val safePage = page.coerceIn(0, totalPages - 1)
 
         val start = safePage * pageSize
@@ -239,18 +241,8 @@ class ElectionRankingMenu(
 
     private fun totalPagesFor(): Int {
         val count = filterByName(rankedCandidates(), filter) { it.plainName }.size
-        val pageSize = candidateSlots().size
-        return maxOf(1, (count + pageSize - 1) / pageSize)
-    }
-
-    private fun candidateSlots(): List<Int> {
-        val out = ArrayList<Int>(28)
-        for (row in 1..4) {
-            for (col in 1..7) {
-                out += row * 9 + col
-            }
-        }
-        return out
+        val pageSize = borderedContentSlots(rows).size
+        return menuPageCount(count, pageSize)
     }
 
     private fun nextSort(mode: SortMode): SortMode = when (mode) {

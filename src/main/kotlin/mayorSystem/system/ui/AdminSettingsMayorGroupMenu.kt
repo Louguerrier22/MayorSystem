@@ -10,6 +10,8 @@ import mayorSystem.rewards.DisplayRewardTagId
 import mayorSystem.rewards.DisplayRewardText
 import mayorSystem.security.Perms
 import mayorSystem.ui.Menu
+import mayorSystem.ui.menuPageCount
+import mayorSystem.ui.borderedContentSlots
 import net.kyori.adventure.text.Component
 import org.bukkit.Material
 import org.bukkit.entity.Player
@@ -392,8 +394,8 @@ class AdminDisplayRewardTargetsMenu(
         val entries = kind.entries(plugin.settings.displayReward)
             .toList()
             .sortedBy { it.first }
-        val slots = contentSlots()
-        val totalPages = ((entries.size - 1) / slots.size + 1).coerceAtLeast(1)
+        val slots = borderedContentSlots(rows)
+        val totalPages = menuPageCount(entries.size, slots.size)
         val safePage = page.coerceIn(0, totalPages - 1)
         val visible = entries.drop(safePage * slots.size).take(slots.size)
 
@@ -509,16 +511,6 @@ class AdminDisplayRewardTargetsMenu(
         } else {
             target
         }
-
-    private fun contentSlots(): List<Int> {
-        val slots = mutableListOf<Int>()
-        for (row in 1..4) {
-            for (col in 1..7) {
-                slots += row * 9 + col
-            }
-        }
-        return slots
-    }
 }
 
 class AdminDisplayRewardTargetRemoveConfirmMenu(

@@ -3,6 +3,7 @@ package mayorSystem.perks.ui
 import mayorSystem.MayorPlugin
 import mayorSystem.security.Perms
 import mayorSystem.ui.Menu
+import mayorSystem.ui.menuPageCount
 import mayorSystem.perks.ui.AdminPerksMenu
 import mayorSystem.ui.UiClickSound
 import net.kyori.adventure.text.Component
@@ -60,7 +61,7 @@ class AdminPerkCatalogMenu(plugin: MayorPlugin) : Menu(plugin, "admin_perk_catal
         } else {
             val slots = contentSlots(inv)
             val ids = sec.getKeys(false).toList()
-            val totalPages = maxOf(1, (ids.size + slots.size - 1) / slots.size)
+            val totalPages = menuPageCount(ids.size, slots.size)
             page = page.coerceIn(0, totalPages - 1)
             val shown = ids.drop(page * slots.size).take(slots.size)
             for ((index, id) in shown.withIndex()) {

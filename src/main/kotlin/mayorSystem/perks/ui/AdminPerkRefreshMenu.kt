@@ -3,6 +3,8 @@ package mayorSystem.perks.ui
 import mayorSystem.MayorPlugin
 import mayorSystem.security.Perms
 import mayorSystem.ui.Menu
+import mayorSystem.ui.menuPageCount
+import mayorSystem.ui.borderedContentSlots
 import mayorSystem.perks.ui.AdminPerksMenu
 import net.kyori.adventure.text.Component
 import org.bukkit.Bukkit
@@ -45,9 +47,9 @@ class AdminPerkRefreshMenu(
         }
 
         val online = Bukkit.getOnlinePlayers().sortedBy { it.name.lowercase() }
-        val playerSlots = contentSlots(rows)
+        val playerSlots = borderedContentSlots(rows)
         val perPage = playerSlots.size
-        val maxPage = if (online.isEmpty()) 0 else (online.size - 1) / perPage
+        val maxPage = menuPageCount(online.size, perPage) - 1
         val p = page.coerceIn(0, maxPage)
 
         // Header / info
@@ -159,16 +161,6 @@ class AdminPerkRefreshMenu(
         if (online.isEmpty()) {
             inv.setItem(22, icon(Material.BARRIER, g("menus.admin_perk_refresh.no_online_players"), listOf(g("menus.admin_perk_refresh.nothing_to_refresh_right_now"))))
         }
-    }
-
-    private fun contentSlots(rows: Int): List<Int> {
-        val slots = ArrayList<Int>()
-        for (r in 1 until rows - 1) {
-            for (c in 1..7) {
-                slots += r * 9 + c
-            }
-        }
-        return slots
     }
 }
 

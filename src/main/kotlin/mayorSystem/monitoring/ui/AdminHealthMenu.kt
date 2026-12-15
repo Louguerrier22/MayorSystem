@@ -43,7 +43,7 @@ class AdminHealthMenu(plugin: MayorPlugin) : Menu(plugin, "admin_health") {
             )
         )
 
-        val slots = contentSlots(inv.size)
+        val slots = contentSlots(inv)
         var idx = 0
         for (check in checks) {
             if (idx >= slots.size) break
@@ -103,17 +103,6 @@ class AdminHealthMenu(plugin: MayorPlugin) : Menu(plugin, "admin_health") {
         val refresh = icon(Material.SPYGLASS, g("menus.admin_health.refresh"))
         inv.setItem(53, refresh)
         set(53, refresh) { p, _ -> plugin.gui.open(p, AdminHealthMenu(plugin)) }
-    }
-
-    private fun contentSlots(size: Int): List<Int> {
-        val rows = size / 9
-        val slots = mutableListOf<Int>()
-        for (r in 1 until rows - 1) {
-            for (c in 1..7) {
-                slots += r * 9 + c
-            }
-        }
-        return slots
     }
 
     private fun buildReport(checks: List<HealthCheck>): String {
