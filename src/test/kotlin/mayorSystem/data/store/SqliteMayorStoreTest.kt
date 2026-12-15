@@ -250,6 +250,73 @@ class SqliteMayorStoreTest {
         }
     }
 
+    @Test
+    fun `strict and queued writes preserve replacements across shutdown and reopen`() {
+        for (queued in listOf(false, true)) {
+            val folder = createTempDirectory("mayor-store-roundtrip-").toFile()
+            val plugin = mockPlugin(folder) {
+                set("data.store.sqlite.async_writes", queued)
+                set("data.store.sqlite.strict", !queued)
+            }
+            try {
+                verifyElectionRoundTrip { SqliteMayorStore(plugin) }
+            } finally {
+                folder.deleteRecursively()
+            }
+        }
+    }
+
+    private fun verifyElectionRoundTrip(open: () -> SqliteMayorStore) {
+        val first = UUID.randomUUID()
+        val second = UUID.randomUUID()
+        val voter = UUID.randomUUID()
+        val until = java.time.OffsetDateTime.now().plusDays(1)
+        val store = open()
+        try {
+            store.load()
+            store.setCandidate(3, first, "First")
+            store.setCandidate(3, second, "Second")
+            store.setCandidateBio(3, second, "Updated")
+            store.setChosenPerks(3, second, setOf("speed", "haste"))
+            store.setChosenPerks(3, second, setOf("speed"))
+            store.vote(3, voter, first)
+            store.vote(3, voter, second)
+            store.setFakeVoteAdjustment(3, second, 2)
+            store.setFakeVoteAdjustment(3, second, 4)
+            store.setWinner(3, first, "First")
+            store.setWinner(3, second, "Second")
+            store.setElectionOpenAnnounced(3, true)
+            store.setMayorElectedAnnounced(3, true)
+            store.setApplyBanPermanent(first, "First")
+            store.setApplyBanTemp(first, "Renamed", until)
+            val id = store.addRequest(3, second, "A", "Description")
+            store.setRequestCommands(3, id, listOf("start"), listOf("end"))
+        } finally {
+            store.shutdown()
+        }
+        val reopened = open()
+        try {
+            reopened.load()
+            assertEquals(second, reopened.winner(3))
+            assertEquals("Second", reopened.winnerName(3))
+            assertTrue(reopened.electionOpenAnnounced(3))
+            assertTrue(reopened.mayorElectedAnnounced(3))
+            assertEquals("Updated", reopened.candidateBio(3, second))
+            assertEquals(setOf("speed"), reopened.chosenPerks(3, second))
+            assertEquals(second, reopened.votedFor(3, voter))
+            assertEquals(mapOf(second to 1), reopened.realVoteCounts(3))
+            assertEquals(mapOf(second to 5), reopened.voteCounts(3))
+            assertEquals(until, reopened.activeApplyBan(first)?.until)
+            assertEquals("Renamed", reopened.activeApplyBan(first)?.lastKnownName)
+            val request = reopened.listRequests(3).single()
+            assertEquals(listOf("start"), request.onStart)
+            assertEquals(listOf("end"), request.onEnd)
+            assertEquals(request.id + 1, reopened.addRequest(3, first, "B", "Another"))
+        } finally {
+            reopened.shutdown()
+        }
+    }
+
     private fun withStore(
         configure: YamlConfiguration.() -> Unit = {},
         block: (SqliteMayorStore) -> Unit
