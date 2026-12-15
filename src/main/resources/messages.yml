@@ -241,6 +241,12 @@ admin:
     not_available: "%style_error%No supported hologram plugin found. Install DecentHolograms or FancyHolograms first (then retry /%title_command% admin hologram spawn).%style_error_end%"
     switching_hint: "%style_warning%Showcase mode is SWITCHING. This sets the shared display location.%style_warning_end%"
 
+  reports:
+    empty: "<gray>Preview for term %term%:</gray> No eligible candidates."
+    forced: "<gray>Preview for term %term%:</gray> <white>%winner%</white> is the forced winner."
+    winner: "<gray>Preview for term %term%:</gray> <white>%winner%</white> would win."
+    performance: "<gray>%backend% writes:</gray> %pending% pending, %completed% completed, %retries% retries, %failures% failed. Last %last_us% µs, peak %max_us% µs."
+
   showcase:
     mode_set: "%style_success%Showcase mode set to <white>%mode%</white>.%style_success_end%"
     target_locked: "%style_error%Showcase mode is SWITCHING. Target display is <white>%target%</white>. Use /%title_command% admin display mode individual to manage both.%style_error_end%"

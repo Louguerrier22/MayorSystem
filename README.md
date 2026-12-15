@@ -97,6 +97,8 @@ See [Building](docs/building.md) and [How to make an addon](docs/addons/how-to-m
 
 ## Support
 - Use `/mayor admin health` for environment and integration checks.
+- Use `/mayor admin performance` to check queued writes and database latency.
+- Use `/mayor admin simulate` to preview the winner without ending the election.
 - Use `/mayor admin audit` to review staff changes.
 - Use `/mayor admin reload` after config edits.
 - Detailed troubleshooting is in [docs/README.md](docs/README.md).

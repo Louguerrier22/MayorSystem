@@ -1,5 +1,11 @@
 package mayorSystem.platform.paper.command
 
+import mayorSystem.monitoring.AdminReports
+import mayorSystem.data.store.StoreWriteStats
+import mayorSystem.data.CandidateEntry
+import mayorSystem.data.CandidateStatus
+import mayorSystem.elections.TermService
+import java.util.UUID
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.coVerifyOrder
@@ -89,6 +95,7 @@ class AdminSettingsCommandsTest {
         CandidatesCommands(context).register()
         PerksCommands(context).register()
         MessagingCommands(context).register()
+        AdminReports(context).register()
         MonitoringCommands(context).register()
         MaintenanceCommands(context).register()
     }
@@ -246,6 +253,44 @@ class AdminSettingsCommandsTest {
     fun `reward choice and tag order controls stay unavailable`() {
         val forbidden = setOf("reward_choice", "choose_reward", "order")
         assertTrue(commands.none { command -> command.components().any { it.name() in forbidden } })
+    }
+
+    @Test
+    fun `authorized simulation uses human term numbers and withholds results after revocation`() {
+        val winner = CandidateEntry(UUID.randomUUID(), "Alice", CandidateStatus.ACTIVE)
+        val preview = TermService.ElectionPreview(2, winner, forced = true)
+        every { plugin.isReady() } returns true
+        every { player.hasPermission(Perms.ADMIN_ELECTION_ELECT) } returnsMany listOf(true, true, true, false)
+        coEvery { plugin.termService.previewElection(any()) } returns preview
+
+        repeat(2) { adminRoute("simulate").commandExecutionHandler().execute(CloudContext(source, manager)) }
+
+        verify(exactly = 1) { messages.msg(player, "admin.reports.forced", mapOf("term" to "3", "winner" to "Alice")) }
+        verify(exactly = 1) { messages.msg(player, "errors.no_permission") }
+    }
+
+    @Test
+    fun `reports recheck permissions and return current write statistics`() {
+        val simulate = adminRoute("simulate")
+        val performance = adminRoute("performance")
+        assertEquals(Permission.of(Perms.ADMIN_ELECTION_ELECT), simulate.commandPermission())
+        assertEquals(Permission.of(Perms.ADMIN_HEALTH_VIEW), performance.commandPermission())
+        assertTrue(simulate.senderType().isEmpty && performance.senderType().isEmpty)
+        every { player.hasPermission(Perms.ADMIN_ELECTION_ELECT) } returns false
+        every { player.hasPermission(Perms.ADMIN_HEALTH_VIEW) } returns true
+        every { plugin.isReady() } returns true
+        every { plugin.hasStore() } returns true
+        every { plugin.store.backendId } returns "sqlite"
+        every { plugin.store.writeStats() } returns StoreWriteStats(2, 3, 4, 5, 6, 7)
+
+        simulate.commandExecutionHandler().execute(CloudContext(source, manager))
+        performance.commandExecutionHandler().execute(CloudContext(source, manager))
+
+        verify { messages.msg(player, "errors.no_permission") }
+        verify { messages.msg(player, "admin.reports.performance", mapOf(
+            "backend" to "sqlite", "pending" to "2", "completed" to "3", "retries" to "4",
+            "failures" to "5", "last_us" to "6", "max_us" to "7"
+        )) }
     }
 
     @Test

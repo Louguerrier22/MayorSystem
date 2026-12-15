@@ -2,6 +2,8 @@ package mayorSystem.elections
 
 import mayorSystem.MayorPlugin
 import mayorSystem.data.store.RegistrationMode
+import mayorSystem.config.Settings
+import mayorSystem.data.MayorStore
 import mayorSystem.data.CandidateEntry
 import mayorSystem.data.CandidateStatus
 import mayorSystem.data.CustomPerkRequest
@@ -286,9 +288,10 @@ class TermService(private val plugin: MayorPlugin) {
      *
      * IMPORTANT: This respects admin term_start_override shifts.
      */
-    fun compute(now: Instant): Pair<Int, Int> {
-        val (current, electionTerm) = computeTimeline(now)
-        val persistedWinnerTerm = latestPersistedWinnerTerm()
+    fun compute(now: Instant): Pair<Int, Int> = resolveTimeline(computeTimeline(now), latestPersistedWinnerTerm())
+
+    private fun resolveTimeline(timeline: Pair<Int, Int>, persistedWinnerTerm: Int?): Pair<Int, Int> {
+        val (current, electionTerm) = timeline
         val terminalVacantTerm = latestTerminalVacantTerm()
         val resolvedTerm = listOfNotNull(persistedWinnerTerm, terminalVacantTerm).maxOrNull()
         if (resolvedTerm != null && resolvedTerm > current) {
@@ -298,8 +301,8 @@ class TermService(private val plugin: MayorPlugin) {
         return current to electionTerm
     }
 
-    private fun computeTimeline(now: Instant): Pair<Int, Int> {
-        val effectiveNow = effectiveNow(now)
+    private fun computeTimeline(now: Instant, persistPause: Boolean = true): Pair<Int, Int> {
+        val effectiveNow = effectiveNow(now, persistPause)
         val anchor0 = termStart(0)
 
         // before term #1 begins
@@ -392,36 +395,23 @@ class TermService(private val plugin: MayorPlugin) {
         }
     }
 
-    private fun effectiveNow(now: Instant): Instant {
+    private fun effectiveNow(now: Instant, persistPause: Boolean = true): Instant {
         val totalMs = plugin.config.getLong("admin.pause.total_ms", 0L).coerceAtLeast(0)
         val startedRaw = plugin.config.getString("admin.pause.started_at")
         val startedAt = startedRaw?.let { runCatching { Instant.parse(it) }.getOrNull() }
         val pauseEnabled = plugin.settings.pauseEnabled &&
             plugin.settings.pauseOptions.contains(SystemGateOption.SCHEDULE)
 
-        // Avoid mutating config off the main thread (e.g., PlaceholderAPI async calls).
-        if (!Bukkit.isPrimaryThread()) {
-            val pausedMs = if (pauseEnabled && startedAt != null) {
-                Duration.between(startedAt, now).toMillis().coerceAtLeast(0)
-            } else 0L
-            return now.minusMillis(totalMs + pausedMs)
-        }
+        val primary = Bukkit.isPrimaryThread()
+        val pausedMs = if (startedAt != null && (pauseEnabled || primary)) {
+            Duration.between(startedAt, now).toMillis().coerceAtLeast(0)
+        } else 0L
 
-        if (pauseEnabled && startedAt == null) {
-            plugin.config.set("admin.pause.started_at", now.toString())
+        if (primary && persistPause && pauseEnabled != (startedAt != null)) {
+            if (!pauseEnabled) plugin.config.set("admin.pause.total_ms", totalMs + pausedMs)
+            plugin.config.set("admin.pause.started_at", if (pauseEnabled) now.toString() else null)
             plugin.saveConfig()
-            return now.minusMillis(totalMs)
         }
-
-        if (!pauseEnabled && startedAt != null) {
-            val deltaMs = Duration.between(startedAt, now).toMillis().coerceAtLeast(0)
-            plugin.config.set("admin.pause.total_ms", totalMs + deltaMs)
-            plugin.config.set("admin.pause.started_at", null)
-            plugin.saveConfig()
-            return now.minusMillis(totalMs + deltaMs)
-        }
-
-        val pausedMs = if (pauseEnabled && startedAt != null) Duration.between(startedAt, now).toMillis().coerceAtLeast(0) else 0
         return now.minusMillis(totalMs + pausedMs)
     }
 
@@ -994,6 +984,39 @@ class TermService(private val plugin: MayorPlugin) {
         }
     }
 
+    internal data class ElectionPreview(val term: Int, val winner: CandidateEntry?, val forced: Boolean)
+
+    internal suspend fun previewElection(now: Instant = Instant.now()): ElectionPreview? {
+        val store = plugin.store
+        val latest = withContext(Dispatchers.IO) { store.highestWinnerTermOrNull() }
+        if (store !== plugin.store) return null
+        val term = resolveTimeline(computeTimeline(now, persistPause = false), latest).second
+        val settings = plugin.settings
+        val forced = getForcedMayor(term)
+        val result = withContext(Dispatchers.IO) { selectWinner(term, store, settings, forced) }
+        return result.takeIf { store === plugin.store && settings === plugin.settings }
+    }
+
+    private fun selectWinner(
+        electionTerm: Int,
+        store: MayorStore,
+        settings: Settings,
+        forced: Pair<UUID, String>?,
+        logDecision: ((String) -> Unit)? = null
+    ): ElectionPreview {
+        forced?.let { (id, name) ->
+            return ElectionPreview(electionTerm, CandidateEntry(id, name, CandidateStatus.ACTIVE), forced = true)
+        }
+        val winner = store.pickWinner(
+            termIndex = electionTerm,
+            tiePolicy = settings.tiePolicy,
+            incumbent = if (electionTerm > 0) store.winner(electionTerm - 1) else null,
+            seededRngSeed = (electionTerm.toLong() * 1000003L) xor settings.firstTermStart.toEpochSecond(),
+            logDecision = logDecision
+        )
+        return ElectionPreview(electionTerm, winner, forced = false)
+    }
+
     private suspend fun finalizeElectionForTerm(
         electionTerm: Int,
         currentTermAtCall: Int,
@@ -1022,24 +1045,13 @@ class TermService(private val plugin: MayorPlugin) {
         }
 
         // 2) Choose winner for the upcoming term
-        val winnerEntry: CandidateEntry? = run {
-            val forced = getForcedMayor(electionTerm)
-            if (forced != null) {
-                // Ensure they're present as a candidate entry so menus/records look sane.
-                withContext(Dispatchers.IO) {
-                    plugin.store.setCandidate(electionTerm, forced.first, forced.second)
-                }
-                CandidateEntry(forced.first, forced.second, CandidateStatus.ACTIVE)
-            } else {
-                // Normal election: pick from votes (store applies eligibility rules).
-                val incumbent = if (previousTerm >= 0) plugin.store.winner(previousTerm) else null
-                plugin.store.pickWinner(
-                    termIndex = electionTerm,
-                    tiePolicy = plugin.settings.tiePolicy,
-                    incumbent = incumbent,
-                    seededRngSeed = (electionTerm.toLong() * 1000003L) xor (plugin.settings.firstTermStart.toEpochSecond()),
-                    logDecision = { msg -> plugin.logger.info(msg) }
-                )
+        val selection = selectWinner(electionTerm, plugin.store, plugin.settings, getForcedMayor(electionTerm)) {
+            plugin.logger.info(it)
+        }
+        val winnerEntry = selection.winner
+        if (selection.forced && winnerEntry != null) {
+            withContext(Dispatchers.IO) {
+                plugin.store.setCandidate(electionTerm, winnerEntry.uuid, winnerEntry.lastKnownName)
             }
         }
 

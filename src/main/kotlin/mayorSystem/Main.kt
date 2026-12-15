@@ -106,6 +106,7 @@ class MayorPlugin : JavaPlugin() {
 
     suspend fun reloadEverythingVerified(): Boolean = runtime.reloadEverythingVerified()
 
+    internal fun hasStore(): Boolean = this::runtime.isInitialized && runtime.services.hasStore()
     fun hasTermService(): Boolean = this::runtime.isInitialized && runtime.services.hasTermService()
     fun hasMayorNpc(): Boolean = this::runtime.isInitialized && runtime.services.hasMayorNpc()
     fun hasMayorUsernamePrefix(): Boolean = this::runtime.isInitialized && runtime.services.hasMayorUsernamePrefix()

@@ -23,6 +23,9 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import mayorSystem.MayorPlugin
 import mayorSystem.config.Settings
+import mayorSystem.config.TiePolicy
+import mayorSystem.data.CandidateEntry
+import mayorSystem.data.CandidateStatus
 import mayorSystem.data.MayorStore
 import mayorSystem.messaging.MayorBroadcasts
 import mayorSystem.npc.MayorNpcService
@@ -60,6 +63,78 @@ class TermServiceTest {
     @AfterTest
     fun tearDownBukkit() {
         unmockkStatic(Bukkit::class)
+    }
+
+    @Test
+    fun `preview accounts for a pause ending without persisting the transition`() = runBlocking {
+        val config = YamlConfiguration()
+        val started = "2026-02-18T20:00:00Z"
+        val service = termService(
+            overrides = arrayOf("admin.pause.started_at" to started, "admin.pause.total_ms" to 1000L),
+            config = config
+        )
+        val before = config.saveToString()
+        every { store.pickWinner(any(), any(), any(), any(), any()) } returns null
+
+        val preview = checkNotNull(service.previewElection(Instant.parse("2026-02-19T00:00:00Z")))
+
+        assertEquals(0, preview.term)
+        assertEquals(before, config.saveToString())
+        val plugin = readField(service, "plugin") as MayorPlugin
+        verify(exactly = 0) { plugin.saveConfig() }
+    }
+
+    @Test
+    fun `preview does not start a pending pause`() = runBlocking {
+        val service = termService("pause.enabled" to true, "pause.options" to listOf("SCHEDULE"))
+        val plugin = readField(service, "plugin") as MayorPlugin
+        every { store.pickWinner(any(), any(), any(), any(), any()) } returns null
+
+        service.previewElection(Instant.parse("2026-02-19T00:00:00Z"))
+
+        assertEquals(null, plugin.config.getString("admin.pause.started_at"))
+        verify(exactly = 0) { plugin.saveConfig() }
+    }
+
+    @Test
+    fun `preview respects a forced winner without registering or electing them`() = runBlocking {
+        val id = UUID.randomUUID()
+        val service = termService("admin.forced_mayor.1.uuid" to id.toString(), "admin.forced_mayor.1.name" to "Alice")
+
+        val preview = checkNotNull(service.previewElection(Instant.parse("2026-02-19T00:00:00Z")))
+
+        assertEquals(1, preview.term)
+        assertTrue(preview.forced)
+        assertEquals(CandidateEntry(id, "Alice", CandidateStatus.ACTIVE), preview.winner)
+        verify(exactly = 0) {
+            store.pickWinner(any(), any(), any(), any(), any())
+            store.setCandidate(any(), any(), any())
+            store.setWinner(any(), any(), any())
+        }
+    }
+
+    @Test
+    fun `preview uses the incumbent and election seed without resolving an empty election`() = runBlocking {
+        val service = termService("election.tie_policy" to "INCUMBENT")
+        val now = Instant.parse("2026-02-19T00:00:00Z")
+        val id = UUID.randomUUID()
+        val incumbent = CandidateEntry(id, "Alice", CandidateStatus.ACTIVE)
+        val seed = 1000003L xor Instant.parse("2026-02-18T21:32:32Z").epochSecond
+        every { store.winner(0) } returns id
+        val caller = Thread.currentThread()
+        var first = true
+        every { store.highestWinnerTermOrNull() } answers {
+            assertFalse(Thread.currentThread() === caller)
+            null
+        }
+        every { store.pickWinner(1, TiePolicy.INCUMBENT, id, seed, null) } answers {
+            assertFalse(Thread.currentThread() === caller)
+            if (first) null.also { first = false } else incumbent
+        }
+
+        assertEquals(null, checkNotNull(service.previewElection(now)).winner)
+        assertEquals(incumbent, checkNotNull(service.previewElection(now)).winner)
+        verify(exactly = 0) { store.setWinner(any(), any(), any()) }
     }
 
     @Test

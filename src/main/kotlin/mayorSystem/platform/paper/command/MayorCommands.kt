@@ -9,6 +9,7 @@ import mayorSystem.elections.ElectionsCommands
 import mayorSystem.governance.GovernanceCommands
 import mayorSystem.messaging.MessagingCommands
 import mayorSystem.messaging.MiniMessageSafety
+import mayorSystem.monitoring.AdminReports
 import mayorSystem.monitoring.MonitoringCommands
 import mayorSystem.perks.PerksCommands
 import mayorSystem.security.Perms
@@ -182,6 +183,7 @@ class MayorCommands(
         CandidatesCommands(ctx).register()
         PerksCommands(ctx).register()
         MessagingCommands(ctx).register()
+        AdminReports(ctx).register()
         MonitoringCommands(ctx).register()
         MaintenanceCommands(ctx).register()
     }
