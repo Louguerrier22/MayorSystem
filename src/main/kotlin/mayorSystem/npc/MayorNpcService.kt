@@ -185,15 +185,13 @@ class MayorNpcService(private val plugin: MayorPlugin) : Listener {
         // Same safety as tick(): ensure chunk is loaded before touching the provider.
         ensureNpcChunkLoadedAndTicket()
 
-        if (termIndex < 0) {
-            provider?.updateMayor(null)
-            lastMayorUuid = null
-            lastIdentityRefreshKey = NO_MAYOR_REFRESH_KEY
-            return
-        }
+        refreshMayor(termIndex, forceEmptyUpdate = true)
+    }
 
-        val mayorUuid = plugin.store.winner(termIndex)
+    private fun refreshMayor(termIndex: Int, forceEmptyUpdate: Boolean) {
+        val mayorUuid = if (termIndex >= 0) plugin.store.winner(termIndex) else null
         if (mayorUuid == null) {
+            if (!forceEmptyUpdate && lastIdentityRefreshKey == NO_MAYOR_REFRESH_KEY) return
             provider?.updateMayor(null)
             lastMayorUuid = null
             lastIdentityRefreshKey = NO_MAYOR_REFRESH_KEY
@@ -407,56 +405,8 @@ class MayorNpcService(private val plugin: MayorPlugin) : Listener {
         // This prevents accidental duplicate spawns when the chunk isn't loaded.
         ensureNpcChunkLoadedAndTicket()
 
-        val now = Instant.now()
-        val (currentTerm, _) = plugin.termService.computeCached(now)
-        if (currentTerm < 0) {
-            if (lastIdentityRefreshKey == NO_MAYOR_REFRESH_KEY) return
-            provider?.updateMayor(null)
-            lastMayorUuid = null
-            lastIdentityRefreshKey = NO_MAYOR_REFRESH_KEY
-            return
-        }
-
-        val mayorUuid = plugin.store.winner(currentTerm)
-        if (mayorUuid == null) {
-            if (lastIdentityRefreshKey == NO_MAYOR_REFRESH_KEY) return
-            provider?.updateMayor(null)
-            lastMayorUuid = null
-            lastIdentityRefreshKey = NO_MAYOR_REFRESH_KEY
-            return
-        }
-
-        if (mayorUuid == lastMayorUuid) {
-            // Still update occasionally: prefixes / display names can change.
-        }
-
-        val offline = plugin.playerIdentities.offlinePlayerForProfile(mayorUuid)
-        val storedName = plugin.store.winnerName(currentTerm)
-        val profileName = resolveProfileName(offline, storedName)
-        queueSkinRefresh(mayorUuid, profileName)
-        val resolvedName = resolveMayorName(offline, profileName)
-        val cachedSkin = plugin.skins.get(mayorUuid)
-
-        val identity = MayorNpcIdentity(
-            uuid = mayorUuid,
-            lastKnownName = profileName,
-            isBedrockPlayer = plugin.skins.isLikelyBedrockUuid(mayorUuid),
-            skinTextureValue = cachedSkin?.value,
-            skinTextureSignature = cachedSkin?.signature,
-            skinTextureUrl = cachedSkin?.skinUrl,
-            displayName = resolvedName.component,
-            displayNamePlain = resolvedName.plain,
-            usesLuckPermsPrefix = resolvedName.usesLuckPermsPrefix,
-            titleLegacy = npcTitleLegacy(),
-            titleMini = npcTitleMini()
-        )
-        val refreshKey = identityRefreshKey(identity)
-        if (mayorUuid == lastMayorUuid && refreshKey == lastIdentityRefreshKey) {
-            return
-        }
-        provider?.updateMayor(identity)
-        lastMayorUuid = mayorUuid
-        lastIdentityRefreshKey = refreshKey
+        val (currentTerm, _) = plugin.termService.computeCached(Instant.now())
+        refreshMayor(currentTerm, forceEmptyUpdate = false)
     }
 
     private fun ensureNpcDefaults() {
