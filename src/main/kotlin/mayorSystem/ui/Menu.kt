@@ -57,17 +57,23 @@ abstract class Menu @JvmOverloads constructor(protected val plugin: MayorPlugin,
 
     protected open fun titleFor(player: Player): Component = title
 
+    protected class InventoryRender(val title: Component, val draw: (Inventory) -> Unit)
+
+    protected open fun prepareRender(player: Player): InventoryRender =
+        InventoryRender(titleFor(player)) { draw(player, it) }
+
     fun open(player: Player) {
         // A cancelled redraw must leave click bindings for the still-visible inventory intact.
         buttons = mutableMapOf()
         currentViewer = player.uniqueId
         locale = player.locale()
+        val render = prepareRender(player)
         val renderedTitle = DisplayTextParser.inventoryTitle(
-            titleFor(player),
+            render.title,
             bedrock = BedrockPlayerDetector.isBedrock(player)
         )
         val inv = Bukkit.createInventory(null, rows * 9, renderedTitle)
-        draw(player, inv)
+        render.draw(inv)
         applyLayout(inv)
         player.openInventory(inv) ?: return
         visibleButtons = buttons

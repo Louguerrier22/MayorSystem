@@ -1,6 +1,7 @@
 package mayorSystem.ui.menus
 
 import mayorSystem.MayorPlugin
+import mayorSystem.config.SystemGateOption
 import mayorSystem.data.CandidateStatus
 import mayorSystem.security.Perms
 import mayorSystem.ui.Menu
@@ -20,13 +21,6 @@ class VoteMenu(plugin: MayorPlugin) : Menu(plugin, "vote") {
     override val title: Component get() = gc("menus.vote.title")
     override val rows: Int = 6
 
-    override fun titleFor(player: Player): Component {
-        val term = plugin.termService.computeCached(Instant.now()).second
-        val totalPages = totalPagesFor(term)
-        if (page >= totalPages) page = 0
-        return gc("menus.vote.title_page", mapOf("page" to (page + 1).toString(), "total_pages" to totalPages.toString()))
-    }
-
     private enum class SortMode {
         ONLINE_FIRST,
         ALPHABETICAL,
@@ -42,56 +36,64 @@ class VoteMenu(plugin: MayorPlugin) : Menu(plugin, "vote") {
         val online: Boolean
     )
 
+    private data class PerkMatch(val chosen: List<String>, val overlap: Int)
+
+    private data class CandidatePage(
+        val candidates: List<CandidateView>,
+        val shown: List<CandidateView>,
+        val slots: List<Int>,
+        val perkMatches: Map<UUID, PerkMatch>,
+        val totalPages: Int,
+        val placeholders: Map<String, String>
+    )
+
     private var sortMode: SortMode = SortMode.ONLINE_FIRST
     private var filter: String = ""
     private var page: Int = 0
     private var perkSortStrict: Boolean = false
     private var perkSortPerks: LinkedHashSet<String> = linkedSetOf()
 
-    override fun draw(player: Player, inv: Inventory) {
-        border(inv)
+    override fun prepareRender(player: Player): InventoryRender {
+        val blocked = blockedReason(SystemGateOption.ACTIONS)
+        if (blocked != null) {
+            val title = gc("menus.vote.title_page", mapOf("page" to "1", "total_pages" to "1"))
+            return InventoryRender(title) { inv ->
+                border(inv)
+                inv.setItem(22, icon(Material.BARRIER, g("menus.vote.unavailable.name"), listOf(blocked)))
+                inv.back(45) { MainMenu(plugin) }
+            }
+        }
 
         val now = Instant.now()
         val term = plugin.termService.computeCached(now).second
-        val blocked = blockedReason(mayorSystem.config.SystemGateOption.ACTIONS)
-        if (blocked != null) {
-            inv.setItem(22, icon(Material.BARRIER, g("menus.vote.unavailable.name"), listOf(blocked)))
-            inv.back(45) { MainMenu(plugin) }
-            return
+        val candidatePage = candidatePage(term)
+        return InventoryRender(gc("menus.vote.title_page", candidatePage.placeholders)) { inv ->
+            draw(player, inv, now, term, candidatePage)
         }
-        val open = plugin.voteAccess.isElectionOpen(now, term)
-        val times = plugin.termService.timesFor(term)
+    }
 
-        val hasVoted = plugin.store.hasVoted(term, player.uniqueId)
-        val votedFor = plugin.store.votedFor(term, player.uniqueId)
+    override fun draw(player: Player, inv: Inventory) = prepareRender(player).draw(inv)
 
+    private fun candidatePage(term: Int): CandidatePage {
         val candidates = candidateViews(term)
         val filtered = filterByName(candidates, filter) { it.sortName }
-        val perkMatchCounts: Map<UUID, Int>
+        val perkMatches = mutableMapOf<UUID, PerkMatch>()
         val ordered = when {
             sortMode == SortMode.PERK_MATCH && perkSortPerks.isNotEmpty() -> {
-                val matches = mutableMapOf<UUID, Int>()
                 for (c in filtered) {
                     val perks = plugin.store.chosenPerks(term, c.uuid)
                     val overlap = perks.count { it in perkSortPerks }
                     if (overlap <= 0) continue
                     if (perkSortStrict && !perks.all { it in perkSortPerks }) continue
-                    matches[c.uuid] = overlap
+                    perkMatches[c.uuid] = PerkMatch(perks.toList(), overlap)
                 }
-                perkMatchCounts = matches
                 filtered
-                    .filter { matches.containsKey(it.uuid) }
-                    .sortedWith(compareByDescending<CandidateView> { matches[it.uuid] ?: 0 }.thenBy { it.sortName })
+                    .filter { it.uuid in perkMatches }
+                    .sortedWith(compareByDescending<CandidateView> { perkMatches.getValue(it.uuid).overlap }.thenBy { it.sortName })
             }
-            else -> {
-                perkMatchCounts = emptyMap()
-                when (sortMode) {
-                    SortMode.ONLINE_FIRST ->
-                        filtered.sortedWith(compareByDescending<CandidateView> { it.online }.thenBy { it.sortName })
-                    SortMode.ALPHABETICAL, SortMode.PERK_MATCH ->
-                        filtered.sortedBy { it.sortName }
-                }
-            }
+            sortMode == SortMode.ONLINE_FIRST ->
+                filtered.sortedWith(compareByDescending<CandidateView> { it.online }.thenBy { it.sortName })
+            else -> filtered.sortedBy { it.sortName }
         }
 
         val slots = borderedContentSlots(rows)
@@ -100,17 +102,30 @@ class VoteMenu(plugin: MayorPlugin) : Menu(plugin, "vote") {
         if (page >= totalPages) page = 0
         val start = page * pageSize
         val shown = ordered.drop(start).take(pageSize)
+        return CandidatePage(
+            candidates, shown, slots, perkMatches, totalPages,
+            mapOf("page" to (page + 1).toString(), "total_pages" to totalPages.toString())
+        )
+    }
 
+    private fun draw(player: Player, inv: Inventory, now: Instant, term: Int, candidatePage: CandidatePage) {
+        border(inv)
+
+        val open = plugin.voteAccess.isElectionOpen(now, term)
+        val times = plugin.termService.timesFor(term)
+        val hasVoted = plugin.store.hasVoted(term, player.uniqueId)
+        val votedFor = plugin.store.votedFor(term, player.uniqueId)
+        val totalPages = candidatePage.totalPages
         val timeLeft = Duration.between(now, times.electionClose).coerceAtLeast(Duration.ZERO)
         val headerLore = buildList {
             add(g("menus.vote.header.lore.term", mapOf("term" to (term + 1).toString())))
             add(g("menus.vote.header.lore.closes", mapOf("time" to timeFmt(times.electionClose))))
             add(g("menus.vote.header.lore.time_left", mapOf("time" to fmtDuration(timeLeft))))
-            add(g("menus.vote.header.lore.page", mapOf("page" to (page + 1).toString(), "total_pages" to totalPages.toString())))
+            add(g("menus.vote.header.lore.page", candidatePage.placeholders))
             add("")
             add(g("menus.vote.header.lore.status", mapOf("status" to if (open) g("menus.vote.state.open") else g("menus.vote.state.closed"))))
             if (hasVoted) {
-                val votedName = votedFor?.let { uuid -> candidates.lastOrNull { it.uuid == uuid }?.displayName }
+                val votedName = votedFor?.let { uuid -> candidatePage.candidates.lastOrNull { it.uuid == uuid }?.displayName }
                     ?: votedFor?.toString()
                     ?: g("menus.vote.unknown_name")
                 add(g("menus.vote.header.lore.voted_for", mapOf("name" to votedName)))
@@ -262,9 +277,10 @@ class VoteMenu(plugin: MayorPlugin) : Menu(plugin, "vote") {
 
         val canVoteThisTerm = plugin.voteAccess.voteAccessDenial(term, player.uniqueId, now) == null
 
-        for ((index, c) in shown.withIndex()) {
-            val slot = slots[index]
-            val chosen = plugin.store.chosenPerks(term, c.uuid).toList()
+        for ((index, c) in candidatePage.shown.withIndex()) {
+            val slot = candidatePage.slots[index]
+            val perkMatch = candidatePage.perkMatches[c.uuid]
+            val chosen = perkMatch?.chosen ?: plugin.store.chosenPerks(term, c.uuid).toList()
             val perkCount = chosen.size
             val bioRaw = plugin.store.candidateBio(term, c.uuid).trim()
 
@@ -279,9 +295,8 @@ class VoteMenu(plugin: MayorPlugin) : Menu(plugin, "vote") {
             val lore = buildList {
                 add(g("menus.vote.candidate.lore.status", mapOf("status" to statusText, "online" to onlineText)))
                 add(g("menus.vote.candidate.lore.perks", mapOf("count" to perkCount.toString())))
-                if (sortMode == SortMode.PERK_MATCH && perkSortPerks.isNotEmpty()) {
-                    val match = perkMatchCounts[c.uuid] ?: 0
-                    add(g("menus.vote.candidate.lore.match", mapOf("match" to match.toString(), "total" to perkSortPerks.size.toString())))
+                if (perkMatch != null) {
+                    add(g("menus.vote.candidate.lore.match", mapOf("match" to perkMatch.overlap.toString(), "total" to perkSortPerks.size.toString())))
                 }
 
                 if (chosen.isNotEmpty()) {
@@ -335,12 +350,6 @@ class VoteMenu(plugin: MayorPlugin) : Menu(plugin, "vote") {
                 }
             }
         }
-    }
-
-    private fun totalPagesFor(term: Int): Int {
-        val count = filterByName(candidateViews(term), filter) { it.sortName }.size
-        val pageSize = borderedContentSlots(rows).size
-        return menuPageCount(count, pageSize)
     }
 
     private fun candidateViews(term: Int): List<CandidateView> =
