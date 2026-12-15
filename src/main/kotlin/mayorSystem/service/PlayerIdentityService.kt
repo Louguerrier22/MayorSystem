@@ -27,43 +27,18 @@ class PlayerIdentityService(private val plugin: MayorPlugin) {
         }.getOrNull()
     }
 
-    fun displayName(uuid: UUID, fallback: String? = null): String {
-        Bukkit.getPlayer(uuid)
-            ?.name
-            ?.trim()
-            ?.takeIf { it.isNotBlank() }
-            ?.let { return it }
-
-        fallback
-            ?.trim()
-            ?.takeIf { it.isNotBlank() && !isUuidString(it) }
-            ?.let { return it }
-
-        cachedEntryByUuid(uuid)?.name?.let { return it }
-
-        return runCatching {
-            Bukkit.getOfflinePlayer(uuid).name
-                ?.trim()
-                ?.takeIf { it.isNotBlank() }
+    fun displayName(uuid: UUID, fallback: String? = null): String =
+        knownDisplayName(uuid, fallback) ?: runCatching {
+            Bukkit.getOfflinePlayer(uuid).name?.trim()?.takeIf { it.isNotBlank() }
         }.getOrNull() ?: "Unknown player"
-    }
 
-    fun cachedDisplayName(uuid: UUID, fallback: String? = null): String {
-        Bukkit.getPlayer(uuid)
-            ?.name
-            ?.trim()
-            ?.takeIf { it.isNotBlank() }
-            ?.let { return it }
+    fun cachedDisplayName(uuid: UUID, fallback: String? = null): String =
+        knownDisplayName(uuid, fallback) ?: "Unknown player"
 
-        fallback
-            ?.trim()
-            ?.takeIf { it.isNotBlank() && !isUuidString(it) }
-            ?.let { return it }
-
-        cachedEntryByUuid(uuid)?.name?.let { return it }
-
-        return "Unknown player"
-    }
+    private fun knownDisplayName(uuid: UUID, fallback: String?): String? =
+        Bukkit.getPlayer(uuid)?.name?.trim()?.takeIf { it.isNotBlank() }
+            ?: fallback?.trim()?.takeIf { it.isNotBlank() && !isUuidString(it) }
+            ?: cachedEntryByUuid(uuid)?.name
 
     fun offlinePlayerForProfile(uuid: UUID): OfflinePlayer =
         Bukkit.getOfflinePlayer(uuid)

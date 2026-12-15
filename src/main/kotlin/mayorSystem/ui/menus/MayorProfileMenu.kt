@@ -1,13 +1,10 @@
 package mayorSystem.ui.menus
 
 import mayorSystem.MayorPlugin
-import mayorSystem.perks.PerkDef
 import mayorSystem.ui.Menu
 import mayorSystem.ui.menuPageCount
 import mayorSystem.ui.PROFILE_PERKS_PER_PAGE
 import net.kyori.adventure.text.Component
-import org.bukkit.Bukkit
-import org.bukkit.Material
 import org.bukkit.entity.Player
 import org.bukkit.inventory.Inventory
 import java.util.UUID
@@ -46,11 +43,7 @@ class MayorProfileMenu(
             if (wrapped.size > shown.size) shown + g("menus.mayor_profile.bio.more") else shown
         }
 
-        val chosenIds = plugin.store.chosenPerks(term, mayor).toList()
-        val defsById = plugin.perks.availablePerksForCandidate(term, mayor).associateBy { it.id }
-        val perks: List<PerkDef> = chosenIds
-            .map { id -> defsById[id] ?: unknownDef(id) }
-            .sortedBy { it.displayNameMm.lowercase() }
+        val perks = profilePerks(term, mayor)
 
         val headLore = buildList {
             add(g("menus.mayor_profile.head.lore.votes", mapOf("votes" to votes.toString())))
@@ -73,25 +66,10 @@ class MayorProfileMenu(
         drawProfilePerkPage(player, inv, perks, perkPage)
 
         if (totalPages > 1) {
-            val prev = icon(Material.ARROW, g("menus.mayor_profile.prev.name"))
-            inv.button(30, prev) { p, _ ->
-                if (perkPage <= 0) {
-                    denyClick()
-                } else {
-                    perkPage -= 1
-                    plugin.gui.open(p, this)
-                }
-            }
-
-            val next = icon(Material.ARROW, g("menus.mayor_profile.next.name"))
-            inv.button(32, next) { p, _ ->
-                if (perkPage >= totalPages - 1) {
-                    denyClick()
-                } else {
-                    perkPage += 1
-                    plugin.gui.open(p, this)
-                }
-            }
+            inv.pageButtons(::perkPage, totalPages,
+                30, "menus.mayor_profile.prev.name",
+                32, "menus.mayor_profile.next.name"
+            )
         }
 
         inv.back(27) { backTo.invoke() }
@@ -105,20 +83,4 @@ class MayorProfileMenu(
             ?.trim()
             ?.takeIf { it.isNotBlank() }
             ?: plugin.playerIdentities.displayName(mayor).takeIf { it != "Unknown player" }
-
-    private fun unknownDef(id: String): PerkDef = PerkDef(
-        id = id,
-        displayNameMm = g("menus.mayor_profile.unknown_perk.name"),
-        loreMm = listOf(
-            g("menus.mayor_profile.unknown_perk.lore.id", mapOf("id" to id)),
-            g("menus.mayor_profile.unknown_perk.lore.reason")
-        ),
-        adminLoreMm = emptyList(),
-        icon = Material.BARRIER,
-        onStart = emptyList(),
-        onEnd = emptyList(),
-        sectionId = "unknown",
-        origin = mayorSystem.perks.PerkOrigin.INTERNAL,
-        enabled = false
-    )
 }

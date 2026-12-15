@@ -47,6 +47,11 @@ class MenuPresentationTest {
             }
         }
         assertEquals(config.getConfigurationSection("layouts")!!.getKeys(false).sorted(), ids.sorted())
+        for (id in listOf("mayor_profile", "candidate_perks_view")) {
+            for (suffix in listOf("unknown_perk.name", "unknown_perk.lore.id", "unknown_perk.lore.reason")) {
+                kotlin.test.assertTrue(config.isString("menus.$id.$suffix"), "$id needs $suffix")
+            }
+        }
         for (id in ids) {
             assertEquals(emptyList<Any>(), config.getList("layouts.$id"))
             kotlin.test.assertTrue(config.isString("menus.$id.title"), id)

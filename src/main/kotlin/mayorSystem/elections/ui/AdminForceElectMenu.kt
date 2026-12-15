@@ -12,9 +12,7 @@ import org.bukkit.inventory.Inventory
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import mayorSystem.service.OfflinePlayerCache
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 /**
  * Admin UI to force-elect a mayor.
@@ -253,18 +251,7 @@ class AdminForceElectMenu(plugin: MayorPlugin) : Menu(plugin, "admin_force_elect
 
     private fun beginFlow(admin: Player, electionTerm: Int, uuid: UUID, name: String, mode: AdminForceElectFlow.Mode) {
         plugin.scope.launch(plugin.mainDispatcher) {
-            val preselected = withContext(Dispatchers.IO) {
-                val availableIds = plugin.perks.availablePerksForCandidate(electionTerm, uuid)
-                    .map { it.id }
-                    .toSet()
-                if (plugin.store.isCandidate(electionTerm, uuid)) {
-                    plugin.store.chosenPerks(electionTerm, uuid).filter { it in availableIds }.toSet()
-                } else {
-                    emptySet()
-                }
-            }
-            AdminForceElectFlow.start(admin.uniqueId, electionTerm, uuid, name, preselected, mode)
-            plugin.gui.open(admin, AdminForceElectSectionsMenu(plugin))
+            openForceElectSections(plugin, admin, electionTerm, uuid, name, mode)
         }
     }
 

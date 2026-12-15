@@ -6,7 +6,7 @@ import mayorSystem.elections.ui.AdminFakeVotesMenu
 import mayorSystem.elections.ui.AdminElectionSettingsMenu
 import mayorSystem.elections.ui.AdminForceElectFlow
 import mayorSystem.elections.ui.AdminForceElectMenu
-import mayorSystem.elections.ui.AdminForceElectSectionsMenu
+import mayorSystem.elections.ui.openForceElectSections
 import mayorSystem.elections.ui.AdminSettingsTermMenu
 import mayorSystem.security.Perms
 import mayorSystem.util.ProfileResolver
@@ -17,9 +17,7 @@ import org.incendo.cloud.parser.standard.StringParser.stringParser
 import org.incendo.cloud.suggestion.SuggestionProvider
 import java.time.Duration
 import java.time.OffsetDateTime
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 class ElectionsCommands(private val ctx: CommandContext) {
     private val electionTimingSuggestions = SuggestionProvider.suggestingStrings<org.incendo.cloud.paper.util.sender.Source>(
@@ -35,25 +33,7 @@ class ElectionsCommands(private val ctx: CommandContext) {
             callback = { uuid, resolvedName ->
                 plugin.scope.launch(plugin.mainDispatcher) {
                     val electionTerm = plugin.termService.computeNow().second
-                    val preselected = withContext(Dispatchers.IO) {
-                        val availableIds = plugin.perks.availablePerksForCandidate(electionTerm, uuid)
-                            .map { it.id }
-                            .toSet()
-                        if (plugin.store.isCandidate(electionTerm, uuid)) {
-                            plugin.store.chosenPerks(electionTerm, uuid).filter { it in availableIds }.toSet()
-                        } else {
-                            emptySet()
-                        }
-                    }
-                    AdminForceElectFlow.start(
-                        admin.uniqueId,
-                        electionTerm,
-                        uuid,
-                        resolvedName,
-                        preselected,
-                        mode
-                    )
-                    plugin.gui.open(admin, AdminForceElectSectionsMenu(plugin))
+                    openForceElectSections(plugin, admin, electionTerm, uuid, resolvedName, mode)
                 }
             }
         )

@@ -132,41 +132,25 @@ class VoteConfirmMenu(
                     return@trySerialized
                 }
 
-                if (previousVote != entry.uuid) {
+                val changed = previousVote != entry.uuid
+                if (changed) {
                     withContext(Dispatchers.IO) {
                         plugin.store.vote(term, player.uniqueId, entry.uuid)
                     }
                 }
-                if (previousVote == null) {
-                    val candidateDisplay = plugin.playerDisplayNames.resolve(entry.uuid, entry.lastKnownName).mini
-                    plugin.messages.msg(
-                        player,
-                        "public.vote_cast",
-                        mapOf("name" to candidateDisplay),
-                        trustedMiniMessagePlaceholders = setOf("name")
-                    )
-                    plugin.termService.broadcastVoteActivity(
-                        termIndex = term,
-                        voterUuid = player.uniqueId,
-                        voterName = player.name,
-                        candidateUuid = entry.uuid,
-                        candidateName = entry.lastKnownName
-                    )
-                } else if (previousVote == entry.uuid) {
-                    plugin.messages.msg(
-                        player,
-                        "public.vote_already_same",
-                        mapOf("name" to plugin.playerDisplayNames.resolve(entry.uuid, entry.lastKnownName).mini),
-                        trustedMiniMessagePlaceholders = setOf("name")
-                    )
-                } else {
-                    val candidateDisplay = plugin.playerDisplayNames.resolve(entry.uuid, entry.lastKnownName).mini
-                    plugin.messages.msg(
-                        player,
-                        "public.vote_updated",
-                        mapOf("name" to candidateDisplay),
-                        trustedMiniMessagePlaceholders = setOf("name")
-                    )
+                val message = when {
+                    previousVote == null -> "public.vote_cast"
+                    changed -> "public.vote_updated"
+                    else -> "public.vote_already_same"
+                }
+                val candidateDisplay = plugin.playerDisplayNames.resolve(entry.uuid, entry.lastKnownName).mini
+                plugin.messages.msg(
+                    player,
+                    message,
+                    mapOf("name" to candidateDisplay),
+                    trustedMiniMessagePlaceholders = setOf("name")
+                )
+                if (changed) {
                     plugin.termService.broadcastVoteActivity(
                         termIndex = term,
                         voterUuid = player.uniqueId,

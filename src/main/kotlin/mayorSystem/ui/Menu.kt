@@ -398,6 +398,28 @@ abstract class Menu @JvmOverloads constructor(protected val plugin: MayorPlugin,
             }
         }
 
+    protected fun profilePerks(term: Int, candidate: UUID): List<PerkDef> {
+        val chosen = plugin.store.chosenPerks(term, candidate)
+        val available = plugin.perks.availablePerksForCandidate(term, candidate).associateBy { it.id }
+        return chosen.map { available[it] ?: unknownProfilePerk(it) }.sortedBy { it.displayNameMm.lowercase() }
+    }
+
+    private fun unknownProfilePerk(id: String): PerkDef = PerkDef(
+        id = id,
+        displayNameMm = g("menus.$menuId.unknown_perk.name"),
+        loreMm = listOf(
+            g("menus.$menuId.unknown_perk.lore.id", mapOf("id" to id)),
+            g("menus.$menuId.unknown_perk.lore.reason")
+        ),
+        adminLoreMm = emptyList(),
+        icon = Material.BARRIER,
+        onStart = emptyList(),
+        onEnd = emptyList(),
+        sectionId = "unknown",
+        origin = mayorSystem.perks.PerkOrigin.INTERNAL,
+        enabled = false
+    )
+
     internal fun drawProfilePerkPage(player: Player, inv: Inventory, perks: List<PerkDef>, page: Int) {
         val pagePerks = perks.drop(page * PROFILE_PERKS_PER_PAGE).take(PROFILE_PERKS_PER_PAGE)
         val slots = profilePerkSlots(pagePerks.size)

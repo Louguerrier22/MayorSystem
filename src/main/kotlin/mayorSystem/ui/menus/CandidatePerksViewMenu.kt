@@ -2,7 +2,6 @@ package mayorSystem.ui.menus
 
 import mayorSystem.MayorPlugin
 import mayorSystem.data.CandidateStatus
-import mayorSystem.perks.PerkDef
 import mayorSystem.ui.Menu
 import mayorSystem.ui.menuPageCount
 import mayorSystem.ui.PROFILE_PERKS_PER_PAGE
@@ -57,11 +56,7 @@ class CandidatePerksViewMenu(
             if (wrapped.size > shown.size) shown + g("menus.candidate_perks_view.bio.more") else shown
         }
 
-        val chosenIds = plugin.store.chosenPerks(term, candidate).toList()
-        val defsById = plugin.perks.availablePerksForCandidate(term, candidate).associateBy { it.id }
-        val perks: List<PerkDef> = chosenIds
-            .map { id -> defsById[id] ?: unknownDef(id) }
-            .sortedBy { it.displayNameMm.lowercase() }
+        val perks = profilePerks(term, candidate)
 
         val headLore = buildList {
             add(g("menus.candidate_perks_view.head.lore.term", mapOf("term" to (term + 1).toString())))
@@ -83,25 +78,10 @@ class CandidatePerksViewMenu(
         drawProfilePerkPage(player, inv, perks, perkPage)
 
         if (totalPages > 1) {
-            val prev = icon(Material.ARROW, g("menus.candidate_perks_view.prev.name"))
-            inv.button(30, prev) { p, _ ->
-                if (perkPage <= 0) {
-                    denyClick()
-                } else {
-                    perkPage -= 1
-                    plugin.gui.open(p, this)
-                }
-            }
-
-            val next = icon(Material.ARROW, g("menus.candidate_perks_view.next.name"))
-            inv.button(32, next) { p, _ ->
-                if (perkPage >= totalPages - 1) {
-                    denyClick()
-                } else {
-                    perkPage += 1
-                    plugin.gui.open(p, this)
-                }
-            }
+            inv.pageButtons(::perkPage, totalPages,
+                30, "menus.candidate_perks_view.prev.name",
+                32, "menus.candidate_perks_view.next.name"
+            )
         }
 
         val backSlot = 27
@@ -114,20 +94,4 @@ class CandidatePerksViewMenu(
             inv.back(backSlot) { backToList.invoke() }
         }
     }
-
-    private fun unknownDef(id: String): PerkDef = PerkDef(
-        id = id,
-        displayNameMm = g("menus.candidate_perks_view.unknown_perk.name"),
-        loreMm = listOf(
-            g("menus.candidate_perks_view.unknown_perk.lore.id", mapOf("id" to id)),
-            g("menus.candidate_perks_view.unknown_perk.lore.reason")
-        ),
-        adminLoreMm = emptyList(),
-        icon = Material.BARRIER,
-        onStart = emptyList(),
-        onEnd = emptyList(),
-        sectionId = "unknown",
-        origin = mayorSystem.perks.PerkOrigin.INTERNAL,
-        enabled = false
-    )
 }

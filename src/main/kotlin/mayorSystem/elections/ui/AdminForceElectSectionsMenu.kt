@@ -1,5 +1,6 @@
 package mayorSystem.elections.ui
 
+import java.util.UUID
 import mayorSystem.MayorPlugin
 import mayorSystem.data.RequestStatus
 import mayorSystem.ui.Menu
@@ -157,3 +158,22 @@ class AdminForceElectSectionsMenu(
     }
 }
 
+internal suspend fun openForceElectSections(
+    plugin: MayorPlugin,
+    admin: Player,
+    term: Int,
+    uuid: UUID,
+    name: String,
+    mode: AdminForceElectFlow.Mode
+) {
+    val preselected = withContext(Dispatchers.IO) {
+        val available = plugin.perks.availablePerksForCandidate(term, uuid).mapTo(hashSetOf()) { it.id }
+        if (plugin.store.isCandidate(term, uuid)) {
+            plugin.store.chosenPerks(term, uuid).filterTo(linkedSetOf()) { it in available }
+        } else {
+            emptySet()
+        }
+    }
+    AdminForceElectFlow.start(admin.uniqueId, term, uuid, name, preselected, mode)
+    plugin.gui.open(admin, AdminForceElectSectionsMenu(plugin))
+}
