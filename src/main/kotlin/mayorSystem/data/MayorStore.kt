@@ -114,6 +114,9 @@ class MayorStore(private val plugin: MayorPlugin) {
     fun candidates(termIndex: Int, includeRemoved: Boolean): List<CandidateEntry> =
         backend.candidates(termIndex, includeRemoved)
 
+    internal fun hasActiveCandidate(termIndex: Int, excluding: UUID?): Boolean =
+        backend.hasActiveCandidate(termIndex, excluding)
+
     fun isCandidate(termIndex: Int, uuid: UUID): Boolean =
         backend.isCandidate(termIndex, uuid)
 
@@ -222,6 +225,9 @@ class MayorStore(private val plugin: MayorPlugin) {
         backend.clearUnapprovedRequests(termIndex)
 
     fun activeApplyBan(uuid: UUID): ApplyBan? = backend.activeApplyBan(uuid)
+
+    internal fun peekActiveApplyBan(uuid: UUID, now: OffsetDateTime): ApplyBan? =
+        backend.peekActiveApplyBan(uuid, now)
 
     fun setApplyBanPermanent(uuid: UUID, lastKnownName: String) =
         backend.setApplyBanPermanent(uuid, lastKnownName)

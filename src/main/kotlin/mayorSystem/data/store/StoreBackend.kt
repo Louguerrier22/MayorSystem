@@ -33,6 +33,7 @@ interface StoreBackend {
     fun setMayorElectedAnnounced(termIndex: Int, value: Boolean)
 
     fun candidates(termIndex: Int, includeRemoved: Boolean): List<CandidateEntry>
+    fun hasActiveCandidate(termIndex: Int, excluding: UUID?): Boolean
     fun isCandidate(termIndex: Int, uuid: UUID): Boolean
     fun setCandidate(termIndex: Int, uuid: UUID, name: String)
     fun registerCandidate(term: Int, uuid: UUID, name: String, perks: Set<String>, mode: RegistrationMode)
@@ -80,6 +81,7 @@ interface StoreBackend {
     fun clearUnapprovedRequests(termIndex: Int)
 
     fun activeApplyBan(uuid: UUID): ApplyBan?
+    fun peekActiveApplyBan(uuid: UUID, now: OffsetDateTime): ApplyBan?
     fun setApplyBanPermanent(uuid: UUID, lastKnownName: String)
     fun setApplyBanTemp(uuid: UUID, lastKnownName: String, until: OffsetDateTime)
     fun clearApplyBan(uuid: UUID)

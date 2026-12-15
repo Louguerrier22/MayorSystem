@@ -37,7 +37,7 @@ import java.util.logging.Level
  */
 class MayorUsernamePrefixService(private val plugin: MayorPlugin) : Listener {
     private val pendingGroupCreates = ConcurrentHashMap.newKeySet<String>()
-    private val deluxeTags = DeluxeTagsIntegration(plugin)
+    internal val deluxeTags = DeluxeTagsIntegration(plugin)
     @Volatile
     private var warnedMissingLuckPerms = false
     @Volatile
@@ -563,6 +563,15 @@ class MayorUsernamePrefixService(private val plugin: MayorPlugin) : Listener {
             plugin.logger.log(Level.WARNING, "Failed to start display reward mode lookup for $uuid.", it)
             CompletableFuture.completedFuture(plugin.settings.displayReward.defaultMode)
         }
+
+    internal fun displayRewardModeForOnline(uuid: UUID): DisplayRewardMode? {
+        val settings = plugin.settings.displayReward
+        settings.targets.users[uuid.toString()]?.let { return it }
+        if (settings.targets.groups.isEmpty() && settings.targets.tracks.isEmpty()) return settings.defaultMode
+        val lp = luckPerms(warnIfMissing = false) ?: return null
+        val user = lp.userManager.getUser(uuid) ?: return null
+        return settings.modeFor(subjectFromUser(uuid, user, lp))
+    }
 
     private fun subjectFromUser(uuid: UUID, user: User, lp: LuckPerms): DisplayRewardSubject {
         val groups = linkedSetOf<String>()

@@ -405,6 +405,19 @@ class SqliteMayorStoreTest {
     }
 
     @Test
+    fun `doctor can inspect an expired ban without removing it`() = withStore { store ->
+        val playerId = UUID.randomUUID()
+        val expiresAt = java.time.OffsetDateTime.now().minusMinutes(1)
+        store.setApplyBanTemp(playerId, "Alice", expiresAt)
+
+        assertEquals(expiresAt, store.peekActiveApplyBan(playerId, expiresAt.minusNanos(1))?.until)
+        assertNull(store.peekActiveApplyBan(playerId, expiresAt))
+        assertEquals(playerId, store.listApplyBans().single().uuid)
+        assertNull(store.activeApplyBan(playerId))
+        assertTrue(store.listApplyBans().isEmpty())
+    }
+
+    @Test
     fun `malformed temporary apply bans are skipped during load`() {
         val dataFolder = createTempDirectory("mayorsystem-sqlite-test-").toFile()
         val db = File(dataFolder, "elections.db")

@@ -175,6 +175,10 @@ sealed class JdbcMayorStore(
             .filter { includeRemoved || it.status != CandidateStatus.REMOVED }
     }
 
+    override fun hasActiveCandidate(termIndex: Int, excluding: UUID?): Boolean = readState {
+        candidatesByTerm[termIndex]?.values?.any { it.status == CandidateStatus.ACTIVE && it.uuid != excluding } == true
+    }
+
     override fun isCandidate(termIndex: Int, uuid: UUID): Boolean = readState {
         candidatesByTerm[termIndex]?.containsKey(uuid) == true
     }
@@ -701,8 +705,7 @@ sealed class JdbcMayorStore(
 
     override fun activeApplyBan(uuid: UUID): ApplyBan? {
         val ban = readState { applyBans[uuid] } ?: return null
-        val until = ban.until ?: return ban
-        if (ban.permanent || OffsetDateTime.now().isBefore(until)) return ban
+        if (ban.isActiveAt(OffsetDateTime.now())) return ban
         if (!mutationLock.tryLock()) return null
         return try {
             writeState {
@@ -713,6 +716,13 @@ sealed class JdbcMayorStore(
             mutationLock.unlock()
         }
     }
+
+    override fun peekActiveApplyBan(uuid: UUID, now: OffsetDateTime): ApplyBan? = readState {
+        applyBans[uuid]?.takeIf { it.isActiveAt(now) }
+    }
+
+    private fun ApplyBan.isActiveAt(now: OffsetDateTime): Boolean =
+        permanent || until == null || now.isBefore(until)
 
     override fun setApplyBanPermanent(uuid: UUID, lastKnownName: String) =
         setApplyBan(uuid, lastKnownName, null)

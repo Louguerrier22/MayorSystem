@@ -43,6 +43,8 @@ data class DeluxeTagsOperationResult(
 class DeluxeTagsIntegration(private val plugin: MayorPlugin) {
     private val attemptedCreate = ConcurrentHashMap.newKeySet<String>()
 
+    internal fun canAttemptCreation(id: String): Boolean = id.lowercase() !in attemptedCreate
+
     fun capabilities(): DeluxeTagsCapabilities {
         val deluxe = deluxeTagsPlugin()
         val api = api(deluxe)

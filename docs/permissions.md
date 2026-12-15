@@ -30,14 +30,14 @@ Admin panel access is feature-permission driven. Staff can open `/mayor admin` w
 | `mayor.admin.election.elect` | op | Preview an election or force-elect a player |
 | `mayor.admin.election.fakevotes` | op | View and adjust fake votes |
 | `mayor.admin.settings.edit` | op | Edit settings |
-| `mayor.admin.settings.reload` | op | Reload config and store |
+| `mayor.admin.settings.reload` | op | Validate files or reload config and store |
 | `mayor.admin.reward.view` | op | View display reward settings |
 | `mayor.admin.reward.edit` | op | Edit display reward appearance (tag display, description, order) |
 | `mayor.reward.authority` | op | Change who gets Display Rewards: LuckPerms group, default mode, targets and other reward settings. Not part of `mayor.admin` or `mayor.admin.*`; grant it on its own |
-| `mayor.admin.maintenance.reload` | op | Reload config and store |
+| `mayor.admin.maintenance.reload` | op | Validate files or reload config and store |
 | `mayor.admin.maintenance.debug` | op | Maintenance debug tools |
 | `mayor.admin.audit.view` | op | View audit log |
-| `mayor.admin.health.view` | op | Run health checks and inspect database write statistics |
+| `mayor.admin.health.view` | op | Run health checks, inspect writes and open the [player eligibility report](commands/admin-monitoring.md) |
 | `mayor.admin.npc.mayor` | op | Spawn, remove, or update Mayor NPC |
 | `mayor.admin.hologram.leaderboard` | op | Spawn, remove, or update leaderboard hologram |
 

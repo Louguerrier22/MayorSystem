@@ -786,6 +786,19 @@ class PerkService(private val plugin: MayorPlugin) {
         )
     }
 
+    internal fun canSelectPerks(required: Int, approvedCustom: Int): Boolean {
+        val sections = plugin.config.getConfigurationSection("perks.sections")?.getKeys(false).orEmpty()
+        if (sections.isEmpty()) return false
+        if (required == 0) return true
+        val slots = mayorSystem.ui.borderedContentSlots(6).size
+        val visible = orderedSectionIds(sections).filter { plugin.config.getBoolean("perks.sections.$it.enabled", true) }.take(slots)
+        val counts = presetPerks().values.filter { it.sectionId in visible }
+            .groupingBy { normalizeSectionId(it.sectionId).lowercase() }
+            .eachCount().mapValuesTo(mutableMapOf()) { minOf(it.value, slots) }
+        if (visible.size < slots) counts.merge("custom", minOf(approvedCustom, slots), Int::plus)
+        return counts.entries.sumOf { (id, count) -> minOf(count, sectionPickLimit(id) ?: count) } >= required
+    }
+
     fun perksForSection(sectionId: String, includeDisabled: Boolean): List<PerkDef> {
         val target = normalizeSectionId(sectionId).lowercase()
         val source = if (includeDisabled) presetPerksAll() else presetPerks()

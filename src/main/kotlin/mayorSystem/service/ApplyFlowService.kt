@@ -59,9 +59,11 @@ class ApplyFlowService(private val plugin: MayorPlugin) : Listener {
         var message: String? = null
     }
 
+    internal fun isPendingReview(playerId: UUID, term: Int): Boolean = pendingReview[playerId] == term
+
     internal suspend fun submit(player: Player, term: Int, perks: Set<String>, reapply: Boolean): String? {
         val id = player.uniqueId
-        if (pendingReview[id] == term) return "public.apply_pending_review"
+        if (isPendingReview(id, term)) return "public.apply_pending_review"
         val name = player.name
         val mode = if (reapply) RegistrationMode.REAPPLY else RegistrationMode.NEW
         val cost = plugin.settings.applyCost

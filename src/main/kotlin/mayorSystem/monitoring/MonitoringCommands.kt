@@ -11,6 +11,8 @@ class MonitoringCommands(private val ctx: CommandContext) {
     fun register() {
         val plugin = ctx.plugin
 
+        DoctorCommands(ctx).register()
+
         ctx.registerAdminMenu(
             "monitoring",
             permission = Permission.anyOf(

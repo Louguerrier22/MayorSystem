@@ -100,7 +100,9 @@ See [Building](docs/building.md) and [How to make an addon](docs/addons/how-to-m
 - Use `/mayor admin performance` to check queued writes and database latency.
 - Use `/mayor admin simulate` to preview the winner without ending the election.
 - Use `/mayor admin audit` to review staff changes.
-- Use `/mayor admin reload` after config edits.
+- Use `/mayor admin doctor <player>` to check voting, application and display reward eligibility.
+- Run `/mayor admin validate` before applying file edits with `/mayor admin reload`.
+- Stop the server before [backing up elections or moving between SQLite and MySQL](docs/storage.md#offline-backups-and-backend-transfers).
 - Detailed troubleshooting is in [docs/README.md](docs/README.md).
 
 ## License
