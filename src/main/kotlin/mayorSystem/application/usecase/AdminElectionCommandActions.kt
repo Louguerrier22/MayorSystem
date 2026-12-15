@@ -165,9 +165,7 @@ class AdminElectionCommandActions(
             runCatching {
                 validateForceElectSelection(actor, term, uuid, name, perks)?.let { return@runCatching it }
                 withContext(Dispatchers.IO) {
-                    electionRepository.setCandidate(term, uuid, name)
-                    electionRepository.setChosenPerks(term, uuid, perks)
-                    electionRepository.setPerksLocked(term, uuid, true)
+                    electionRepository.registerForcedCandidate(term, uuid, name, perks)
                 }
                 saveForcedMayorConfig(term, uuid, name)
                 support.log(

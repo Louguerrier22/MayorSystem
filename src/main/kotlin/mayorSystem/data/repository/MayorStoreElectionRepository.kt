@@ -6,6 +6,7 @@ import mayorSystem.data.CandidateStatus
 import mayorSystem.data.CustomPerkRequest
 import mayorSystem.data.MayorStore
 import mayorSystem.data.RequestStatus
+import mayorSystem.data.store.RegistrationMode
 import java.time.OffsetDateTime
 import java.util.UUID
 
@@ -28,6 +29,8 @@ class MayorStoreElectionRepository(
     override suspend fun candidates(term: Int, includeRemoved: Boolean): List<CandidateEntry> = store.candidates(term, includeRemoved)
     override suspend fun candidateEntry(term: Int, uuid: UUID): CandidateEntry? = store.candidateEntry(term, uuid)
     override suspend fun setCandidate(term: Int, uuid: UUID, name: String) = store.setCandidate(term, uuid, name)
+    override suspend fun registerForcedCandidate(term: Int, uuid: UUID, name: String, perks: Set<String>) =
+        store.registerCandidate(term, uuid, name, perks, RegistrationMode.FORCE)
     override suspend fun setCandidateStatus(term: Int, uuid: UUID, status: CandidateStatus) = store.setCandidateStatus(term, uuid, status)
     override suspend fun candidateSteppedDown(term: Int, uuid: UUID): Boolean = store.candidateSteppedDown(term, uuid)
     override suspend fun setCandidateStepdown(term: Int, uuid: UUID) = store.setCandidateStepdown(term, uuid)

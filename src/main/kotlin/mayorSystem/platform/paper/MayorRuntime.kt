@@ -71,7 +71,7 @@ class MayorRuntime(private val plugin: MayorPlugin) {
     private var apiService: MayorSystemApiImpl? = null
     private val nexoText = NexoTextIntegration(plugin)
 
-    fun isReady(): Boolean = readyState == ReadyState.READY
+    fun isReady(): Boolean = readyState == ReadyState.READY && services.store.isReady()
 
     fun isLoading(): Boolean = readyState == ReadyState.LOADING
 
@@ -166,8 +166,14 @@ class MayorRuntime(private val plugin: MayorPlugin) {
         if (services.hasAudit()) {
             services.audit.shutdown()
         }
-        if (services.hasStore()) {
-            services.store.shutdown()
+        stopStore()
+    }
+
+    private fun stopStore() {
+        try {
+            if (services.hasStore()) services.store.shutdown()
+        } finally {
+            if (services.hasApplyFlow()) services.applyFlow.settleBeforeShutdown()
         }
     }
 
@@ -190,9 +196,7 @@ class MayorRuntime(private val plugin: MayorPlugin) {
             services.guiTexts = GuiTexts(plugin)
         }
 
-        if (services.hasStore()) {
-            services.store.shutdown()
-        }
+        stopStore()
         services.store = MayorStore(plugin)
         services.electionRepository = MayorStoreElectionRepository(services.store)
         services.perks = PerkService(plugin)

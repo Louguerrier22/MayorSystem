@@ -1,6 +1,7 @@
 package mayorSystem.elections
 
 import mayorSystem.MayorPlugin
+import mayorSystem.data.store.RegistrationMode
 import mayorSystem.data.CandidateEntry
 import mayorSystem.data.CandidateStatus
 import mayorSystem.data.CustomPerkRequest
@@ -577,16 +578,14 @@ class TermService(private val plugin: MayorPlugin) {
             val (currentTerm, electionTerm) = compute(now)
             if (electionTerm < 0) return@withLock false
 
+            withContext(Dispatchers.IO) {
+                plugin.store.registerCandidate(electionTerm, uuid, name, perks, RegistrationMode.FORCE)
+            }
+
             // Store forced mayor for audit / UI visibility (optional, but nice).
             plugin.config.set("admin.forced_mayor.$electionTerm.uuid", uuid.toString())
             plugin.config.set("admin.forced_mayor.$electionTerm.name", name)
             plugin.saveConfig()
-
-            withContext(Dispatchers.IO) {
-                plugin.store.setCandidate(electionTerm, uuid, name)
-                plugin.store.setChosenPerks(electionTerm, uuid, perks)
-                plugin.store.setPerksLocked(electionTerm, uuid, true)
-            }
 
             // Force-start the upcoming term right now.
             safeFinalizeElectionForTerm(

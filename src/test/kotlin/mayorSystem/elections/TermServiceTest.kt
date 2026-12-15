@@ -368,7 +368,7 @@ class TermServiceTest {
 
         assertTrue(ok)
         verifyOrder {
-            store.setChosenPerks(any(), mayor, chosen)
+            store.registerCandidate(any(), mayor, "Alice", chosen, mayorSystem.data.store.RegistrationMode.FORCE)
             perks.applyPerks(any(), any())
         }
     }

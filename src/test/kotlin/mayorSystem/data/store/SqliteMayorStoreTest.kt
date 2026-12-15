@@ -13,6 +13,7 @@ import kotlin.io.path.createTempDirectory
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import mayorSystem.MayorPlugin
@@ -22,6 +23,209 @@ import mayorSystem.service.VoteAccessService
 import org.bukkit.configuration.file.YamlConfiguration
 
 class SqliteMayorStoreTest {
+    @Test
+    fun `a confirmed commit is never reported as a failed application after cleanup fails`() = withStore { store ->
+        val field = SqliteMayorStore::class.java.getDeclaredField("conn").apply { isAccessible = true }
+        val connection = field.get(store) as java.sql.Connection
+        field.set(store, object : java.sql.Connection by connection {
+            override fun setAutoCommit(autoCommit: Boolean) {
+                if (autoCommit) throw java.sql.SQLException("cleanup failed")
+                connection.autoCommit = false
+            }
+        })
+        val id = UUID.randomUUID()
+        store.registerCandidate(1, id, "New", setOf("speed"), RegistrationMode.NEW)
+        assertTrue(store.isCandidate(1, id))
+        assertFalse(store.healthy)
+    }
+
+    @Test
+    fun `a closed store rejects writes without updating the cache`() = withStore { store ->
+        store.shutdown()
+        assertFailsWith<IllegalStateException> { store.setWinner(8, UUID.randomUUID(), "New") }
+        assertNull(store.winner(8))
+    }
+
+    @Test
+    fun `shutdown bounds the caller wait while a stalled registration drains once`() {
+        val folder = createTempDirectory("mayor-drain-").toFile()
+        val store = mayorSystem.data.MayorStore(mockPlugin(folder))
+        val worker = Executors.newSingleThreadExecutor()
+        val release = CountDownLatch(1)
+        try {
+            assertTrue(kotlinx.coroutines.runBlocking { store.loadAsync() })
+            val backend = store.javaClass.getDeclaredField("rawBackend").apply { isAccessible = true }.get(store)
+            val committing = CountDownLatch(1)
+            interceptCommit(backend as SqliteMayorStore) {
+                committing.countDown()
+                check(release.await(10, TimeUnit.SECONDS))
+            }
+            val write = worker.submit {
+                store.registerCandidate(1, UUID.randomUUID(), "Old", setOf("jump"), RegistrationMode.NEW)
+            }
+            assertTrue(committing.await(5, TimeUnit.SECONDS))
+            assertFailsWith<java.util.concurrent.TimeoutException> { store.shutdownWithin(50) }
+            assertFalse(store.isReady())
+            assertFailsWith<IllegalStateException> { store.setWinner(1, UUID.randomUUID(), "Late") }
+            release.countDown()
+            write.get(5, TimeUnit.SECONDS)
+            store.shutdown()
+        } finally {
+            release.countDown()
+            worker.shutdown()
+            store.shutdown()
+            folder.deleteRecursively()
+        }
+    }
+
+    private fun interceptCommit(store: SqliteMayorStore, before: () -> Unit) {
+        val field = SqliteMayorStore::class.java.getDeclaredField("conn").apply { isAccessible = true }
+        val connection = field.get(store) as java.sql.Connection
+        field.set(store, object : java.sql.Connection by connection {
+            override fun commit() {
+                before()
+                connection.commit()
+            }
+        })
+    }
+
+    @Test
+    fun `readers see the previous state while candidate registration waits for commit`() = withStore { store ->
+        val id = UUID.randomUUID()
+        val committing = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val workers = Executors.newFixedThreadPool(2)
+        interceptCommit(store) {
+            committing.countDown()
+            check(release.await(8, TimeUnit.SECONDS))
+        }
+        try {
+            val write = workers.submit { store.registerCandidate(1, id, "New", setOf("speed"), RegistrationMode.NEW) }
+            assertTrue(committing.await(5, TimeUnit.SECONDS))
+            val visible = workers.submit<Boolean> {
+                assertNull(store.activeApplyBan(id))
+                store.isCandidate(1, id)
+            }
+            assertFalse(visible.get(2, TimeUnit.SECONDS))
+            release.countDown()
+            write.get(5, TimeUnit.SECONDS)
+            assertTrue(store.isCandidate(1, id))
+        } finally {
+            release.countDown()
+            workers.shutdown()
+            workers.awaitTermination(10, TimeUnit.SECONDS)
+        }
+    }
+
+    @Test
+    fun `unknown commit stops further writes before publishing state`() = withStore { store ->
+        val id = UUID.randomUUID()
+        interceptCommit(store) { throw java.sql.SQLException("lost confirmation") }
+        assertFailsWith<IllegalStateException> {
+            store.registerCandidate(1, id, "New", setOf("speed"), RegistrationMode.NEW)
+        }
+        assertFalse(store.healthy)
+        assertFailsWith<IllegalStateException> { store.setWinner(1, id, "New") }
+        assertNull(store.winner(1))
+    }
+
+
+    @Test
+    fun `failed registration leaves no partial candidate or replacement on disk or in memory`() {
+        val folder = createTempDirectory("mayor-application-").toFile()
+        val plugin = mockPlugin(folder)
+        val id = UUID.randomUUID()
+        fun checkOriginal(store: SqliteMayorStore) {
+            assertNull(store.candidateEntry(1, id))
+            assertEquals("Old", store.candidateEntry(2, id)?.lastKnownName)
+            assertEquals(setOf("speed"), store.chosenPerks(2, id))
+            assertFalse(store.isPerksLocked(2, id))
+            assertTrue(store.candidateSteppedDown(2, id))
+        }
+
+        try {
+            val store = SqliteMayorStore(plugin)
+            store.load()
+            try {
+                store.setCandidate(2, id, "Old")
+                store.setChosenPerks(2, id, setOf("speed"))
+                store.setCandidateStepdown(2, id)
+                DriverManager.getConnection("jdbc:sqlite:${folder.resolve("elections.db")}").use { connection ->
+                    connection.createStatement().use {
+                        it.executeUpdate(
+                            "CREATE TRIGGER fail_perk BEFORE INSERT ON candidate_perks " +
+                                "WHEN NEW.perk_id = 'fail' BEGIN SELECT RAISE(ABORT, 'perk failure'); END"
+                        )
+                    }
+                }
+                for (term in 1..2) {
+                    assertFailsWith<java.sql.SQLException> {
+                        val mode = if (term == 1) RegistrationMode.NEW else RegistrationMode.REAPPLY
+                        store.registerCandidate(term, id, "New", linkedSetOf("jump", "fail"), mode)
+                    }
+                }
+                checkOriginal(store)
+            } finally {
+                store.shutdown()
+            }
+            val reopened = SqliteMayorStore(plugin)
+            try {
+                reopened.load()
+                checkOriginal(reopened)
+            } finally {
+                reopened.shutdown()
+            }
+        } finally {
+            folder.deleteRecursively()
+        }
+    }
+
+
+    @Test
+    fun `registration waits for queued writes and refuses stale or duplicate applications`() {
+        val folder = createTempDirectory("mayor-queued-").toFile()
+        val plugin = mockPlugin(folder) {
+            set("data.store.sqlite.async_writes", true)
+            set("data.store.sqlite.strict", false)
+        }
+        val id = UUID.randomUUID()
+        try {
+            val store = SqliteMayorStore(plugin)
+            store.load()
+            try {
+                store.registerCandidate(3, id, "Old", setOf("speed"), RegistrationMode.NEW)
+                for (mode in listOf(RegistrationMode.NEW, RegistrationMode.REAPPLY)) {
+                    assertFailsWith<IllegalStateException> { store.registerCandidate(3, id, "Bad", emptySet(), mode) }
+                }
+                store.setCandidateBio(3, id, "Campaign")
+                store.setCandidateStepdown(3, id)
+                val start = store.candidateAppliedAt(3, id)
+                val selection = linkedSetOf("jump", "power")
+                store.registerCandidate(3, id, "New", selection, RegistrationMode.REAPPLY)
+                selection.clear()
+                assertEquals(start, store.candidateAppliedAt(3, id))
+                assertEquals(CandidateStatus.ACTIVE, store.candidateEntry(3, id)?.status)
+                assertTrue(store.isPerksLocked(3, id))
+                assertFalse(store.candidateSteppedDown(3, id))
+                assertEquals(setOf("jump", "power"), store.chosenPerks(3, id))
+            } finally {
+                store.shutdown()
+            }
+            val reopened = SqliteMayorStore(plugin)
+            try {
+                reopened.load()
+                assertEquals("New", reopened.candidateEntry(3, id)?.lastKnownName)
+                assertEquals("Campaign", reopened.candidateBio(3, id))
+                assertEquals(setOf("jump", "power"), reopened.chosenPerks(3, id))
+                assertTrue(reopened.isPerksLocked(3, id))
+                assertFalse(reopened.candidateSteppedDown(3, id))
+            } finally {
+                reopened.shutdown()
+            }
+        } finally {
+            folder.deleteRecursively()
+        }
+    }
 
     @Test
     fun `direct lookups keep removed candidates visible but only active candidates eligible`() = withStore { store ->
@@ -358,6 +562,7 @@ class SqliteMayorStoreTest {
         configure: YamlConfiguration.() -> Unit = {}
     ): MayorPlugin {
         val config = YamlConfiguration().apply {
+            set("data.store.type", "sqlite")
             set("data.store.sqlite.file", "elections.db")
             set("data.store.sqlite.async_writes", false)
             set("data.store.sqlite.strict", true)

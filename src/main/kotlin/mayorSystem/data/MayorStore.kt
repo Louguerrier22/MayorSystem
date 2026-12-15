@@ -4,9 +4,12 @@ import mayorSystem.MayorPlugin
 import mayorSystem.config.TiePolicy
 import mayorSystem.data.store.MysqlMayorStore
 import mayorSystem.data.store.SqliteMayorStore
+import mayorSystem.data.store.RegistrationMode
 import mayorSystem.data.store.StoreBackend
 import mayorSystem.data.store.WarmupStore
 import java.time.Instant
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
@@ -32,24 +35,28 @@ class MayorStore(private val plugin: MayorPlugin) {
 
     val backendId: String = rawBackend.id
 
-    fun shutdown() {
-        if (!shuttingDown.compareAndSet(false, true)) return
-        ready.set(false)
-        runBlocking {
-            loadMutex.withLock {
-                rawBackend.shutdown()
-            }
+    private val closed by lazy {
+        CompletableFuture.runAsync {
+            runBlocking { loadMutex.withLock { rawBackend.shutdown() } }
         }
     }
 
-    fun isReady(): Boolean = ready.get()
+    fun shutdown() = shutdownWithin(5_000)
+
+    internal fun shutdownWithin(timeoutMillis: Long) {
+        shuttingDown.set(true)
+        ready.set(false)
+        closed.get(timeoutMillis, TimeUnit.MILLISECONDS)
+    }
+
+    fun isReady(): Boolean = ready.get() && rawBackend.healthy && !shuttingDown.get()
 
     suspend fun loadAsync(): Boolean {
-        if (ready.get() && !shuttingDown.get()) return true
+        if (isReady()) return true
         if (shuttingDown.get()) return false
         return loadMutex.withLock {
             if (shuttingDown.get()) return@withLock false
-            if (ready.get()) return@withLock true
+            if (ready.get()) return@withLock isReady()
             val ok = withContext(Dispatchers.IO) {
                 runCatching {
                     (rawBackend as? WarmupStore)?.load()
@@ -70,8 +77,12 @@ class MayorStore(private val plugin: MayorPlugin) {
     }
 
     private fun ensureReady() {
-        if (ready.get() && !shuttingDown.get()) return
-        val state = if (shuttingDown.get()) "shutting down" else "loading"
+        if (isReady()) return
+        val state = when {
+            shuttingDown.get() -> "shutting down"
+            !rawBackend.healthy -> "needs reload"
+            else -> "loading"
+        }
         throw IllegalStateException("MayorStore not ready (backend=$backendId, state=$state).")
     }
 
@@ -104,6 +115,9 @@ class MayorStore(private val plugin: MayorPlugin) {
 
     fun setCandidate(termIndex: Int, uuid: UUID, name: String) =
         backend.setCandidate(termIndex, uuid, name)
+
+    fun registerCandidate(term: Int, uuid: UUID, name: String, perks: Set<String>, mode: RegistrationMode) =
+        backend.registerCandidate(term, uuid, name, perks, mode)
 
     fun candidateBio(termIndex: Int, candidate: UUID): String =
         backend.candidateBio(termIndex, candidate)

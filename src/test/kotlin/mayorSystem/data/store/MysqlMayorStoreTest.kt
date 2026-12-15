@@ -1,6 +1,13 @@
 package mayorSystem.data.store
 
+import com.zaxxer.hikari.HikariDataSource
 import io.mockk.every
+import io.mockk.verifyOrder
+import java.sql.Connection
+import java.sql.SQLException
+import java.util.UUID
+import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.test.assertTrue
 import io.mockk.mockk
 import java.io.File
 import kotlin.io.path.createTempDirectory
@@ -23,6 +30,34 @@ class MysqlMayorStoreTest {
         } finally {
             store.shutdown()
             dataFolder.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `a pool return failure after commit keeps the candidate and does not request a refund`() {
+        val store = MysqlMayorStore(mockPlugin(File(".")))
+        val connection = mockk<Connection>(relaxed = true)
+        every { connection.close() } throws SQLException("pool return failed")
+        val pool = mockk<HikariDataSource>(relaxed = true)
+        every { pool.connection } returns connection
+        MysqlMayorStore::class.java.getDeclaredField("dataSource").apply {
+            isAccessible = true
+            set(store, pool)
+        }
+        JdbcMayorStore::class.java.getDeclaredField("initialized").apply {
+            isAccessible = true
+            (get(store) as AtomicBoolean).set(true)
+        }
+        try {
+            val id = UUID.randomUUID()
+            store.registerCandidate(7, id, "Alice", setOf("jump"), RegistrationMode.NEW)
+            verifyOrder {
+                connection.commit()
+                connection.close()
+            }
+            assertTrue(store.isCandidate(7, id))
+        } finally {
+            store.shutdown()
         }
     }
 

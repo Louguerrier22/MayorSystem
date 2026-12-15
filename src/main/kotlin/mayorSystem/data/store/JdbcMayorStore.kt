@@ -14,6 +14,7 @@ import java.sql.PreparedStatement
 import java.time.Instant
 import java.time.OffsetDateTime
 import java.util.UUID
+import java.util.concurrent.CompletableFuture
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
@@ -48,7 +49,12 @@ sealed class JdbcMayorStore(
         Thread(r, "MayorStore-$backendName").apply { isDaemon = true }
     }
     private val stateLock = ReentrantReadWriteLock()
+    private val mutationLock = ReentrantLock()
     private val writeLock = ReentrantLock()
+
+    @Volatile
+    final override var healthy = true
+        private set
 
     private val winners = ConcurrentHashMap<Int, UUID>()
     private val winnerNames = ConcurrentHashMap<Int, String>()
@@ -74,11 +80,13 @@ sealed class JdbcMayorStore(
         initialized.set(true)
     }
 
-    final override fun shutdown() {
-        executor.shutdown()
-        runCatching { executor.awaitTermination(5, TimeUnit.SECONDS) }
-        closeDatabase()
+    final override fun shutdown() = mutationLock.withLock {
         initialized.set(false)
+        executor.shutdown()
+        while (!executor.awaitTermination(5, TimeUnit.SECONDS)) {
+            plugin.logger.warning("[MayorStore] Waiting for $backendName writes to finish")
+        }
+        writeLock.withLock { closeDatabase() }
     }
 
     override fun hasEverBeenMayor(uuid: UUID): Boolean = readState { everMayors.contains(uuid) }
@@ -160,26 +168,57 @@ sealed class JdbcMayorStore(
     }
 
     override fun setCandidate(termIndex: Int, uuid: UUID, name: String) = writeState {
-        val rec = candidatesByTerm
-            .computeIfAbsent(termIndex) { ConcurrentHashMap() }
-            .computeIfAbsent(uuid) {
-                CandidateRecord(
-                    uuid = uuid,
-                    name = name,
-                    status = CandidateStatus.ACTIVE,
-                    appliedAt = Instant.now(),
-                    bio = "",
-                    perksLocked = false,
-                    stepdown = false,
-                    perks = mutableSetOf()
-                )
+        val records = candidatesByTerm.computeIfAbsent(termIndex) { ConcurrentHashMap() }
+        val record = activeRecord(records[uuid], uuid, name)
+        records[uuid] = record
+        upsertCandidate(termIndex, record)
+    }
+
+    private fun activeRecord(previous: CandidateRecord?, id: UUID, name: String) = CandidateRecord(
+        uuid = id,
+        name = name,
+        status = CandidateStatus.ACTIVE,
+        appliedAt = previous?.appliedAt ?: Instant.now(),
+        bio = previous?.bio?.ifBlank { "" }.orEmpty(),
+        perksLocked = previous?.perksLocked ?: false,
+        stepdown = false,
+        perks = previous?.perks ?: mutableSetOf()
+    )
+
+    override fun registerCandidate(
+        term: Int, uuid: UUID, name: String, perks: Set<String>, mode: RegistrationMode
+    ) = mutationLock.withLock {
+        check(healthy && initialized.get() && !executor.isShutdown) { "Registration requires an active store" }
+        val previous = candidatesByTerm[term]?.get(uuid)
+        when (mode) {
+            RegistrationMode.NEW -> check(previous == null) { "Candidate already registered" }
+            RegistrationMode.REAPPLY -> check(previous?.status == CandidateStatus.REMOVED && previous.stepdown)
+            RegistrationMode.FORCE -> Unit
+        }
+        val next = activeRecord(previous, uuid, name).copy(perksLocked = true, perks = perks.toMutableSet())
+        val persist = {
+            writeLock.withLock {
+                check(healthy) { "Store needs a reload" }
+                var committed = false
+                try {
+                    withConnection { connection ->
+                        runInTransaction(connection, onCommit = { committed = true }) {
+                            upsertCandidateDb(connection, term, next)
+                            replacePerks(connection, term, uuid, next.perks)
+                        }
+                    }
+                } catch (failure: Throwable) {
+                    if (!committed) throw failure
+                    plugin.logger.warning("Registration committed but $backendName connection cleanup failed")
+                }
             }
-        rec.name = name
-        rec.status = CandidateStatus.ACTIVE
-        rec.stepdown = false
-        if (rec.appliedAt == null) rec.appliedAt = Instant.now()
-        if (rec.bio.isBlank()) rec.bio = ""
-        upsertCandidate(termIndex, rec)
+        }
+        if (asyncWrites && !strictWrites) {
+            CompletableFuture.supplyAsync({ runCatching(persist) }, executor).join().getOrThrow()
+        } else {
+            persist()
+        }
+        stateLock.write { candidatesByTerm.computeIfAbsent(term) { ConcurrentHashMap() }[uuid] = next }
     }
 
     override fun candidateBio(termIndex: Int, candidate: UUID): String = readState {
@@ -443,25 +482,26 @@ sealed class JdbcMayorStore(
 
     override fun setChosenPerks(termIndex: Int, candidate: UUID, perks: Set<String>) = writeState {
         val rec = candidatesByTerm[termIndex]?.get(candidate) ?: return@writeState
+        val selected = perks.toSet()
+        enqueueWrite { c -> runInTransaction(c) { replacePerks(c, termIndex, candidate, selected) } }
         rec.perks.clear()
-        rec.perks.addAll(perks)
-        enqueueWrite { c ->
-            runInTransaction(c) {
-                c.prepareStatement("DELETE FROM candidate_perks WHERE term=? AND uuid=?").use {
-                    it.setInt(1, termIndex)
-                    it.setString(2, candidate.toString())
-                    it.executeUpdate()
-                }
-                c.prepareStatement("INSERT INTO candidate_perks(term, uuid, perk_id) VALUES(?,?,?)").use { ps ->
-                    for (perk in perks) {
-                        ps.setInt(1, termIndex)
-                        ps.setString(2, candidate.toString())
-                        ps.setString(3, perk)
-                        ps.addBatch()
-                    }
-                    ps.executeBatch()
-                }
+        rec.perks.addAll(selected)
+    }
+
+    private fun replacePerks(c: Connection, termIndex: Int, candidate: UUID, perks: Set<String>) {
+        c.prepareStatement("DELETE FROM candidate_perks WHERE term=? AND uuid=?").use {
+            it.setInt(1, termIndex)
+            it.setString(2, candidate.toString())
+            it.executeUpdate()
+        }
+        c.prepareStatement("INSERT INTO candidate_perks(term, uuid, perk_id) VALUES(?,?,?)").use { ps ->
+            for (perk in perks) {
+                ps.setInt(1, termIndex)
+                ps.setString(2, candidate.toString())
+                ps.setString(3, perk)
+                ps.addBatch()
             }
+            ps.executeBatch()
         }
     }
 
@@ -635,13 +675,19 @@ sealed class JdbcMayorStore(
     // Apply bans (global)
     // ------------------------------------------------------------------------
 
-    override fun activeApplyBan(uuid: UUID): ApplyBan? = writeState {
-        val ban = applyBans[uuid] ?: return@writeState null
-        if (ban.permanent) return@writeState ban
-        val until = ban.until ?: return@writeState ban
-        if (OffsetDateTime.now().isBefore(until)) return@writeState ban
-        removeApplyBan(uuid)
-        null
+    override fun activeApplyBan(uuid: UUID): ApplyBan? {
+        val ban = readState { applyBans[uuid] } ?: return null
+        val until = ban.until ?: return ban
+        if (ban.permanent || OffsetDateTime.now().isBefore(until)) return ban
+        if (!mutationLock.tryLock()) return null
+        return try {
+            writeState {
+                if (applyBans[uuid] === ban) removeApplyBan(uuid)
+                applyBans[uuid]
+            }
+        } finally {
+            mutationLock.unlock()
+        }
     }
 
     override fun setApplyBanPermanent(uuid: UUID, lastKnownName: String) =
@@ -711,7 +757,10 @@ sealed class JdbcMayorStore(
 
     private inline fun <T> readState(block: () -> T): T = stateLock.read { block() }
 
-    private inline fun <T> writeState(block: () -> T): T = stateLock.write { block() }
+    private inline fun <T> writeState(block: () -> T): T = mutationLock.withLock {
+        check(healthy && initialized.get()) { "Store is unavailable" }
+        stateLock.write { block() }
+    }
 
     override fun candidateEntry(termIndex: Int, uuid: UUID): CandidateEntry? {
         return readState {
@@ -721,21 +770,23 @@ sealed class JdbcMayorStore(
     }
 
     private fun enqueueWrite(action: (Connection) -> Unit) {
-        if (!initialized.get()) return
         if (strictWrites || !asyncWrites) {
             writeLock.withLock { withConnection(action) }
             return
         }
         executor.submit {
             runCatching {
-                writeLock.withLock { withConnection(action) }
+                writeLock.withLock {
+                    check(healthy) { "Store needs a reload" }
+                    withConnection(action)
+                }
             }.onFailure { t ->
                 plugin.logger.severe("[MayorStore] Async $backendName write failed: ${t.message}")
             }
         }
     }
 
-    protected fun loadAll(c: Connection) = writeState {
+    protected fun loadAll(c: Connection) = stateLock.write {
         c.createStatement().use { st ->
             st.executeQuery("SELECT term, winner_uuid, winner_name FROM terms").use { rs ->
                 while (rs.next()) {
@@ -909,18 +960,44 @@ sealed class JdbcMayorStore(
         ps.setString(9, gson.toJson(record.onEnd))
     }
 
-    private fun runInTransaction(c: Connection, block: () -> Unit) {
+    private fun runInTransaction(c: Connection, onCommit: () -> Unit = {}, block: () -> Unit) {
         val prev = c.autoCommit
         c.autoCommit = false
         try {
             block()
-            c.commit()
-        } catch (t: Throwable) {
-            c.rollback()
-            throw t
-        } finally {
-            c.autoCommit = prev
+        } catch (failure: Throwable) {
+            try {
+                c.rollback()
+            } catch (rollback: Throwable) {
+                failure.addSuppressed(rollback)
+                fenceConnection(c)
+                throw RegistrationUncertain(failure)
+            }
+            restoreAutoCommit(c, prev)
+            throw failure
         }
+        try {
+            c.commit()
+        } catch (failure: Throwable) {
+            fenceConnection(c)
+            throw RegistrationUncertain(failure)
+        }
+        onCommit()
+        restoreAutoCommit(c, prev)
+    }
+
+    private fun restoreAutoCommit(connection: Connection, previous: Boolean) {
+        try {
+            connection.autoCommit = previous
+        } catch (_: java.sql.SQLException) {
+            fenceConnection(connection)
+        }
+    }
+
+    private fun fenceConnection(connection: Connection) {
+        healthy = false
+        runCatching { connection.close() }
+        plugin.logger.severe("[MayorStore] $backendName transaction interrupted. Check storage and reload before continuing.")
     }
 
     private fun removeVotesForCandidate(termIndex: Int, candidate: UUID) {

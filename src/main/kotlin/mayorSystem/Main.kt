@@ -77,6 +77,7 @@ class MayorPlugin : JavaPlugin() {
     val addonPerkSources: AddonPerkSourceRegistry get() = runtime.services.addonPerkSources
 
     override fun onEnable() {
+        if (this::runtime.isInitialized && runtime.services.hasStore()) runtime.services.store.shutdown()
         runtime = MayorRuntime(this)
         runtime.enable()
     }

@@ -9,10 +9,7 @@ import org.bukkit.Statistic
 import org.bukkit.entity.Player
 import org.bukkit.inventory.Inventory
 import java.time.Instant
-import java.util.logging.Level
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 class ApplyConfirmMenu(plugin: MayorPlugin) : Menu(plugin, "apply_confirm") {
 
@@ -165,7 +162,7 @@ class ApplyConfirmMenu(plugin: MayorPlugin) : Menu(plugin, "apply_confirm") {
 
                 val allowed = plugin.settings.perksAllowed(term)
                 val session = plugin.applyFlow.get(player.uniqueId)
-                val chosen = session?.chosenPerks ?: linkedSetOf()
+                val chosen = session?.chosenPerks.orEmpty()
 
                 if (chosen.size != allowed) {
                     denyMsg(
@@ -185,47 +182,9 @@ class ApplyConfirmMenu(plugin: MayorPlugin) : Menu(plugin, "apply_confirm") {
                     return@trySerialized
                 }
 
-                val cost = plugin.settings.applyCost
-                var withdrew = false
-                if (cost > 0.0) {
-                    if (!plugin.economy.isAvailable()) {
-                        denyMsg(player, "public.economy_missing")
-                        return@trySerialized
-                    }
-                    if (!plugin.economy.has(player, cost)) {
-                        denyMsg(player, "public.apply_insufficient_funds")
-                        return@trySerialized
-                    }
-                    if (!plugin.economy.withdraw(player, cost)) {
-                        denyMsg(player, "public.apply_payment_failed")
-                        return@trySerialized
-                    }
-                    withdrew = true
-                }
-
-                try {
-                    withContext(Dispatchers.IO) {
-                        plugin.store.setCandidate(term, player.uniqueId, player.name)
-                        plugin.store.setChosenPerks(term, player.uniqueId, chosen)
-                        plugin.store.setPerksLocked(term, player.uniqueId, true)
-                    }
-                } catch (t: Throwable) {
-                    if (withdrew) {
-                        val refunded = runCatching { plugin.economy.deposit(player, cost) }
-                            .onFailure { refundError ->
-                                plugin.logger.log(
-                                    Level.SEVERE,
-                                    "Apply failed after payment and refund failed for ${player.uniqueId} amount=$cost",
-                                    refundError
-                                )
-                            }
-                            .getOrDefault(false)
-                        plugin.logger.log(Level.SEVERE, "Apply failed after payment; refunded=$refunded", t)
-                        denyMsg(player, if (refunded) "public.apply_failed_refunded" else "public.apply_failed_refund_failed")
-                        return@trySerialized
-                    }
-                    plugin.logger.log(Level.SEVERE, "Apply failed before payment commit", t)
-                    denyMsg(player, "errors.action_failed")
+                val error = plugin.applyFlow.submit(player, term, chosen, reapply = existing != null)
+                if (error != null) {
+                    denyMsg(player, error)
                     return@trySerialized
                 }
 

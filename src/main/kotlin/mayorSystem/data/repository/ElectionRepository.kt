@@ -41,6 +41,7 @@ interface ElectionRepository {
 
     /** Creates or updates a candidate row with the player's last known name. */
     suspend fun setCandidate(term: Int, uuid: UUID, name: String)
+    suspend fun registerForcedCandidate(term: Int, uuid: UUID, name: String, perks: Set<String>)
 
     /** Updates the candidate lifecycle status for moderation workflows. */
     suspend fun setCandidateStatus(term: Int, uuid: UUID, status: CandidateStatus)

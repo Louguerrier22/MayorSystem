@@ -10,8 +10,13 @@ import java.time.Instant
 import java.time.OffsetDateTime
 import java.util.UUID
 
+enum class RegistrationMode { NEW, REAPPLY, FORCE }
+
+class RegistrationUncertain(cause: Throwable) : IllegalStateException("Registration needs verification", cause)
+
 interface StoreBackend {
     val id: String
+    val healthy: Boolean
 
     fun hasEverBeenMayor(uuid: UUID): Boolean
 
@@ -29,6 +34,7 @@ interface StoreBackend {
     fun candidates(termIndex: Int, includeRemoved: Boolean): List<CandidateEntry>
     fun isCandidate(termIndex: Int, uuid: UUID): Boolean
     fun setCandidate(termIndex: Int, uuid: UUID, name: String)
+    fun registerCandidate(term: Int, uuid: UUID, name: String, perks: Set<String>, mode: RegistrationMode)
     fun candidateBio(termIndex: Int, candidate: UUID): String
     fun setCandidateBio(termIndex: Int, candidate: UUID, bio: String)
     fun candidateAppliedAt(termIndex: Int, candidate: UUID): Instant?

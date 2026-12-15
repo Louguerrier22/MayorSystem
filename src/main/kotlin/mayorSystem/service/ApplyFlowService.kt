@@ -1,6 +1,14 @@
 package mayorSystem.service
 
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.TimeUnit
+import java.util.logging.Level
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 import mayorSystem.MayorPlugin
+import mayorSystem.data.store.RegistrationMode
+import mayorSystem.data.store.RegistrationUncertain
 import org.bukkit.entity.Player
 import org.bukkit.event.EventHandler
 import org.bukkit.event.Listener
@@ -43,6 +51,67 @@ class ApplyFlowService(private val plugin: MayorPlugin) : Listener {
     }
 
     private val sessions = ConcurrentHashMap<UUID, Session>()
+    private val pendingReview = ConcurrentHashMap<UUID, Int>()
+    private val payments = mutableSetOf<Payment>()
+
+    private class Payment(val player: Player, val term: Int, val amount: Double) {
+        val result = CompletableFuture<Result<Unit>>()
+        var message: String? = null
+    }
+
+    internal suspend fun submit(player: Player, term: Int, perks: Set<String>, reapply: Boolean): String? {
+        val id = player.uniqueId
+        if (pendingReview[id] == term) return "public.apply_pending_review"
+        val name = player.name
+        val mode = if (reapply) RegistrationMode.REAPPLY else RegistrationMode.NEW
+        val cost = plugin.settings.applyCost
+        val store = plugin.store
+        if (cost > 0.0) {
+            if (!plugin.economy.isAvailable()) return "public.economy_missing"
+            if (!plugin.economy.has(player, cost)) return "public.apply_insufficient_funds"
+            if (!plugin.economy.withdraw(player, cost)) return "public.apply_payment_failed"
+        }
+
+        val payment = Payment(player, term, cost)
+        payments.add(payment)
+        return withContext(NonCancellable) {
+            withContext(Dispatchers.IO) {
+                payment.result.complete(runCatching { store.registerCandidate(term, id, name, perks, mode) })
+            }
+            settle(payment)
+        }
+    }
+
+    internal fun settleBeforeShutdown() {
+        val remaining = payments.toList()
+        if (remaining.isEmpty()) return
+        runCatching {
+            CompletableFuture.allOf(*remaining.map { it.result }.toTypedArray()).get(2, TimeUnit.SECONDS)
+        }
+        remaining.forEach { settle(it) }
+    }
+
+    private fun settle(payment: Payment): String? {
+        if (!payments.remove(payment)) return payment.message
+        val result = payment.result.getNow(null)
+        if (result?.isSuccess == true) return null
+        val failure = result?.exceptionOrNull()
+        val player = payment.player
+        val id = player.uniqueId
+        val cost = payment.amount
+        val message = when {
+            result == null || failure is RegistrationUncertain -> "public.apply_pending_review"
+            cost <= 0.0 -> "errors.action_failed"
+            runCatching { plugin.economy.deposit(player, cost) }.getOrDefault(false) -> "public.apply_failed_refunded"
+            else -> "public.apply_failed_refund_failed"
+        }
+        if (message == "public.apply_pending_review" || message == "public.apply_failed_refund_failed") {
+            pendingReview[id] = payment.term
+        }
+        payment.message = message
+        plugin.logger.log(Level.SEVERE, "Application for $id term=${payment.term} amount=$cost result=$message", failure)
+        return message
+    }
 
     /**
      * Start (or reset) an apply session for this player.

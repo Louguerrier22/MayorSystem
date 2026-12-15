@@ -83,6 +83,7 @@ public:
   economy_missing: "%style_warning%Economy not available (Vault + a compatible economy plugin required).%style_warning_end%"
   apply_insufficient_funds: "%style_warning%Not enough money to apply.%style_warning_end%"
   apply_payment_failed: "%style_warning%Payment failed.%style_warning_end%"
+  apply_pending_review: "%style_warning%We couldn't confirm your application. Contact staff before trying again.%style_warning_end%"
   apply_failed_refunded: "%style_error%Application failed. Your payment was refunded.%style_error_end%"
   apply_failed_refund_failed: "%style_error%Application failed after payment, and the automatic refund failed. Contact staff.%style_error_end%"
   apply_submitted: "%style_success%You applied for term <white>#%term%</white>. Good luck!%style_success_end%"
