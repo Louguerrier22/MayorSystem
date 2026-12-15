@@ -3,6 +3,7 @@ package mayorSystem.monitoring
 import mayorSystem.MayorPlugin
 import mayorSystem.rewards.DeluxeTagsIntegration
 import mayorSystem.rewards.DisplayRewardMode
+import mayorSystem.rewards.DisplayRewardSettings
 import mayorSystem.rewards.DisplayRewardSubject
 import mayorSystem.rewards.DisplayRewardTagId
 import mayorSystem.rewards.DisplayRewardText
@@ -52,18 +53,14 @@ class HealthService(private val plugin: MayorPlugin) {
         val raw = plugin.config.getString("term.first_term_start")
         val parsed = runCatching { raw?.let(OffsetDateTime::parse) }.getOrNull()
         if (raw.isNullOrBlank() || parsed == null) {
-            out += HealthCheck(
-                id = "config.first_term_start",
-                severity = HealthSeverity.WARN,
-                title = "term.first_term_start is missing/invalid",
+            out += warn(
+                "config.first_term_start", "term.first_term_start is missing/invalid",
                 details = listOf("Current value: ${raw ?: "<missing>"}"),
                 suggestion = "Set term.first_term_start to a valid OffsetDateTime (example: 2026-02-01T00:00:00-05:00)."
             )
         } else {
-            out += HealthCheck(
-                id = "config.first_term_start",
-                severity = HealthSeverity.OK,
-                title = "term.first_term_start OK",
+            out += ok(
+                "config.first_term_start", "term.first_term_start OK",
                 details = listOf(parsed.toString())
             )
         }
@@ -75,35 +72,27 @@ class HealthService(private val plugin: MayorPlugin) {
         val voteOk = runCatching { java.time.Duration.parse(voteRaw) }.isSuccess
 
         if (!termLenOk) {
-            out += HealthCheck(
-                id = "config.term_length",
-                severity = HealthSeverity.ERROR,
-                title = "term.length is invalid",
+            out += error(
+                "config.term_length", "term.length is invalid",
                 details = listOf("Current value: $termLenRaw"),
                 suggestion = "Use ISO-8601 duration like P14D."
             )
         } else {
-            out += HealthCheck(
-                id = "config.term_length",
-                severity = HealthSeverity.OK,
-                title = "term.length OK",
+            out += ok(
+                "config.term_length", "term.length OK",
                 details = listOf(termLenRaw)
             )
         }
 
         if (!voteOk) {
-            out += HealthCheck(
-                id = "config.vote_window",
-                severity = HealthSeverity.ERROR,
-                title = "term.vote_window is invalid",
+            out += error(
+                "config.vote_window", "term.vote_window is invalid",
                 details = listOf("Current value: $voteRaw"),
                 suggestion = "Use ISO-8601 duration like P3D."
             )
         } else {
-            out += HealthCheck(
-                id = "config.vote_window",
-                severity = HealthSeverity.OK,
-                title = "term.vote_window OK",
+            out += ok(
+                "config.vote_window", "term.vote_window OK",
                 details = listOf(voteRaw)
             )
         }
@@ -114,10 +103,8 @@ class HealthService(private val plugin: MayorPlugin) {
     private fun checkPerks(): List<HealthCheck> {
         val out = mutableListOf<HealthCheck>()
         if (!plugin.config.getBoolean("perks.enabled", true)) {
-            out += HealthCheck(
-                id = "perks.enabled",
-                severity = HealthSeverity.WARN,
-                title = "Perks are disabled",
+            out += warn(
+                "perks.enabled", "Perks are disabled",
                 suggestion = "Set perks.enabled=true if your server expects term perks."
             )
             return out
@@ -125,10 +112,8 @@ class HealthService(private val plugin: MayorPlugin) {
 
         val preset = plugin.perks.presetPerks()
         if (preset.isEmpty()) {
-            out += HealthCheck(
-                id = "perks.none",
-                severity = HealthSeverity.ERROR,
-                title = "No enabled perks found",
+            out += error(
+                "perks.none", "No enabled perks found",
                 suggestion = "Enable at least one perk in perks.sections.*.perks.*.enabled."
             )
             return out
@@ -138,18 +123,14 @@ class HealthService(private val plugin: MayorPlugin) {
         val term = plugin.termService.computeCached(now).second
         val required = plugin.settings.perksAllowed(term)
         if (preset.size < required) {
-            out += HealthCheck(
-                id = "perks.count_mismatch",
-                severity = HealthSeverity.WARN,
-                title = "Fewer enabled perks than perks_per_term",
+            out += warn(
+                "perks.count_mismatch", "Fewer enabled perks than perks_per_term",
                 details = listOf("Enabled perks: ${preset.size}", "Perks needed per candidate: $required"),
                 suggestion = "Either enable more perks or lower term.perks_per_term."
             )
         } else {
-            out += HealthCheck(
-                id = "perks.count_mismatch",
-                severity = HealthSeverity.OK,
-                title = "Perk count looks OK",
+            out += ok(
+                "perks.count_mismatch", "Perk count looks OK",
                 details = listOf("Enabled perks: ${preset.size}")
             )
         }
@@ -167,10 +148,8 @@ class HealthService(private val plugin: MayorPlugin) {
                         ?: "CHEST").uppercase()
                     val ok = runCatching { Material.valueOf(iconKey) }.isSuccess
                     if (!ok) {
-                        out += HealthCheck(
-                            id = "perks.icon.$sectionId.$perkId",
-                            severity = HealthSeverity.WARN,
-                            title = "Invalid perk icon material",
+                        out += warn(
+                            "perks.icon.$sectionId.$perkId", "Invalid perk icon material",
                             details = listOf("$sectionId/$perkId icon=$iconKey"),
                             suggestion = "Use a valid Bukkit Material name."
                         )
@@ -182,155 +161,72 @@ class HealthService(private val plugin: MayorPlugin) {
         return out
     }
 
-    private fun checkEconomy(): List<HealthCheck> {
-        val out = mutableListOf<HealthCheck>()
+    private fun checkEconomy(): HealthCheck {
         val needEconomy = plugin.settings.applyCost > 0.0
         if (!needEconomy) {
-            out += HealthCheck(
-                id = "economy.not_needed",
-                severity = HealthSeverity.OK,
-                title = "Economy not required (apply.cost = 0)"
-            )
-            return out
+            return ok("economy.not_needed", "Economy not required (apply.cost = 0)")
         }
 
         val vaultPresent = plugin.server.pluginManager.getPlugin("Vault") != null
         val available = plugin.economy.isAvailable()
 
-        if (!vaultPresent) {
-            out += HealthCheck(
-                id = "economy.vault_missing",
-                severity = HealthSeverity.ERROR,
-                title = "Vault plugin not found",
+        return if (!vaultPresent) {
+            error(
+                "economy.vault_missing", "Vault plugin not found",
                 details = listOf("apply.cost is ${plugin.settings.applyCost}"),
                 suggestion = "Install Vault + a Vault-compatible economy plugin, or set apply.cost=0."
             )
         } else if (!available) {
-            out += HealthCheck(
-                id = "economy.provider_missing",
-                severity = HealthSeverity.ERROR,
-                title = "Vault found, but no economy provider is registered",
+            error(
+                "economy.provider_missing", "Vault found, but no economy provider is registered",
                 suggestion = "Install/enable a Vault-compatible economy plugin."
             )
         } else {
-            out += HealthCheck(
-                id = "economy.ok",
-                severity = HealthSeverity.OK,
-                title = "Economy hook OK",
+            ok(
+                "economy.ok", "Economy hook OK",
                 details = listOf("provider=${plugin.economy.providerName() ?: "<unknown>"}")
             )
         }
-
-        return out
     }
 
-    private fun checkSkyblockStyleAddon(): List<HealthCheck> {
-        val out = mutableListOf<HealthCheck>()
-
+    private fun checkSkyblockStyleAddon(): HealthCheck {
         if (!plugin.config.getBoolean("perks.enabled", true)) {
-            out += HealthCheck(
-                id = "skyblock_style.perks_disabled",
-                severity = HealthSeverity.OK,
-                title = "Perks are disabled"
-            )
-            return out
+            return ok("skyblock_style.perks_disabled", "Perks are disabled")
         }
 
         val sectionBase = "perks.sections.skyblock_style"
         val configured = plugin.config.contains(sectionBase)
         if (!configured) {
-            out += HealthCheck(
-                id = "skyblock_style.not_configured",
-                severity = HealthSeverity.OK,
-                title = "Skyblock-style perks not configured"
-            )
-            return out
+            return ok("skyblock_style.not_configured", "Skyblock-style perks not configured")
         }
 
         val enabled = plugin.config.getBoolean("$sectionBase.enabled", true)
         if (!enabled) {
-            out += HealthCheck(
-                id = "skyblock_style.disabled",
-                severity = HealthSeverity.OK,
-                title = "Skyblock-style perks are disabled"
-            )
-            return out
+            return ok("skyblock_style.disabled", "Skyblock-style perks are disabled")
         }
 
         val addonName = plugin.perks.skyblockStyleAddonName()
         val available = addonName != null
 
         if (!available) {
-            out += HealthCheck(
-                id = "skyblock_style.missing",
-                severity = HealthSeverity.WARN,
-                title = "Skyblock-style perks enabled, but addon is missing",
+            return warn(
+                "skyblock_style.missing", "Skyblock-style perks enabled, but addon is missing",
                 details = listOf("section=skyblock_style"),
                 suggestion = "Install SystemSkyblockStyleAddon (or SystemSkyblockStyleSystem) or disable the skyblock_style section."
             )
-            return out
         }
 
-        out += HealthCheck(
-            id = "skyblock_style.ok",
-            severity = HealthSeverity.OK,
-            title = "Skyblock-style addon detected",
+        return ok(
+            "skyblock_style.ok", "Skyblock-style addon detected",
             details = listOf("plugin=$addonName", "section=skyblock_style")
         )
-
-        return out
     }
 
     private fun checkDisplayReward(): List<HealthCheck> {
         val out = mutableListOf<HealthCheck>()
         val reward = plugin.settings.displayReward
 
-        out += HealthCheck(
-            id = "display_reward.state",
-            severity = if (reward.enabled) HealthSeverity.OK else HealthSeverity.WARN,
-            title = if (reward.enabled) "Display reward is enabled" else "Display reward is disabled",
-            details = listOf(
-                "default_mode=${reward.defaultMode.name}",
-                "rank=${reward.rank.enabled}",
-                "tag=${reward.tag.enabled}"
-            )
-        )
-
-        val rawMode = plugin.config.getString("display_reward.default_mode")
-        if (reward.configured && rawMode != null && DisplayRewardMode.parse(rawMode) == null) {
-            out += HealthCheck(
-                id = "display_reward.default_mode.invalid",
-                severity = HealthSeverity.ERROR,
-                title = "Reward Mode is invalid",
-                details = listOf("display_reward.default_mode=$rawMode"),
-                suggestion = "Use RANK, TAG, or BOTH."
-            )
-        }
-
-        reward.targets.invalid.forEachIndexed { index, invalid ->
-            out += HealthCheck(
-                id = "display_reward.targets.invalid.$index",
-                severity = HealthSeverity.ERROR,
-                title = "Target reward override is invalid",
-                details = listOf(
-                    "path=${invalid.path}",
-                    "target=${invalid.key}",
-                    "value=${invalid.value}",
-                    "reason=${invalid.reason}"
-                ),
-                suggestion = "Use target names with valid characters and mode RANK, TAG, or BOTH."
-            )
-        }
-        if (reward.targets.legacyRanks.isNotEmpty()) {
-            out += HealthCheck(
-                id = "display_reward.targets.ranks",
-                severity = HealthSeverity.WARN,
-                title = "Rank target entries are using the older path",
-                details = listOf("entries=${reward.targets.legacyRanks.size}"),
-                suggestion = "Move entries to display_reward.targets.tracks when convenient."
-            )
-        }
-
+        appendRewardConfigurationChecks(out, reward)
         if (!reward.enabled) return out
 
         val rankConfigured = reward.rank.enabled && modesContainRank(reward)
@@ -339,10 +235,8 @@ class HealthService(private val plugin: MayorPlugin) {
         val configuredGroup = reward.rank.luckPermsGroup.trim()
         val validGroup = configuredGroup.isNotBlank() && GROUP_NAME_REGEX.matches(configuredGroup)
         if (rankConfigured && !validGroup) {
-            out += HealthCheck(
-                id = "luckperms.group.invalid",
-                severity = HealthSeverity.ERROR,
-                title = "Rank reward group is invalid",
+            out += error(
+                "luckperms.group.invalid", "Rank reward group is invalid",
                 details = listOf("display_reward.rank.luckperms_group=${if (configuredGroup.isBlank()) "<blank>" else configuredGroup}"),
                 suggestion = "Use only letters, numbers, _, -, . for the rank group."
             )
@@ -351,10 +245,8 @@ class HealthService(private val plugin: MayorPlugin) {
         val lpPlugin = plugin.server.pluginManager.getPlugin("LuckPerms")
         val lpPluginOk = lpPlugin != null && lpPlugin.isEnabled
         if ((rankConfigured || tagConfigured) && !lpPluginOk) {
-            out += HealthCheck(
-                id = "luckperms.plugin.missing",
-                severity = HealthSeverity.WARN,
-                title = "LuckPerms is not enabled",
+            out += warn(
+                "luckperms.plugin.missing", "LuckPerms is not enabled",
                 details = listOf("rank_reward=$rankConfigured", "tag_access=$tagConfigured"),
                 suggestion = "Enable LuckPerms for rank rewards and tag access."
             )
@@ -362,28 +254,22 @@ class HealthService(private val plugin: MayorPlugin) {
 
         val lp = if (lpPluginOk) runCatching { LuckPermsProvider.get() }.getOrNull() else null
         if ((rankConfigured || tagConfigured) && lpPluginOk && lp == null) {
-            out += HealthCheck(
-                id = "luckperms.service.missing",
-                severity = HealthSeverity.WARN,
-                title = "LuckPerms service is unavailable",
+            out += warn(
+                "luckperms.service.missing", "LuckPerms service is unavailable",
                 details = listOf("plugin=LuckPerms"),
                 suggestion = "Restart the server and review LuckPerms startup messages."
             )
         } else if ((rankConfigured || tagConfigured) && lp != null) {
-            out += HealthCheck(
-                id = "luckperms.service.ok",
-                severity = HealthSeverity.OK,
-                title = "LuckPerms service available",
+            out += ok(
+                "luckperms.service.ok", "LuckPerms service available",
                 details = listOf("rank_reward=$rankConfigured", "tag_access=$tagConfigured")
             )
         }
 
         val group = if (lp != null && validGroup) lp.groupManager.getGroup(configuredGroup) else null
         if (rankConfigured && validGroup && lp != null && group == null) {
-            out += HealthCheck(
-                id = "luckperms.group.missing",
-                severity = HealthSeverity.WARN,
-                title = "Rank reward group does not exist yet",
+            out += warn(
+                "luckperms.group.missing", "Rank reward group does not exist yet",
                 details = listOf(
                     "group=$configuredGroup",
                     "auto_create=${reward.rank.autoCreateGroup}"
@@ -395,10 +281,8 @@ class HealthService(private val plugin: MayorPlugin) {
                 }
             )
         } else if (rankConfigured && validGroup && lp != null) {
-            out += HealthCheck(
-                id = "luckperms.group.ok",
-                severity = HealthSeverity.OK,
-                title = "Rank reward group exists",
+            out += ok(
+                "luckperms.group.ok", "Rank reward group exists",
                 details = listOf("group=$configuredGroup")
             )
         }
@@ -413,25 +297,20 @@ class HealthService(private val plugin: MayorPlugin) {
             title = "Tag ID setting checked",
             details = listOf("configured=${tagId.isNotBlank()}", "uses_default=${tagId == TagRewardSettings.DEFAULT_TAG_ID}")
         )
-        out += HealthCheck(
-            id = "deluxetags.description.checked",
-            severity = HealthSeverity.OK,
-            title = "Tag description setting checked",
+        out += ok(
+            "deluxetags.description.checked", "Tag description setting checked",
             details = listOf("description=$tagDescriptionPlain", "default=${plugin.settings.applyTitleTokens(TagRewardSettings.DEFAULT_TAG_DESCRIPTION)}")
         )
-        out += HealthCheck(
-            id = "deluxetags.display.placeholder_order",
-            severity = HealthSeverity.OK,
-            title = "Display placeholder order",
+        out += ok(
+            "deluxetags.display.placeholder_order", "Display placeholder order",
             details = listOf(
                 "Use %deluxetags_tag% before LuckPerms prefix/rank in visible formats.",
                 "If brace placeholders are required, use {deluxetags_tag}."
             )
         )
-        out += HealthCheck(
-            id = "display_reward.tag_before_rank",
-            severity = HealthSeverity.OK,
-            title = if (reward.tag.renderBeforeLuckPerms) {
+        out += ok(
+            "display_reward.tag_before_rank",
+            if (reward.tag.renderBeforeLuckPerms) {
                 "MayorSystem shows tag before rank"
             } else {
                 "MayorSystem tag placement is off"
@@ -451,10 +330,8 @@ class HealthService(private val plugin: MayorPlugin) {
         )
         deluxeTagsVisiblePlaceholderCheck()?.let { out += it }
         if (tagConfigured && !validTagId) {
-            out += HealthCheck(
-                id = "deluxetags.tag_id.invalid",
-                severity = HealthSeverity.ERROR,
-                title = "Tag ID is invalid",
+            out += error(
+                "deluxetags.tag_id.invalid", "Tag ID is invalid",
                 details = listOf("The configured tag ID cannot be used."),
                 suggestion = "Use letters, numbers, _, or - for the tag ID."
             )
@@ -464,18 +341,14 @@ class HealthService(private val plugin: MayorPlugin) {
         val deluxeCaps = deluxeTags.capabilities()
         if (tagConfigured) {
             if (!deluxeCaps.present) {
-                out += HealthCheck(
-                    id = "deluxetags.plugin.missing",
-                    severity = HealthSeverity.WARN,
-                    title = "DeluxeTags is not enabled",
+                out += warn(
+                    "deluxetags.plugin.missing", "DeluxeTags is not enabled",
                     details = listOf("The tag reward is unavailable."),
                     suggestion = "Enable DeluxeTags, then use Sync Reward Now."
                 )
             } else {
-                out += HealthCheck(
-                    id = "deluxetags.plugin.ok",
-                    severity = HealthSeverity.OK,
-                    title = "DeluxeTags is enabled",
+                out += ok(
+                    "deluxetags.plugin.ok", "DeluxeTags is enabled",
                     details = listOf(
                         "api=${deluxeCaps.apiAvailable}",
                         "commands=${deluxeCaps.commandAvailable}"
@@ -487,37 +360,33 @@ class HealthService(private val plugin: MayorPlugin) {
                 val tagExists = deluxeTags.hasTag(tagId)
                 if (tagExists) {
                     val snapshot = deluxeTags.tagSnapshot(tagId)
-                    out += HealthCheck(
-                        id = "deluxetags.tag.ok",
-                        severity = HealthSeverity.OK,
-                        title = "Tag reward is available",
-                          details = buildList {
-                              snapshot?.let {
-                                  add("display=${DisplayRewardText.plain(it.display)}")
-                                  add("description=${it.description}")
-                              }
-                          }
-                      )
-                  } else {
-                    out += HealthCheck(
-                        id = "deluxetags.tag.missing",
-                        severity = HealthSeverity.WARN,
-                        title = "Tag reward is not loaded",
-                          details = listOf(
-                              "display=$tagDisplayPlain",
-                              "description=$tagDescriptionPlain",
-                              "auto_create=${reward.tag.autoCreateIfSupported}"
-                          ),
+                    out += ok(
+                        "deluxetags.tag.ok", "Tag reward is available",
+                        details = buildList {
+                            snapshot?.let {
+                                add("display=${DisplayRewardText.plain(it.display)}")
+                                add("description=${it.description}")
+                            }
+                        }
+                    )
+                } else {
+                    out += warn(
+                        "deluxetags.tag.missing", "Tag reward is not loaded",
+                        details = listOf(
+                            "display=$tagDisplayPlain",
+                            "description=$tagDescriptionPlain",
+                            "auto_create=${reward.tag.autoCreateIfSupported}"
+                        ),
                         suggestion = if (deluxeCaps.canCreateTags && reward.tag.autoCreateIfSupported) {
                             "Use Sync Reward Now to create and load the tag."
                         } else {
                             "Create the tag in DeluxeTags, then use Sync Reward Now."
                         }
-                      )
-                  }
+                    )
+                }
 
-                  val capabilitySeverity = if (deluxeCaps.canSelectTags && deluxeCaps.canClearTags) {
-                      HealthSeverity.OK
+                val capabilitySeverity = if (deluxeCaps.canSelectTags && deluxeCaps.canClearTags) {
+                    HealthSeverity.OK
                 } else {
                     HealthSeverity.WARN
                 }
@@ -537,10 +406,8 @@ class HealthService(private val plugin: MayorPlugin) {
 
         reward.targets.tracks.keys.forEach { trackName ->
             if (lp != null && lp.trackManager.getTrack(trackName) == null) {
-                out += HealthCheck(
-                    id = "luckperms.track.missing.$trackName",
-                    severity = HealthSeverity.WARN,
-                    title = "Reward track is not loaded",
+                out += warn(
+                    "luckperms.track.missing.$trackName", "Reward track is not loaded",
                     details = listOf("track=$trackName"),
                     suggestion = "Create or load the LuckPerms track, or remove the override."
                 )
@@ -548,10 +415,8 @@ class HealthService(private val plugin: MayorPlugin) {
         }
         reward.targets.groups.keys.forEach { groupName ->
             if (lp != null && lp.groupManager.getGroup(groupName) == null) {
-                out += HealthCheck(
-                    id = "luckperms.target_group.missing.$groupName",
-                    severity = HealthSeverity.WARN,
-                    title = "Reward group is not loaded",
+                out += warn(
+                    "luckperms.target_group.missing.$groupName", "Reward group is not loaded",
                     details = listOf("group=$groupName"),
                     suggestion = "Create or load the LuckPerms group, or remove the override."
                 )
@@ -559,10 +424,8 @@ class HealthService(private val plugin: MayorPlugin) {
         }
 
         if (!plugin.isReady() || !plugin.hasTermService()) {
-            out += HealthCheck(
-                id = "display_reward.mayor_state.skipped",
-                severity = HealthSeverity.WARN,
-                title = "Skipped current reward verification",
+            out += warn(
+                "display_reward.mayor_state.skipped", "Skipped current reward verification",
                 details = listOf("reason=plugin not ready yet"),
                 suggestion = "Run Health again after startup finishes."
             )
@@ -571,20 +434,14 @@ class HealthService(private val plugin: MayorPlugin) {
 
         val currentTerm = plugin.termService.computeCached(Instant.now()).first
         if (currentTerm < 0) {
-            out += HealthCheck(
-                id = "display_reward.mayor_state.none",
-                severity = HealthSeverity.OK,
-                title = "No active term yet; reward check skipped"
-            )
+            out += ok("display_reward.mayor_state.none", "No active term yet; reward check skipped")
             return out
         }
 
         val mayorUuid = plugin.store.winner(currentTerm)
         if (mayorUuid == null) {
-            out += HealthCheck(
-                id = "display_reward.mayor_state.none",
-                severity = HealthSeverity.WARN,
-                title = "No elected mayor for current term",
+            out += warn(
+                "display_reward.mayor_state.none", "No elected mayor for current term",
                 details = listOf("term=${currentTerm + 1}"),
                 suggestion = "Complete the election, then run Health again."
             )
@@ -599,10 +456,8 @@ class HealthService(private val plugin: MayorPlugin) {
             DisplayRewardSubject(mayorUuid, plugin.playerIdentities.displayName(mayorUuid), emptySet(), emptySet())
         }
         val expectedMode = reward.modeFor(subject)
-        out += HealthCheck(
-            id = "display_reward.mayor_state.expected",
-            severity = HealthSeverity.OK,
-            title = "Current mayor reward expectation",
+        out += ok(
+            "display_reward.mayor_state.expected", "Current mayor reward expectation",
             details = listOf(
                 "mayor=$mayorName",
                 "mode=${expectedMode.name}",
@@ -613,10 +468,9 @@ class HealthService(private val plugin: MayorPlugin) {
 
         if ((expectedMode.includesRank() && reward.rank.enabled) || (expectedMode.includesTag() && reward.tag.enabled)) {
             if (lp != null && mayorUser == null) {
-                out += HealthCheck(
-                    id = "display_reward.mayor_state.unloaded",
-                    severity = HealthSeverity.WARN,
-                    title = "Current mayor LuckPerms user is not loaded",
+                out += warn(
+                    "display_reward.mayor_state.unloaded",
+                    "Current mayor LuckPerms user is not loaded",
                     details = listOf("mayor=$mayorName"),
                     suggestion = "Have the mayor join, then use Sync Reward Now."
                 )
@@ -635,10 +489,8 @@ class HealthService(private val plugin: MayorPlugin) {
             val hasNode = hasPersistentNode || hasTransientNode
 
             if (hasNode) {
-                out += HealthCheck(
-                    id = "luckperms.mayor_node.ok",
-                    severity = HealthSeverity.OK,
-                    title = "Current mayor has the expected rank reward",
+                out += ok(
+                    "luckperms.mayor_node.ok", "Current mayor has the expected rank reward",
                     details = listOf(
                         "mayor=$mayorName",
                         "group=$configuredGroup",
@@ -647,10 +499,8 @@ class HealthService(private val plugin: MayorPlugin) {
                     )
                 )
             } else {
-                out += HealthCheck(
-                    id = "luckperms.mayor_node.missing",
-                    severity = HealthSeverity.ERROR,
-                    title = "Current mayor is missing the rank reward",
+                out += error(
+                    "luckperms.mayor_node.missing", "Current mayor is missing the rank reward",
                     details = listOf("mayor=$mayorName", "group=$configuredGroup"),
                     suggestion = "Use Sync Reward Now in Display Reward settings."
                 )
@@ -691,29 +541,74 @@ class HealthService(private val plugin: MayorPlugin) {
             }
         }
 
+        appendRewardCleanupChecks(out, mayorUuid, mayorName, tagId)
+
+        return out
+    }
+
+    private fun appendRewardConfigurationChecks(out: MutableList<HealthCheck>, reward: DisplayRewardSettings) {
+        out += HealthCheck(
+            id = "display_reward.state",
+            severity = if (reward.enabled) HealthSeverity.OK else HealthSeverity.WARN,
+            title = if (reward.enabled) "Display reward is enabled" else "Display reward is disabled",
+            details = listOf(
+                "default_mode=${reward.defaultMode.name}",
+                "rank=${reward.rank.enabled}",
+                "tag=${reward.tag.enabled}"
+            )
+        )
+
+        val rawMode = plugin.config.getString("display_reward.default_mode")
+        if (reward.configured && rawMode != null && DisplayRewardMode.parse(rawMode) == null) {
+            out += error(
+                "display_reward.default_mode.invalid", "Reward Mode is invalid",
+                details = listOf("display_reward.default_mode=$rawMode"),
+                suggestion = "Use RANK, TAG, or BOTH."
+            )
+        }
+
+        reward.targets.invalid.forEachIndexed { index, invalid ->
+            out += error(
+                "display_reward.targets.invalid.$index", "Target reward override is invalid",
+                details = listOf(
+                    "path=${invalid.path}",
+                    "target=${invalid.key}",
+                    "value=${invalid.value}",
+                    "reason=${invalid.reason}"
+                ),
+                suggestion = "Use target names with valid characters and mode RANK, TAG, or BOTH."
+            )
+        }
+        if (reward.targets.legacyRanks.isNotEmpty()) {
+            out += warn(
+                "display_reward.targets.ranks", "Rank target entries are using the older path",
+                details = listOf("entries=${reward.targets.legacyRanks.size}"),
+                suggestion = "Move entries to display_reward.targets.tracks when convenient."
+            )
+        }
+    }
+
+    private fun appendRewardCleanupChecks(
+        out: MutableList<HealthCheck>,
+        mayorUuid: UUID,
+        mayorName: String,
+        tagId: String
+    ) {
         val trackedUuid = trackedRewardUuid()
         if (trackedUuid != null && trackedUuid != mayorUuid) {
-            out += HealthCheck(
-                id = "display_reward.tracked.stale",
-                severity = HealthSeverity.WARN,
-                title = "Tracked reward cleanup may be pending",
+            out += warn(
+                "display_reward.tracked.stale", "Tracked reward cleanup may be pending",
                 details = listOf("tracked=${playerName(trackedUuid)}", "current_mayor=$mayorName"),
                 suggestion = "Use Sync Reward Now to reconcile previous rewards."
             )
         } else {
-            out += HealthCheck(
-                id = "display_reward.tracked.ok",
-                severity = HealthSeverity.OK,
-                title = "Tracked reward cleanup state looks current"
-            )
+            out += ok("display_reward.tracked.ok", "Tracked reward cleanup state looks current")
         }
 
         val deferred = plugin.config.getConfigurationSection("admin.display_reward.deferred_tag_cleanup")
         if (deferred != null && deferred.getKeys(false).isNotEmpty()) {
-            out += HealthCheck(
-                id = "deluxetags.cleanup.deferred",
-                severity = HealthSeverity.WARN,
-                title = "Tag cleanup is waiting for a player name",
+            out += warn(
+                "deluxetags.cleanup.deferred", "Tag cleanup is waiting for a player name",
                 details = deferred.getKeys(false).map { uuid ->
                     val parsed = runCatching { UUID.fromString(uuid) }.getOrNull()
                     val name = parsed?.let {
@@ -726,25 +621,21 @@ class HealthService(private val plugin: MayorPlugin) {
         }
 
         plugin.config.getString("admin.display_reward.last_deluxetags_failure.message")?.let { message ->
-            out += HealthCheck(
-                id = "deluxetags.last_failure",
-                severity = HealthSeverity.WARN,
-                title = "Last tag action needs attention",
+            out += warn(
+                "deluxetags.last_failure", "Last tag action needs attention",
                 details = listOf(redactDisplayRewardInternals(message, tagId)),
                 suggestion = "Review DeluxeTags setup, then use Sync Reward Now."
             )
         }
-
-        return out
     }
 
-    private fun modesContainRank(reward: mayorSystem.rewards.DisplayRewardSettings): Boolean =
+    private fun modesContainRank(reward: DisplayRewardSettings): Boolean =
         reward.defaultMode.includesRank() ||
             reward.targets.tracks.values.any { it.includesRank() } ||
             reward.targets.groups.values.any { it.includesRank() } ||
             reward.targets.users.values.any { it.includesRank() }
 
-    private fun modesContainTag(reward: mayorSystem.rewards.DisplayRewardSettings): Boolean =
+    private fun modesContainTag(reward: DisplayRewardSettings): Boolean =
         reward.defaultMode.includesTag() ||
             reward.targets.tracks.values.any { it.includesTag() } ||
             reward.targets.groups.values.any { it.includesTag() } ||
@@ -770,17 +661,14 @@ class HealthService(private val plugin: MayorPlugin) {
         }
 
         return if (internalNamePaths.isEmpty()) {
-            HealthCheck(
-                id = "deluxetags.visible_placeholder.ok",
-                severity = HealthSeverity.OK,
-                title = "Visible tag placeholders checked",
+            ok(
+                "deluxetags.visible_placeholder.ok", "Visible tag placeholders checked",
                 details = listOf("Display text uses the visible tag placeholder.")
             )
         } else {
-            HealthCheck(
-                id = "deluxetags.visible_placeholder.needs_update",
-                severity = HealthSeverity.WARN,
-                title = "Visible tag placeholders need attention",
+            warn(
+                "deluxetags.visible_placeholder.needs_update",
+                "Visible tag placeholders need attention",
                 details = internalNamePaths.map { "$it shows the tag name instead of the tag text." },
                 suggestion = "Use %deluxetags_tag% for visible tag text; use {deluxetags_tag} where brace placeholders are required."
             )
@@ -834,9 +722,7 @@ class HealthService(private val plugin: MayorPlugin) {
             ?: plugin.config.getString("admin.mayor_group.tracked_uuid")
                 ?.let { raw -> runCatching { UUID.fromString(raw) }.getOrNull() }
 
-    private fun checkMayorNpc(): List<HealthCheck> {
-        val out = mutableListOf<HealthCheck>()
-
+    private fun checkMayorNpc(): HealthCheck {
         val enabled = plugin.config.getBoolean("npc.mayor.enabled", false)
         val requested = plugin.config.getString("npc.mayor.provider")?.lowercase()?.trim() ?: "auto"
         val backend = plugin.config.getString("npc.mayor.backend")?.lowercase()?.trim() ?: "<unknown>"
@@ -851,65 +737,51 @@ class HealthService(private val plugin: MayorPlugin) {
         }
 
         if (!enabled) {
-            out += HealthCheck(
-                id = "npc.mayor.disabled",
-                severity = HealthSeverity.OK,
-                title = "Mayor NPC is disabled",
+            return ok(
+                "npc.mayor.disabled", "Mayor NPC is disabled",
                 details = listOf("provider=$requested", "backend=$backend")
             )
-            return out
         }
 
         // Enabled:
         if (availableList.isEmpty()) {
-            out += HealthCheck(
-                id = "npc.mayor.no_provider",
-                severity = HealthSeverity.ERROR,
-                title = "Mayor NPC enabled but no supported NPC plugin is installed",
+            return error(
+                "npc.mayor.no_provider",
+                "Mayor NPC enabled but no supported NPC plugin is installed",
                 details = listOf("provider=$requested", "backend=$backend"),
                 suggestion = "Install Citizens or FancyNpcs (then restart), or set npc.mayor.enabled=false."
             )
-            return out
         }
 
         // Requested provider explicitly but missing
         if (requested == "citizens" && !citizens) {
-            out += HealthCheck(
-                id = "npc.mayor.citizens_missing",
-                severity = HealthSeverity.ERROR,
-                title = "npc.mayor.provider=citizens but Citizens is not enabled",
+            return error(
+                "npc.mayor.citizens_missing",
+                "npc.mayor.provider=citizens but Citizens is not enabled",
                 details = listOf("available=${availableList.joinToString(", ")}", "backend=$backend"),
                 suggestion = "Enable Citizens or set npc.mayor.provider=auto/fancynpcs."
             )
-            return out
         }
         if (requested == "fancynpcs" && !fancy) {
-            out += HealthCheck(
-                id = "npc.mayor.fancynpcs_missing",
-                severity = HealthSeverity.ERROR,
-                title = "npc.mayor.provider=fancynpcs but FancyNpcs is not enabled",
+            return error(
+                "npc.mayor.fancynpcs_missing",
+                "npc.mayor.provider=fancynpcs but FancyNpcs is not enabled",
                 details = listOf("available=${availableList.joinToString(", ")}", "backend=$backend"),
                 suggestion = "Enable FancyNpcs or set npc.mayor.provider=auto/citizens."
             )
-            return out
         }
 
-        out += HealthCheck(
-            id = "npc.mayor.ok",
-            severity = HealthSeverity.OK,
-            title = "Mayor NPC provider available",
+        return ok(
+            "npc.mayor.ok", "Mayor NPC provider available",
             details = listOf(
                 "available=${availableList.joinToString(", ")}",
                 "provider=$requested",
                 "backend=$backend"
             )
         )
-        return out
     }
 
-    private fun checkLeaderboardHologram(): List<HealthCheck> {
-        val out = mutableListOf<HealthCheck>()
-
+    private fun checkLeaderboardHologram(): HealthCheck {
         val enabled = plugin.config.getBoolean("hologram.leaderboard.enabled", false)
         val mode = plugin.config.getString("showcase.mode")?.uppercase()?.trim() ?: "SWITCHING"
         val requested = plugin.config.getString("hologram.leaderboard.provider")?.lowercase()?.trim() ?: "auto"
@@ -922,10 +794,8 @@ class HealthService(private val plugin: MayorPlugin) {
         }
 
         if (!enabled) {
-            out += HealthCheck(
-                id = "hologram.leaderboard.disabled",
-                severity = HealthSeverity.OK,
-                title = "Leaderboard hologram is disabled",
+            return ok(
+                "hologram.leaderboard.disabled", "Leaderboard hologram is disabled",
                 details = listOf(
                     "available=${availableList.joinToString(", ").ifBlank { "none" }}",
                     "provider=$requested",
@@ -933,14 +803,12 @@ class HealthService(private val plugin: MayorPlugin) {
                     "mode=$mode"
                 )
             )
-            return out
         }
 
         if (!decentEnabled && !fancyEnabled) {
-            out += HealthCheck(
-                id = "hologram.leaderboard.no_plugin",
-                severity = HealthSeverity.ERROR,
-                title = "Leaderboard hologram is enabled but no supported hologram plugin is installed",
+            return error(
+                "hologram.leaderboard.no_plugin",
+                "Leaderboard hologram is enabled but no supported hologram plugin is installed",
                 details = listOf(
                     "provider=$requested",
                     "backend=$backend",
@@ -948,29 +816,24 @@ class HealthService(private val plugin: MayorPlugin) {
                 ),
                 suggestion = "Install/enable DecentHolograms or FancyHolograms, or set hologram.leaderboard.enabled=false."
             )
-            return out
         }
 
         if (requested == "decentholograms" && !decentEnabled) {
-            out += HealthCheck(
-                id = "hologram.leaderboard.decent_missing",
-                severity = HealthSeverity.ERROR,
-                title = "hologram.leaderboard.provider=decentholograms but DecentHolograms is not enabled",
+            return error(
+                "hologram.leaderboard.decent_missing",
+                "hologram.leaderboard.provider=decentholograms but DecentHolograms is not enabled",
                 details = listOf("backend=$backend", "mode=$mode"),
                 suggestion = "Enable DecentHolograms or set hologram.leaderboard.provider=auto/fancyholograms."
             )
-            return out
         }
 
         if (requested == "fancyholograms" && !fancyEnabled) {
-            out += HealthCheck(
-                id = "hologram.leaderboard.fancy_missing",
-                severity = HealthSeverity.ERROR,
-                title = "hologram.leaderboard.provider=fancyholograms but FancyHolograms is not enabled",
+            return error(
+                "hologram.leaderboard.fancy_missing",
+                "hologram.leaderboard.provider=fancyholograms but FancyHolograms is not enabled",
                 details = listOf("backend=$backend", "mode=$mode"),
                 suggestion = "Enable FancyHolograms or set hologram.leaderboard.provider=auto/decentholograms."
             )
-            return out
         }
 
         val loc = if (mode == "SWITCHING") {
@@ -981,10 +844,8 @@ class HealthService(private val plugin: MayorPlugin) {
             "hologram.world=$worldName"
         }
 
-        out += HealthCheck(
-            id = "hologram.leaderboard.ok",
-            severity = HealthSeverity.OK,
-            title = "Leaderboard hologram ready",
+        return ok(
+            "hologram.leaderboard.ok", "Leaderboard hologram ready",
             details = listOf(
                 "available=${availableList.joinToString(", ")}",
                 "provider=$requested",
@@ -993,40 +854,38 @@ class HealthService(private val plugin: MayorPlugin) {
                 loc
             )
         )
-        return out
     }
 
-    private fun checkStoreSanity(): List<HealthCheck> {
-        val out = mutableListOf<HealthCheck>()
+    private fun checkStoreSanity(): HealthCheck {
         val now = Instant.now()
         val electionTerm = plugin.termService.computeCached(now).second
         val open = plugin.termService.isElectionOpen(now, electionTerm)
-        if (open) {
+        return if (open) {
             val cands = plugin.store.candidates(electionTerm, includeRemoved = false)
             if (cands.isEmpty()) {
-                out += HealthCheck(
-                    id = "store.no_candidates",
-                    severity = HealthSeverity.WARN,
-                    title = "Election is open, but there are no candidates",
+                warn(
+                    "store.no_candidates", "Election is open, but there are no candidates",
                     suggestion = "This is OK for fresh terms, but check if applications are being blocked unexpectedly."
                 )
             } else {
-                out += HealthCheck(
-                    id = "store.candidates_present",
-                    severity = HealthSeverity.OK,
-                    title = "Candidates present for open election",
+                ok(
+                    "store.candidates_present", "Candidates present for open election",
                     details = listOf("count=${cands.size}")
                 )
             }
         } else {
-            out += HealthCheck(
-                id = "store.election_closed",
-                severity = HealthSeverity.OK,
-                title = "Election currently closed"
-            )
+            ok("store.election_closed", "Election currently closed")
         }
-        return out
     }
+
+    private fun ok(id: String, title: String, details: List<String> = emptyList()) =
+        HealthCheck(id, HealthSeverity.OK, title, details)
+
+    private fun warn(id: String, title: String, details: List<String> = emptyList(), suggestion: String? = null) =
+        HealthCheck(id, HealthSeverity.WARN, title, details, suggestion)
+
+    private fun error(id: String, title: String, details: List<String> = emptyList(), suggestion: String? = null) =
+        HealthCheck(id, HealthSeverity.ERROR, title, details, suggestion)
 
     private companion object {
         val GROUP_NAME_REGEX = Regex("^[A-Za-z0-9_.-]+$")
