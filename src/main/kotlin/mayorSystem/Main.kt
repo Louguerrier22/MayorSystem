@@ -20,6 +20,7 @@ import mayorSystem.perks.PerkService
 import mayorSystem.platform.paper.addon.AddonPerkSourceRegistry
 import mayorSystem.platform.paper.MayorRuntime
 import mayorSystem.service.ActionCoordinator
+import mayorSystem.service.ActionResult
 import mayorSystem.service.AdminActions
 import mayorSystem.service.ApplyFlowService
 import mayorSystem.service.DisplayRewardTagResolver
@@ -33,11 +34,31 @@ import mayorSystem.service.VoteAccessService
 import mayorSystem.showcase.ShowcaseService
 import mayorSystem.ui.GuiManager
 import mayorSystem.util.PaperMainDispatcher
+import org.bukkit.configuration.file.FileConfiguration
 import org.bukkit.plugin.java.JavaPlugin
 
 class MayorPlugin : JavaPlugin() {
 
     private lateinit var runtime: MayorRuntime
+    @Volatile private var loadedConfig: FileConfiguration? = null
+    internal var configRevision: Long = 0
+        private set
+
+    override fun getConfig(): FileConfiguration = loadedConfig ?: super.getConfig()
+
+    override fun reloadConfig() {
+        if (loadedConfig == null) super.reloadConfig() else reloadEverything()
+    }
+
+    override fun saveConfig() {
+        configRevision++
+        super.saveConfig()
+    }
+
+    internal fun installConfig(config: FileConfiguration) {
+        loadedConfig = config
+        configRevision++
+    }
 
     val settings: Settings get() = runtime.services.settings
     val messages: Messages get() = runtime.services.messages
@@ -100,11 +121,26 @@ class MayorPlugin : JavaPlugin() {
         runtime.reloadSettingsOnly()
     }
 
-    fun reloadDisplaySettingsFromDisk() {
-        runtime.reloadDisplaySettingsFromDisk()
-    }
+    fun reloadDisplaySettingsFromDisk() = runtime.reloadDisplaySettingsFromDisk()
 
     suspend fun reloadEverythingVerified(): Boolean = runtime.reloadEverythingVerified()
+
+    internal fun reloadDisplaySettingsFromDisk(actor: org.bukkit.entity.Player, permission: String, then: () -> Unit) {
+        runtime.reloadDisplaySettingsFromDisk(
+            authorized = { actor.isOnline && actor.hasPermission(permission) },
+            rejected = { if (actor.isOnline) it.send(this, actor) },
+            then = then
+        )
+    }
+
+    internal suspend fun validateConfiguration(authorized: () -> Boolean): ActionResult =
+        runtime.validateConfiguration(authorized)
+
+    internal suspend fun reloadEverythingVerified(
+        edit: Pair<String, Any?>? = null,
+        authorized: () -> Boolean = { true },
+        beforeApply: () -> Unit = {}
+    ): ActionResult = runtime.reloadEverythingVerified(edit, authorized, beforeApply)
 
     internal fun hasStore(): Boolean = this::runtime.isInitialized && runtime.services.hasStore()
     fun hasTermService(): Boolean = this::runtime.isInitialized && runtime.services.hasTermService()

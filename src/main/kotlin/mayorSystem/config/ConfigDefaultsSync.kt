@@ -11,7 +11,7 @@ internal object ConfigDefaultsSync {
     fun syncMissingKeys(file: File, yaml: YamlConfiguration, defaults: YamlConfiguration, log: Logger? = null): Boolean {
         if (defaults.getKeys(true).isEmpty()) return false
 
-        val changed = copyMissingSectionKeys(defaults, yaml, "", log)
+        val changed = copyMissingKeys(yaml, defaults, log)
         if (changed) {
             try {
                 yaml.save(file)
@@ -31,6 +31,20 @@ internal object ConfigDefaultsSync {
         log: Logger,
         legacy: Map<String, String>
     ): Boolean {
+        if (!replaceLegacyValues(yaml, defaults, legacy)) return false
+        return try {
+            yaml.save(file)
+            true
+        } catch (ex: IOException) {
+            log.log(Level.SEVERE, "Failed to save migrated defaults to ${file.absolutePath}.", ex)
+            false
+        }
+    }
+
+    fun copyMissingKeys(yaml: YamlConfiguration, defaults: YamlConfiguration, log: Logger? = null): Boolean =
+        copyMissingSectionKeys(defaults, yaml, "", log)
+
+    fun replaceLegacyValues(yaml: YamlConfiguration, defaults: YamlConfiguration, legacy: Map<String, String>): Boolean {
         var changed = false
         for ((path, previous) in legacy) {
             if (yaml.getString(path) != previous) continue
@@ -39,14 +53,7 @@ internal object ConfigDefaultsSync {
             yaml.set(path, replacement)
             changed = true
         }
-        if (!changed) return false
-        return try {
-            yaml.save(file)
-            true
-        } catch (ex: IOException) {
-            log.log(Level.SEVERE, "Failed to save migrated defaults to ${file.absolutePath}.", ex)
-            false
-        }
+        return changed
     }
 
     private fun copyMissingSectionKeys(

@@ -45,6 +45,25 @@ enum class ElectionOverride {
     NONE
 }
 
+internal const val MAX_CURRENT_TERM = Int.MAX_VALUE - 2
+
+internal fun termAtAnchor(
+    index: Int,
+    start: Instant,
+    now: Instant,
+    length: Duration,
+    next: Int?
+): Int {
+    val last = minOf(MAX_CURRENT_TERM, next?.minus(1) ?: MAX_CURRENT_TERM)
+    val elapsed = try {
+        Duration.between(start, now).toMillis().coerceAtLeast(0)
+    } catch (_: ArithmeticException) {
+        if (now < start) 0L else Long.MAX_VALUE
+    }
+    val steps = (elapsed / length.toMillis().coerceAtLeast(1)).coerceAtMost(last.toLong())
+    return (index + steps).coerceAtMost(last.toLong()).toInt()
+}
+
 class TermCalculator {
 
     fun compute(
@@ -54,7 +73,8 @@ class TermCalculator {
     ): TermIndex {
         val timeline = computeTimeline(now, schedule)
         return if (latestResolvedTerm != null && latestResolvedTerm > timeline.current) {
-            TermIndex(latestResolvedTerm, latestResolvedTerm + 1)
+            val resolved = latestResolvedTerm.coerceAtMost(MAX_CURRENT_TERM)
+            TermIndex(resolved, resolved + 1)
         } else {
             timeline
         }
@@ -127,16 +147,9 @@ class TermCalculator {
         }
 
         val (segmentTermIndex, segmentStart) = anchors[activeAnchorIndex]
-        val elapsedMs = Duration.between(segmentStart, effectiveNow).toMillis().coerceAtLeast(0)
-        val steps = (elapsedMs / termLen.toMillis()).coerceAtMost(Int.MAX_VALUE.toLong())
-        val derivedCurrent = (segmentTermIndex.toLong() + steps).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
-        val nextAnchorTermIndex = anchors.getOrNull(activeAnchorIndex + 1)?.first
-        val current = if (nextAnchorTermIndex == null) {
-            derivedCurrent
-        } else {
-            derivedCurrent.coerceAtMost(nextAnchorTermIndex - 1)
-        }
-
+        val current = termAtAnchor(
+            segmentTermIndex, segmentStart, effectiveNow, termLen, anchors.getOrNull(activeAnchorIndex + 1)?.first
+        )
         return TermIndex(current, current + 1)
     }
 

@@ -297,7 +297,7 @@ class AdminSettingsCommandsTest {
     fun `monitoring and maintenance routes preserve order and sender restrictions`() {
         val paths = listOf(
             listOf("monitoring"), listOf("audit"), listOf("health"),
-            listOf("maintenance"), listOf("debug"), listOf("settings", "reload"), listOf("reload")
+            listOf("maintenance"), listOf("debug"), listOf("settings", "reload"), listOf("reload"), listOf("validate")
         )
         val registered = commands.map { it.components().map { component -> component.name() } }
         assertEquals(paths.map { listOf("mayor", "admin") + it }, registered.takeLast(paths.size))
@@ -305,6 +305,7 @@ class AdminSettingsCommandsTest {
         assertEquals(Permission.of(Perms.ADMIN_AUDIT_VIEW), adminRoute("audit").commandPermission())
         assertEquals(Permission.of(Perms.ADMIN_HEALTH_VIEW), adminRoute("health").commandPermission())
         assertEquals(adminRoute("settings", "reload").commandPermission(), adminRoute("reload").commandPermission())
+        assertEquals(adminRoute("reload").commandPermission(), adminRoute("validate").commandPermission())
         assertEquals(PlayerSource::class.java, adminRoute("npc", "spawn").senderType().orElseThrow().type)
         assertTrue(adminRoute("election", "start").senderType().isEmpty)
     }

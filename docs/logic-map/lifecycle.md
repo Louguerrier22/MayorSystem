@@ -4,7 +4,7 @@
 flowchart TD
     Enable["MayorPlugin.onEnable"]
     Runtime["Create MayorRuntime"]
-    Defaults["saveDefaultConfig\nConfigBootstrap sync defaults"]
+    Defaults["ConfigPreflight validates files\nSave missing defaults"]
     Services["Build MayorServices\nsettings, messages, store, repositories, use-cases"]
     Integrations["Prepare integrations\nVault, LuckPerms, PlaceholderAPI, NPC, hologram, external perks"]
     Register["Register commands, listeners, API service, placeholders"]
@@ -30,7 +30,7 @@ sequenceDiagram
 
     Paper->>Plugin: onEnable()
     Plugin->>Runtime: enable()
-    Runtime->>Runtime: reloadEverything()
+    Runtime->>Runtime: Validate configuration and install settings
     Runtime->>Store: loadAsync()
     Store-->>Runtime: loaded or failed
     Runtime->>Main: tick terms and sync visible state

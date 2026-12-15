@@ -1,5 +1,7 @@
 package mayorSystem.hologram
 
+import mayorSystem.security.Perms
+
 import mayorSystem.MayorPlugin
 import mayorSystem.data.CandidateEntry
 import mayorSystem.elections.TermTimes
@@ -113,10 +115,11 @@ class LeaderboardHologramService(private val plugin: MayorPlugin) : Listener {
     }
 
     fun forceUpdate(actor: Player) {
-        plugin.reloadDisplaySettingsFromDisk()
-        lastRenderedKey = null
-        refreshNow()
-        plugin.messages.msg(actor, "admin.hologram.updated")
+        plugin.reloadDisplaySettingsFromDisk(actor, Perms.ADMIN_HOLOGRAM_LEADERBOARD) {
+            lastRenderedKey = null
+            refreshNow()
+            plugin.messages.msg(actor, "admin.hologram.updated")
+        }
     }
 
     fun refreshIfActive() {

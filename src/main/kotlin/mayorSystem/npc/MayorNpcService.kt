@@ -1,5 +1,7 @@
 package mayorSystem.npc
 
+import mayorSystem.security.Perms
+
 import mayorSystem.MayorPlugin
 import mayorSystem.npc.provider.MayorNpcProvider
 import mayorSystem.npc.provider.MayorNpcProviderFactory
@@ -156,9 +158,10 @@ class MayorNpcService(private val plugin: MayorPlugin) : Listener {
     }
 
     fun forceUpdate(actor: Player) {
-        plugin.reloadDisplaySettingsFromDisk()
-        forceUpdateMayor()
-        plugin.messages.msg(actor, "admin.npc.updated")
+        plugin.reloadDisplaySettingsFromDisk(actor, Perms.ADMIN_NPC_MAYOR) {
+            forceUpdateMayor()
+            plugin.messages.msg(actor, "admin.npc.updated")
+        }
     }
 
     fun forceUpdateMayor() {

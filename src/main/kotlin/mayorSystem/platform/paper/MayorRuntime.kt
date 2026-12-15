@@ -1,6 +1,7 @@
 package mayorSystem.platform.paper
 
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
@@ -8,10 +9,12 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import mayorSystem.MayorPlugin
 import mayorSystem.application.usecase.AdminUseCases
+import mayorSystem.config.ConfigPreflight
 import mayorSystem.config.GuiTexts
 import mayorSystem.config.Messages
 import mayorSystem.config.Settings
@@ -34,6 +37,7 @@ import mayorSystem.perks.PerkService
 import mayorSystem.platform.paper.addon.AddonPerkSourceRegistry
 import mayorSystem.platform.paper.api.MayorSystemApiImpl
 import mayorSystem.service.ActionCoordinator
+import mayorSystem.service.ActionResult
 import mayorSystem.service.AdminActions
 import mayorSystem.service.ApplyFlowService
 import mayorSystem.service.DisplayRewardTagResolver
@@ -49,6 +53,11 @@ import mayorSystem.ui.GuiManager
 import mayorSystem.util.PaperMainDispatcher
 import mayorSystem.util.loggedTask
 import org.bukkit.Bukkit
+import java.io.File
+import java.io.IOException
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption.ATOMIC_MOVE
+import java.nio.file.StandardCopyOption.REPLACE_EXISTING
 import java.util.concurrent.atomic.AtomicInteger
 
 class MayorRuntime(private val plugin: MayorPlugin) {
@@ -57,7 +66,8 @@ class MayorRuntime(private val plugin: MayorPlugin) {
 
     val services = MayorServices()
 
-    private val configBootstrap = ConfigBootstrap(plugin)
+    private val configuration by lazy { ConfigPreflight(plugin.dataFolder, plugin::getResource) }
+    private val configurationCheck = Mutex()
     private val externalPerks = ExternalPerkSectionSeeder(plugin, services)
     private val listenerRegistrar = PaperListenerRegistrar(plugin, services, externalPerks)
 
@@ -77,7 +87,6 @@ class MayorRuntime(private val plugin: MayorPlugin) {
 
     fun enable() {
         nexoText.enable()
-        plugin.saveDefaultConfig()
         services.mainDispatcher = PaperMainDispatcher(plugin)
         services.scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
         services.actionCoordinator = ActionCoordinator()
@@ -92,7 +101,16 @@ class MayorRuntime(private val plugin: MayorPlugin) {
             }
         )
 
-        reloadEverything()
+        when (val prepared = configuration.prepare()) {
+            is ConfigPreflight.Invalid -> {
+                reportInvalidConfiguration(prepared)
+                error("MayorSystem configuration failed validation.")
+            }
+            is ConfigPreflight.Ready -> {
+                persistStartupDefaults(prepared)
+                applyConfiguration(prepared)
+            }
+        }
 
         services.offlinePlayers = OfflinePlayerCache(plugin)
         services.playerIdentities = PlayerIdentityService(plugin)
@@ -177,24 +195,20 @@ class MayorRuntime(private val plugin: MayorPlugin) {
         }
     }
 
-    fun reloadEverything() {
+    private fun beginConfigurationReload() {
         readyState = ReadyState.LOADING
         invalidateBootstrap()
         stopTermRunner()
-        plugin.reloadConfig()
+    }
 
-        configBootstrap.syncConfigDefaults()
+    private fun applyConfiguration(prepared: ConfigPreflight.Ready) {
+        plugin.installConfig(prepared.config)
         externalPerks.seedExternalPerkSectionsIfMissing()
 
-        services.settings = Settings.from(plugin.config, plugin.logger)
+        services.settings = prepared.settings
         MayorBroadcasts.setTitleName(services.settings.titleName)
         MayorBroadcasts.setCommandRoot(plugin, services.settings.titleCommand, services.settings.titleCommandAliasEnabled)
-        services.messages = Messages(plugin)
-        if (services.hasGuiTexts()) {
-            services.guiTexts.reload()
-        } else {
-            services.guiTexts = GuiTexts(plugin)
-        }
+        applyTexts(prepared)
 
         stopStore()
         services.store = MayorStore(plugin)
@@ -238,7 +252,6 @@ class MayorRuntime(private val plugin: MayorPlugin) {
     }
 
     fun reloadSettingsOnly() {
-        configBootstrap.syncConfigDefaults()
         services.settings = Settings.from(plugin.config, plugin.logger)
         MayorBroadcasts.setTitleName(services.settings.titleName)
         MayorBroadcasts.setCommandRoot(plugin, services.settings.titleCommand, services.settings.titleCommandAliasEnabled)
@@ -267,26 +280,125 @@ class MayorRuntime(private val plugin: MayorPlugin) {
         }
     }
 
-    fun reloadDisplaySettingsFromDisk() {
-        if (services.hasMessages()) {
-            services.messages.reload()
-        }
-        if (services.hasGuiTexts()) {
-            services.guiTexts.reload()
+    private fun applyTexts(prepared: ConfigPreflight.Ready) {
+        services.messages = Messages(plugin, prepared.messages, prepared.messageDefaults)
+        services.guiTexts = GuiTexts(plugin, prepared.gui)
+    }
+
+    private fun persistStartupDefaults(prepared: ConfigPreflight.Ready) {
+        for ((name, yaml) in listOf("config.yml" to prepared.config, "messages.yml" to prepared.messages, "gui.yml" to prepared.gui.yaml)) {
+            val file = File(plugin.dataFolder, name)
+            if (!file.exists()) {
+                plugin.saveResource(name, false)
+            } else if (name in prepared.defaultsChanged) {
+                yaml.save(file)
+            }
         }
     }
 
-    suspend fun reloadEverythingVerified(): Boolean {
-        return runCatching {
-            withContext(services.mainDispatcher) {
-                reloadEverything()
+    fun reloadDisplaySettingsFromDisk() = reloadDisplaySettingsFromDisk(authorized = { true }) {}
+
+    suspend fun reloadEverythingVerified(): Boolean = reloadEverythingVerified(edit = null).isSuccess
+
+    fun reloadEverything() {
+        services.scope.launch { reloadEverythingVerified() }
+    }
+
+    fun reloadDisplaySettingsFromDisk(
+        authorized: () -> Boolean,
+        rejected: (ActionResult) -> Unit = {},
+        then: () -> Unit
+    ) {
+        services.scope.launch(services.mainDispatcher) {
+            val result = inspectConfiguration(authorized = authorized) { prepared ->
+                applyTexts(prepared)
+                then()
+                ActionResult.Success("admin.validation.passed")
             }
-            bootstrapJob?.join()
-            isReady()
-        }.getOrElse {
-            plugin.logger.severe("Reload failed: ${it.message}")
-            false
+            if (!result.isSuccess) rejected(result)
         }
+    }
+
+    suspend fun validateConfiguration(authorized: () -> Boolean): ActionResult =
+        inspectConfiguration(authorized = authorized) { ActionResult.Success("admin.validation.passed") }
+
+    suspend fun reloadEverythingVerified(
+        edit: Pair<String, Any?>? = null,
+        authorized: () -> Boolean = { true },
+        beforeApply: () -> Unit = {}
+    ): ActionResult = inspectConfiguration(edit, authorized) { prepared ->
+        if (edit != null) {
+            val revision = plugin.configRevision
+            val directory = plugin.dataFolder.toPath()
+            try {
+                val staged = withContext(Dispatchers.IO) {
+                    val file = Files.createTempFile(directory, ".config-", ".tmp")
+                    try {
+                        prepared.config.save(file.toFile())
+                        file
+                    } catch (failure: Exception) {
+                        Files.deleteIfExists(file)
+                        throw failure
+                    }
+                }
+                try {
+                    if (!authorized()) return@inspectConfiguration ActionResult.Rejected("errors.no_permission")
+                    if (revision != plugin.configRevision) return@inspectConfiguration ActionResult.Rejected("admin.validation.changed")
+                    Files.move(staged, directory.resolve("config.yml"), ATOMIC_MOVE, REPLACE_EXISTING)
+                } finally {
+                    Files.deleteIfExists(staged)
+                }
+            } catch (_: IOException) {
+                plugin.logger.warning("Could not save the validated config.yml. The edit was not applied.")
+                return@inspectConfiguration ActionResult.Failure()
+            }
+        }
+        beforeApply()
+        beginConfigurationReload()
+        val bootstrap = try {
+            applyConfiguration(prepared)
+            bootstrapJob
+        } catch (ex: CancellationException) {
+            throw ex
+        } catch (_: Exception) {
+            readyState = ReadyState.FAILED
+            plugin.logger.severe("MayorSystem reload failed after configuration validation.")
+            return@inspectConfiguration ActionResult.Failure()
+        }
+        bootstrap?.join()
+        if (isReady()) ActionResult.Success("admin.settings.reloaded") else ActionResult.Failure()
+    }
+
+    private suspend fun inspectConfiguration(
+        edit: Pair<String, Any?>? = null,
+        authorized: () -> Boolean = { true },
+        onReady: suspend (ConfigPreflight.Ready) -> ActionResult
+    ): ActionResult = withContext(services.mainDispatcher) {
+        if (!authorized()) return@withContext ActionResult.Rejected("errors.no_permission")
+        if (!configurationCheck.tryLock()) return@withContext ActionResult.Rejected("errors.action_in_progress")
+        try {
+            val revision = plugin.configRevision
+            val prepared = withContext(Dispatchers.IO) { configuration.prepare(edit) }
+            if (!authorized()) return@withContext ActionResult.Rejected("errors.no_permission")
+            if (revision != plugin.configRevision) return@withContext ActionResult.Rejected("admin.validation.changed")
+            when (prepared) {
+                is ConfigPreflight.Invalid -> reportInvalidConfiguration(prepared)
+                is ConfigPreflight.Ready -> onReady(prepared)
+            }
+        } finally {
+            configurationCheck.unlock()
+        }
+    }
+
+    private fun reportInvalidConfiguration(invalid: ConfigPreflight.Invalid): ActionResult {
+        for (issue in invalid.issues) {
+            plugin.logger.warning("Configuration validation: ${issue.location}. ${issue.reason}")
+        }
+        val first = invalid.issues.first()
+        return ActionResult.Rejected(
+            "admin.validation.failed",
+            mapOf("location" to first.location, "reason" to first.reason)
+        )
     }
 
     private fun startTermRunner() {

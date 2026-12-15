@@ -2,7 +2,9 @@ package mayorSystem.application.usecase
 
 import kotlinx.coroutines.withContext
 import mayorSystem.MayorPlugin
+import mayorSystem.security.Perms
 import mayorSystem.service.ActionResult
+import mayorSystem.config.ConfigPreflight
 import org.bukkit.entity.Player
 import java.util.logging.Level
 
@@ -42,24 +44,44 @@ internal class AdminActionSupport(private val plugin: MayorPlugin) {
     suspend fun <T> onMain(block: () -> T): T =
         withContext(plugin.mainDispatcher) { block() }
 
-    suspend fun updateConfig(actor: Player?, path: String, value: Any?, reload: Boolean = true) {
-        onMain {
+    suspend fun updateConfig(actor: Player?, path: String, value: Any?, reload: Boolean = true): ActionResult? {
+        if (reload) {
+            val result = plugin.reloadEverythingVerified(
+                edit = path to value,
+                authorized = {
+                    requirePerms(actor, Perms.ADMIN_SETTINGS_EDIT) == null &&
+                        (!RewardConfigPaths.requiresAuthority(path) || requirePerms(actor, Perms.REWARD_AUTHORITY) == null)
+                },
+                beforeApply = { logConfigChange(actor, path, plugin.config.get(path), value, reload = true) }
+            )
+            return result.takeUnless(ActionResult::isSuccess)
+        }
+        return onMain {
+            if (path.startsWith("term.")) {
+                val issue = ConfigPreflight.scheduleIssue { key -> if (path == key) value else plugin.config.get(key) }
+                if (issue != null) return@onMain ActionResult.Rejected(
+                    "admin.validation.failed", mapOf("location" to issue.location, "reason" to issue.reason)
+                )
+            }
             val prev = plugin.config.get(path)?.toString()
             plugin.config.set(path, value)
             plugin.saveConfig()
-            log(
-                actor,
-                "CONFIG_SET",
-                details = mapOf(
-                    "path" to path,
-                    "from" to (prev ?: "<null>"),
-                    "to" to (value?.toString() ?: "<null>"),
-                    "reload" to reload.toString()
-                )
-            )
-            if (reload) plugin.reloadEverything()
+            logConfigChange(actor, path, prev, value, reload = false)
+            null
         }
     }
+
+    private fun logConfigChange(actor: Player?, path: String, previous: Any?, value: Any?, reload: Boolean) =
+        log(
+            actor,
+            "CONFIG_SET",
+            details = mapOf(
+                "path" to path,
+                "from" to (previous?.toString() ?: "<null>"),
+                "to" to (value?.toString() ?: "<null>"),
+                "reload" to reload.toString()
+            )
+        )
 
     suspend fun saveConfigValue(path: String, value: Any?) {
         onMain {

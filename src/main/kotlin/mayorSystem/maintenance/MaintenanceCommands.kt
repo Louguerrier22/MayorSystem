@@ -35,6 +35,17 @@ class MaintenanceCommands(private val ctx: CommandContext) {
                 }
             )
         }
+        cm.command(
+            ctx.adminCommand("validate", permission = reloadPermission).handler { command ->
+                val sender = command.sender().source()
+                ctx.launchAction(sender) {
+                    plugin.validateConfiguration {
+                        sender.hasPermission(Perms.ADMIN_MAINTENANCE_RELOAD) ||
+                            sender.hasPermission(Perms.ADMIN_SETTINGS_RELOAD)
+                    }
+                }
+            }
+        )
     }
 }
 

@@ -4,6 +4,8 @@ import mayorSystem.MayorPlugin
 import mayorSystem.data.store.RegistrationMode
 import mayorSystem.config.Settings
 import mayorSystem.data.MayorStore
+import mayorSystem.domain.election.MAX_CURRENT_TERM
+import mayorSystem.domain.election.termAtAnchor
 import mayorSystem.data.CandidateEntry
 import mayorSystem.data.CandidateStatus
 import mayorSystem.data.CustomPerkRequest
@@ -293,7 +295,7 @@ class TermService(private val plugin: MayorPlugin) {
     private fun resolveTimeline(timeline: Pair<Int, Int>, persistedWinnerTerm: Int?): Pair<Int, Int> {
         val (current, electionTerm) = timeline
         val terminalVacantTerm = latestTerminalVacantTerm()
-        val resolvedTerm = listOfNotNull(persistedWinnerTerm, terminalVacantTerm).maxOrNull()
+        val resolvedTerm = listOfNotNull(persistedWinnerTerm, terminalVacantTerm).maxOrNull()?.coerceAtMost(MAX_CURRENT_TERM)
         if (resolvedTerm != null && resolvedTerm > current) {
             return resolvedTerm to (resolvedTerm + 1)
         }
@@ -323,16 +325,9 @@ class TermService(private val plugin: MayorPlugin) {
         }
 
         val (segmentTermIndex, segmentStart) = anchors[activeAnchorIndex]
-        val elapsedMs = Duration.between(segmentStart, effectiveNow).toMillis().coerceAtLeast(0)
-        val steps = (elapsedMs / termLen.toMillis()).coerceAtMost(Int.MAX_VALUE.toLong())
-        val derivedCurrent = (segmentTermIndex.toLong() + steps).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
-        val nextAnchorTermIndex = anchors.getOrNull(activeAnchorIndex + 1)?.first
-        val current = if (nextAnchorTermIndex == null) {
-            derivedCurrent
-        } else {
-            derivedCurrent.coerceAtMost(nextAnchorTermIndex - 1)
-        }
-
+        val current = termAtAnchor(
+            segmentTermIndex, segmentStart, effectiveNow, termLen, anchors.getOrNull(activeAnchorIndex + 1)?.first
+        )
         return current to (current + 1)
     }
 
@@ -383,13 +378,16 @@ class TermService(private val plugin: MayorPlugin) {
      *
      * This is the *single* method every page/command should use.
      */
-    fun isElectionOpen(now: Instant, electionTermIndex: Int): Boolean {
+    fun isElectionOpen(now: Instant, electionTermIndex: Int): Boolean =
+        isElectionOpen(now, electionTermIndex, persistPause = true)
+
+    internal fun isElectionOpen(now: Instant, electionTermIndex: Int, persistPause: Boolean): Boolean {
         return when (getElectionOverride(electionTermIndex)) {
             "OPEN" -> true
             "CLOSED" -> false
             else -> {
                 val t = timesFor(electionTermIndex)
-                val effectiveNow = effectiveNow(now)
+                val effectiveNow = effectiveNow(now, persistPause)
                 !effectiveNow.isBefore(t.electionOpen) && effectiveNow.isBefore(t.electionClose)
             }
         }
@@ -986,11 +984,14 @@ class TermService(private val plugin: MayorPlugin) {
 
     internal data class ElectionPreview(val term: Int, val winner: CandidateEntry?, val forced: Boolean)
 
+    internal fun previewTimeline(now: Instant, latest: Int?): Pair<Int, Int> =
+        resolveTimeline(computeTimeline(now, persistPause = false), latest)
+
     internal suspend fun previewElection(now: Instant = Instant.now()): ElectionPreview? {
         val store = plugin.store
         val latest = withContext(Dispatchers.IO) { store.highestWinnerTermOrNull() }
         if (store !== plugin.store) return null
-        val term = resolveTimeline(computeTimeline(now, persistPause = false), latest).second
+        val term = previewTimeline(now, latest).second
         val settings = plugin.settings
         val forced = getForcedMayor(term)
         val result = withContext(Dispatchers.IO) { selectWinner(term, store, settings, forced) }

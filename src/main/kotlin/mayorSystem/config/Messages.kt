@@ -14,14 +14,19 @@ import java.lang.reflect.Method
 
 private const val VALUE_MARKER = '\u0000'
 
-private val legacyMessageDefaults = mapOf(
+internal val legacyMessageDefaults = mapOf(
     "admin.hologram.not_available" to
         "%style_error%DecentHolograms is not installed.%style_error_end%",
     "admin.settings.first_term_start_locked" to
         "%style_error%First term start is locked after term #1. Current term is <white>#%term%</white>.%style_error_end%",
 )
 
-class Messages(private val plugin: MayorPlugin) {
+class Messages private constructor(private val plugin: MayorPlugin, prepared: ConfigHolder?) {
+    constructor(plugin: MayorPlugin) : this(plugin, null)
+
+    internal constructor(plugin: MayorPlugin, yaml: YamlConfiguration, defaults: YamlConfiguration) :
+        this(plugin, ConfigHolder(yaml, defaults))
+
     private val file = File(plugin.dataFolder, "messages.yml")
     @Volatile private var holder: ConfigHolder = ConfigHolder(YamlConfiguration(), YamlConfiguration())
     private val mini = DisplayTextParser.miniMessage()
@@ -35,7 +40,7 @@ class Messages(private val plugin: MayorPlugin) {
     }.getOrNull()
 
     init {
-        reload()
+        if (prepared == null) reload() else holder = prepared
     }
 
     fun reload() {

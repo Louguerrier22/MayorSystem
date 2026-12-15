@@ -8,19 +8,21 @@ import java.nio.file.Files
 import java.nio.file.LinkOption
 import java.util.Locale
 
-private val legacyGuiDefaults = mapOf(
+internal val legacyGuiDefaults = mapOf(
     "menus.mayor_profile.title" to
         "<gradient:#f7971e:#ffd200>👑 %title_name%</gradient> <gray>• %name%</gray>",
     "menus.mayor_profile.head.name" to
         "<gold>%title_name%</gold> <yellow>%name%</yellow>",
 )
 
-class GuiTexts(private val plugin: MayorPlugin) {
+class GuiTexts internal constructor(private val plugin: MayorPlugin, prepared: ConfigHolder?) {
+    constructor(plugin: MayorPlugin) : this(plugin, null)
+
     private val file = File(plugin.dataFolder, "gui.yml")
     @Volatile private var holder: ConfigHolder = ConfigHolder(YamlConfiguration(), YamlConfiguration())
 
     init {
-        reload()
+        if (prepared == null) reload() else holder = prepared
     }
 
     fun reload() {
@@ -55,11 +57,10 @@ class GuiTexts(private val plugin: MayorPlugin) {
     private fun loadLanguages(): Map<String, YamlConfiguration> {
         val dir = File(plugin.dataFolder, "lang")
         if (!Files.isDirectory(dir.toPath(), LinkOption.NOFOLLOW_LINKS)) return emptyMap()
-        val filename = Regex("[a-z]{2,3}(_[a-z0-9]{2,8})*\\.yml")
         val languages = mutableMapOf<String, YamlConfiguration>()
         dir.listFiles()?.forEach { source ->
-            if (!filename.matches(source.name) || !Files.isRegularFile(source.toPath(), LinkOption.NOFOLLOW_LINKS)) return@forEach
-            if (source.length() > 1024 * 1024 || languages.size >= 128) {
+            if (!languageFilename.matches(source.name) || !Files.isRegularFile(source.toPath(), LinkOption.NOFOLLOW_LINKS)) return@forEach
+            if (source.length() > languageMaxBytes || languages.size >= languageMaxFiles) {
                 plugin.logger.warning("Ignoring ${source.name}. GUI translations support up to 128 files of 1 MiB each.")
                 return@forEach
             }
@@ -78,20 +79,6 @@ class GuiTexts(private val plugin: MayorPlugin) {
                 } else if (slots.isNotEmpty()) put(id, slots)
             }
         }
-    }
-
-    private fun parseLayout(value: Any?): Map<Int, Int>? {
-        if (value !is List<*> || value.size > 27) return null
-        val slots = mutableMapOf<Int, Int>()
-        for (group in value) {
-            if (group !is List<*> || group.size !in 2..54) return null
-            for (index in group.indices) {
-                val from = group[index] as? Int ?: return null
-                val to = group[(index + 1) % group.size] as? Int ?: return null
-                if (from !in 0..53 || slots.put(from, to) != null) return null
-            }
-        }
-        return slots
     }
 
     internal fun layout(id: String, size: Int): Map<Int, Int> {
@@ -133,7 +120,7 @@ class GuiTexts(private val plugin: MayorPlugin) {
         return out
     }
 
-    private data class ConfigHolder(
+    internal data class ConfigHolder(
         val yaml: YamlConfiguration,
         val defaults: YamlConfiguration,
         val languages: Map<String, YamlConfiguration> = emptyMap(),
@@ -148,6 +135,26 @@ class GuiTexts(private val plugin: MayorPlugin) {
             }
             val exact = locale.toLanguageTag().lowercase(Locale.ROOT).replace('-', '_')
             return read(languages[exact]) ?: read(languages[locale.language])
+        }
+    }
+
+    internal companion object {
+        val languageFilename = Regex("[a-z]{2,3}(_[a-z0-9]{2,8})*\\.yml")
+        const val languageMaxBytes = 1024 * 1024
+        const val languageMaxFiles = 128
+
+        fun parseLayout(value: Any?, size: Int = 54): Map<Int, Int>? {
+            if (value !is List<*> || value.size > size / 2) return null
+            val slots = mutableMapOf<Int, Int>()
+            for (group in value) {
+                if (group !is List<*> || group.size !in 2..size) return null
+                for (index in group.indices) {
+                    val from = group[index] as? Int ?: return null
+                    val to = group[(index + 1) % group.size] as? Int ?: return null
+                    if (from !in 0 until size || slots.put(from, to) != null) return null
+                }
+            }
+            return slots
         }
     }
 }

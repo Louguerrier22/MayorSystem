@@ -92,6 +92,10 @@ public:
   vote_already_same: "%style_warning%You're already voting for <white>%name%</white>.%style_warning_end%"
 
 admin:
+  validation:
+    passed: "%style_success%Configuration validation passed.%style_success_end% No settings were applied."
+    failed: "%style_error%Configuration validation failed at %location%. %reason%%style_error_end% Check the server log for details."
+    changed: "%style_warning%Configuration changed while it was being checked. Run the command again.%style_warning_end%"
   open:
     invalid_menu: "%style_error%Unknown menu id:%style_error_end% <white>%id%</white>"
     available: "<gray>Available menu ids:</gray> <white>%ids%</white>"

@@ -45,8 +45,7 @@ class AdminSettingsCommandActions(private val plugin: MayorPlugin) {
         }
         return support.serializedResult(if (reload) KEY_RELOAD else KEY_SETTINGS) {
             runCatching {
-                support.updateConfig(actor, path, value, reload)
-                ActionResult.Success(successKey, successPlaceholders)
+                support.updateConfig(actor, path, value, reload) ?: ActionResult.Success(successKey, successPlaceholders)
             }.getOrElse {
                 support.logFailure("Failed to update config '$path'.", it)
                 ActionResult.Failure()
@@ -72,7 +71,7 @@ class AdminSettingsCommandActions(private val plugin: MayorPlugin) {
             runCatching {
                 val wasEnabled = if (path == "enabled") support.onMain { plugin.settings.enabled } else null
                 val wasPaused = if (path == "pause.enabled") support.onMain { plugin.settings.pauseEnabled } else null
-                support.updateConfig(actor, path, value, reload = false)
+                support.updateConfig(actor, path, value, reload = false)?.let { return@serializedResult it }
                 reloadSettingsOnly()
                 if (path == "enabled" && wasEnabled != null) {
                     support.onMain { handleEnabledToggle(actor, wasEnabled, plugin.settings.enabled) }
@@ -138,13 +137,12 @@ class AdminSettingsCommandActions(private val plugin: MayorPlugin) {
         support.requirePerms(actor, Perms.ADMIN_MAINTENANCE_RELOAD, Perms.ADMIN_SETTINGS_RELOAD)?.let { return it }
         return support.serializedResult(KEY_RELOAD) {
             try {
-                support.log(actor, "RELOAD")
-                val ok = plugin.reloadEverythingVerified()
-                if (ok) {
-                    ActionResult.Success("admin.settings.reloaded")
-                } else {
-                    ActionResult.Failure()
-                }
+                plugin.reloadEverythingVerified(
+                    authorized = { support.requirePerms(actor, Perms.ADMIN_MAINTENANCE_RELOAD, Perms.ADMIN_SETTINGS_RELOAD) == null },
+                    beforeApply = { support.log(actor, "RELOAD") }
+                )
+            } catch (ex: kotlinx.coroutines.CancellationException) {
+                throw ex
             } catch (ex: Throwable) {
                 support.logFailure("Failed to reload MayorSystem.", ex)
                 ActionResult.Failure()

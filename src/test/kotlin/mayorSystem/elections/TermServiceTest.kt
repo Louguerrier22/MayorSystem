@@ -138,6 +138,13 @@ class TermServiceTest {
     }
 
     @Test
+    fun `timeline leaves room for a positive human election number`() {
+        val service = termService("term.length" to "PT0.001S", "term.vote_window" to "PT0S")
+        val (current, election) = service.compute(Instant.parse("2027-01-01T00:00:00Z"))
+        assertTrue(current >= 0 && election > current && election + 1 > 0)
+    }
+
+    @Test
     fun `compute caps current term before future override starts`() {
         val service = termService(
             "admin.term_start_override.0" to "2026-02-18T21:32:32.463414700Z",
