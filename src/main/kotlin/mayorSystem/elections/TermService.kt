@@ -1446,40 +1446,12 @@ class TermService(private val plugin: MayorPlugin) {
         currentTerm: Int,
         latestWinnerTerm: Int
     ) {
-        // Align to the effective schedule timeline, not wall-clock now.
-        // Otherwise a retained admin.pause.total_ms keeps the recovered term
-        // perpetually "in the future" and the stale-schedule recovery repeats forever.
-        val requestedStart = effectiveNow(now).minusMillis(1)
-        val resolvedStart = resolveTermStartOverride(latestWinnerTerm, requestedStart)
-        val appliedStart = resolvedStart?.start ?: requestedStart
-        val rebased = if (resolvedStart != null) {
-            setTermStartOverride(latestWinnerTerm, resolvedStart.start)
-            false
-        } else {
-            rebaseScheduleToCurrentTerm(latestWinnerTerm, requestedStart)
-            true
+        val rebased = alignScheduleToResolvedTerm(now, latestWinnerTerm)
+        clearPerksForScheduleRecovery(currentTerm, latestWinnerTerm) {
+            "Failed to clear perks while reconciling stale term state"
         }
-
-        if (plugin.settings.pauseEnabled && plugin.settings.pauseOptions.contains(SystemGateOption.SCHEDULE)) {
-            syncPauseForForcedStart(appliedStart)
-        }
-
-        if (currentTerm >= 0 && currentTerm != latestWinnerTerm && !plugin.settings.isBlocked(SystemGateOption.PERKS)) {
-            try {
-                plugin.perks.clearPerks(currentTerm)
-            } catch (t: Throwable) {
-                plugin.logger.log(Level.SEVERE, "Failed to clear perks while reconciling stale term state", t)
-            }
-        }
-
         setMayorVacant(latestWinnerTerm, false)
-        clearElectionOverride(latestWinnerTerm)
-        clearForcedMayor(latestWinnerTerm)
-        plugin.saveConfig()
-        invalidateScheduleCache()
-        if (rebased) {
-            plugin.reloadSettingsOnly()
-        }
+        saveReconciledSchedule(latestWinnerTerm, rebased)
 
         val winnerUuid = plugin.store.winner(latestWinnerTerm)
         if (winnerUuid != null) {
@@ -1507,42 +1479,55 @@ class TermService(private val plugin: MayorPlugin) {
         currentTerm: Int,
         terminalTerm: Int
     ) {
-        val requestedStart = effectiveNow(now).minusMillis(1)
-        val resolvedStart = resolveTermStartOverride(terminalTerm, requestedStart)
-        val appliedStart = resolvedStart?.start ?: requestedStart
-        val rebased = if (resolvedStart != null) {
-            setTermStartOverride(terminalTerm, resolvedStart.start)
-            false
-        } else {
-            rebaseScheduleToCurrentTerm(terminalTerm, requestedStart)
-            true
+        val rebased = alignScheduleToResolvedTerm(now, terminalTerm)
+        clearPerksForScheduleRecovery(currentTerm, terminalTerm) {
+            "Failed to clear perks while reconciling terminal vacant term state"
         }
-
-        if (plugin.settings.pauseEnabled && plugin.settings.pauseOptions.contains(SystemGateOption.SCHEDULE)) {
-            syncPauseForForcedStart(appliedStart)
-        }
-
-        if (currentTerm >= 0 && currentTerm != terminalTerm && !plugin.settings.isBlocked(SystemGateOption.PERKS)) {
-            try {
-                plugin.perks.clearPerks(currentTerm)
-            } catch (t: Throwable) {
-                plugin.logger.log(Level.SEVERE, "Failed to clear perks while reconciling terminal vacant term state", t)
-            }
-        }
-
-        clearElectionOverride(terminalTerm)
-        clearForcedMayor(terminalTerm)
-        plugin.saveConfig()
-        invalidateScheduleCache()
-        if (rebased) {
-            plugin.reloadSettingsOnly()
-        }
+        saveReconciledSchedule(terminalTerm, rebased)
 
         plugin.logger.warning(
             "Detected stale schedule state: computed currentTerm=$currentTerm but terminal vacant state exists for term=$terminalTerm. " +
                 "Fast-forwarded schedule to the terminal vacant term" +
                 if (rebased) " by rebasing the schedule anchor." else "."
         )
+    }
+
+    private fun alignScheduleToResolvedTerm(now: Instant, resolvedTerm: Int): Boolean {
+        val requestedStart = effectiveNow(now).minusMillis(1)
+        val resolvedStart = resolveTermStartOverride(resolvedTerm, requestedStart)
+        val appliedStart = resolvedStart?.start ?: requestedStart
+        val rebased = if (resolvedStart != null) {
+            setTermStartOverride(resolvedTerm, resolvedStart.start)
+            false
+        } else {
+            rebaseScheduleToCurrentTerm(resolvedTerm, requestedStart)
+            true
+        }
+
+        if (plugin.settings.pauseEnabled && plugin.settings.pauseOptions.contains(SystemGateOption.SCHEDULE)) {
+            syncPauseForForcedStart(appliedStart)
+        }
+        return rebased
+    }
+
+    private inline fun clearPerksForScheduleRecovery(currentTerm: Int, resolvedTerm: Int, failureMessage: () -> String) {
+        if (currentTerm >= 0 && currentTerm != resolvedTerm && !plugin.settings.isBlocked(SystemGateOption.PERKS)) {
+            try {
+                plugin.perks.clearPerks(currentTerm)
+            } catch (t: Throwable) {
+                plugin.logger.log(Level.SEVERE, failureMessage(), t)
+            }
+        }
+    }
+
+    private fun saveReconciledSchedule(resolvedTerm: Int, rebased: Boolean) {
+        clearElectionOverride(resolvedTerm)
+        clearForcedMayor(resolvedTerm)
+        plugin.saveConfig()
+        invalidateScheduleCache()
+        if (rebased) {
+            plugin.reloadSettingsOnly()
+        }
     }
 
     private fun rebaseScheduleToCurrentTerm(termIndex: Int, requestedStart: Instant) {

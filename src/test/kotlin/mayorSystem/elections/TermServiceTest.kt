@@ -416,6 +416,33 @@ class TermServiceTest {
     }
 
     @Test
+    fun `tickNow rebases to a future terminal vacancy and persists it before reloading settings`() = runBlocking {
+        every { store.winner(2) } returns null
+        val service = termService(
+            firstTermStart = OffsetDateTime.now().minusDays(1).withNano(0),
+            overrides = arrayOf(
+                "admin.election_terminal_vacant.2" to true,
+                "election.broadcast.enabled" to false
+            )
+        )
+
+        val earliestStart = Instant.now().minusMillis(1)
+        service.tickNow()
+        assertTrue(service.timesFor(2).termStart in earliestStart..Instant.now())
+
+        val plugin = readField(service, "plugin") as MayorPlugin
+        assertEquals(2, service.computeNow().first)
+        assertTrue(plugin.config.getBoolean("admin.election_terminal_vacant.2"))
+        assertEquals(null, plugin.config.get("admin.term_start_override.2"))
+        verifyOrder {
+            perks.clearPerks(0)
+            plugin.saveConfig()
+            plugin.reloadSettingsOnly()
+        }
+        verify(exactly = 0) { perks.applyPerks(any(), any()) }
+    }
+
+    @Test
     fun `replaceBuiltins preserves mayor_name and adds mayor_display_name`() {
         val service = termService()
         val mayorUuid = UUID.fromString("00000000-0000-0000-0000-000000000777")
