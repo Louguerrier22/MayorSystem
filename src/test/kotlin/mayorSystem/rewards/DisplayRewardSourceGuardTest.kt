@@ -62,19 +62,8 @@ class DisplayRewardSourceGuardTest {
     }
 
     @Test
-    fun `reward admin commands include target and tag paths`() {
+    fun `reward suggestions use the permission guard`() {
         val commands = Files.readString(Path.of("src/main/kotlin/mayorSystem/system/SystemCommands.kt"))
-
-        listOf("list", "remove", "default", "rank", "tag").forEach {
-            assertTrue(commands.contains(".literal(\"$it\")"))
-        }
-        assertTrue(commands.contains("listOf(\"admin\", \"reward\")"))
-        assertTrue(commands.contains("listOf(\"admin\", \"reward\", \"tracks\")"))
-        assertTrue(commands.contains("listOf(\"admin\", \"reward\", \"groups\")"))
-        assertTrue(commands.contains("listOf(\"admin\", \"reward\", \"users\")"))
-        assertTrue(commands.contains("targetCommand(\"inspect\""))
-        assertTrue(commands.contains("targetCommand(\"add\""))
-        assertTrue(commands.contains("targetCommand(\"edit\""))
         assertTrue(commands.contains("canSuggestReward"))
     }
 
@@ -108,21 +97,12 @@ class DisplayRewardSourceGuardTest {
     }
 
     @Test
-    fun `no public reward choice command was added`() {
-        val commands = Files.readString(Path.of("src/main/kotlin/mayorSystem/system/SystemCommands.kt"))
-
-        assertFalse(commands.contains(".literal(\"reward_choice\")"))
-        assertFalse(commands.contains(".literal(\"choose_reward\")"))
-    }
-
-    @Test
     fun `deluxetags order is not exposed in normal reward UI commands or health`() {
         val commands = Files.readString(Path.of("src/main/kotlin/mayorSystem/system/SystemCommands.kt"))
         val health = Files.readString(Path.of("src/main/kotlin/mayorSystem/monitoring/HealthService.kt"))
         val gui = Files.readString(Path.of("src/main/resources/gui.yml"))
         val messages = Files.readString(Path.of("src/main/resources/messages.yml"))
 
-        assertFalse(commands.contains(".literal(\"order\")"))
         assertFalse(commands.contains("display_reward.tag.order"))
         assertFalse(health.contains("deluxetags.order"))
         assertFalse(health.contains("orderConflict("))

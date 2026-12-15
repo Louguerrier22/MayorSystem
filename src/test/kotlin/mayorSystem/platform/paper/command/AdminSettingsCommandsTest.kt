@@ -36,6 +36,7 @@ import org.bukkit.plugin.PluginManager
 import org.bukkit.scheduler.BukkitScheduler
 import org.bukkit.scheduler.BukkitTask
 import org.incendo.cloud.Command
+import org.incendo.cloud.component.CommandComponent.ComponentType
 import org.incendo.cloud.context.CommandContext as CloudContext
 import org.incendo.cloud.context.CommandInput
 import org.incendo.cloud.meta.CommandMeta
@@ -207,6 +208,44 @@ class AdminSettingsCommandsTest {
             )
         }
         verify(exactly = 2) { messages.msg(player, "admin.settings.value_min_adjusted", any()) }
+    }
+
+    @Test
+    fun `reward routes preserve argument order and view or edit permissions`() {
+        val view = Permission.anyOf(
+            Permission.of(Perms.ADMIN_REWARD_VIEW),
+            Permission.of(Perms.ADMIN_REWARD_EDIT),
+            Permission.of(Perms.ADMIN_SETTINGS_EDIT)
+        )
+        val edit = Permission.anyOf(Permission.of(Perms.ADMIN_REWARD_EDIT), Permission.of(Perms.ADMIN_SETTINGS_EDIT))
+        val routes = commands.filter { command ->
+            command.components().take(3).map { it.name() } == listOf("mayor", "admin", "reward")
+        }
+        val expected = listOf(
+            "" to view, "tracks" to view, "groups" to view, "users" to view, "health" to view,
+            "sync" to edit, "default <mode>" to edit, "list" to view, "list <type>" to view,
+            "inspect <type> <target>" to view, "remove <type> <target>" to edit,
+            "add <type> <target>" to edit, "add <type> <target> <mode>" to edit,
+            "edit <type> <target>" to edit, "edit <type> <target> <mode>" to edit,
+            "rank group <value>" to edit, "tag id <value>" to edit, "tag display <value>" to edit,
+            "tag description <value>" to edit, "tag before_rank <value>" to edit
+        )
+        assertEquals(expected, routes.map { command ->
+            assertTrue(command.components().take(3).all { it.type() == ComponentType.LITERAL })
+            command.components().drop(3).joinToString(" ") { component ->
+                when (component.type()) {
+                    ComponentType.LITERAL -> component.name()
+                    ComponentType.REQUIRED_VARIABLE -> "<${component.name()}>"
+                    else -> error("Unexpected reward component $component")
+                }
+            } to command.commandPermission()
+        })
+    }
+
+    @Test
+    fun `reward choice and tag order controls stay unavailable`() {
+        val forbidden = setOf("reward_choice", "choose_reward", "order")
+        assertTrue(commands.none { command -> command.components().any { it.name() in forbidden } })
     }
 
     @Test
