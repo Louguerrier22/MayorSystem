@@ -7,6 +7,7 @@ import mayorSystem.util.loggedTask
 import net.kyori.adventure.text.Component
 import net.kyori.adventure.text.minimessage.MiniMessage
 import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer
+import mayorSystem.showcase.ShowcaseTarget
 import org.bukkit.Bukkit
 import org.bukkit.Location
 import org.bukkit.entity.Entity
@@ -62,7 +63,7 @@ class CitizensMayorNpcProvider : MayorNpcProvider {
         if (!plugin.config.getBoolean("npc.mayor.enabled", false)) return
 
         runWhenRegistryLoaded {
-            val loc = readLocationFromConfig()
+            val loc = ShowcaseTarget.NPC.readLocation(plugin.config)
             val resolved = resolveExistingMayorNpc(loc)
             if (resolved != null) {
                 markNpc(resolved)
@@ -120,7 +121,7 @@ class CitizensMayorNpcProvider : MayorNpcProvider {
 
     override fun remove() {
         runWhenRegistryLoaded {
-            val removed = removeMayorNpcInstances(readLocationFromConfig(), includeLegacy = true)
+            val removed = removeMayorNpcInstances(ShowcaseTarget.NPC.readLocation(plugin.config), includeLegacy = true)
             clearStoredNpcIdentity()
             saveRegistry()
             lastRefreshKey = null
@@ -138,7 +139,7 @@ class CitizensMayorNpcProvider : MayorNpcProvider {
             if (npc == null) {
                 // If the NPC isn't created yet but is enabled, attempt to spawn at the stored location.
                 if (plugin.config.getBoolean("npc.mayor.enabled", false)) {
-                    val loc = readLocationFromConfig()
+                    val loc = ShowcaseTarget.NPC.readLocation(plugin.config)
                     if (loc != null) {
                         spawnOrMoveInternal(loc, actorName = null)
                         npc = getNpc()
@@ -196,7 +197,7 @@ class CitizensMayorNpcProvider : MayorNpcProvider {
         val enabled = plugin.config.getBoolean("npc.mayor.enabled", false)
         if (!enabled) return
         runWhenRegistryLoaded {
-            val loc = readLocationFromConfig()
+            val loc = ShowcaseTarget.NPC.readLocation(plugin.config)
             val resolved = resolveExistingMayorNpc(loc)
             if (resolved != null) {
                 markNpc(resolved)
@@ -209,17 +210,6 @@ class CitizensMayorNpcProvider : MayorNpcProvider {
                 }
             }
         }
-    }
-
-    private fun readLocationFromConfig(): Location? {
-        val worldName = plugin.config.getString("npc.mayor.world") ?: return null
-        val world = Bukkit.getWorld(worldName) ?: return null
-        val x = plugin.config.getDouble("npc.mayor.x")
-        val y = plugin.config.getDouble("npc.mayor.y")
-        val z = plugin.config.getDouble("npc.mayor.z")
-        val yaw = plugin.config.getDouble("npc.mayor.yaw").toFloat()
-        val pitch = plugin.config.getDouble("npc.mayor.pitch").toFloat()
-        return Location(world, x, y, z, yaw, pitch)
     }
 
     private fun npcRegistry(): Any? {
@@ -894,7 +884,7 @@ class CitizensMayorNpcProvider : MayorNpcProvider {
             }
             startupCleanupAttempts++
             runWhenRegistryLoaded {
-                val loc = readLocationFromConfig()
+                val loc = ShowcaseTarget.NPC.readLocation(plugin.config)
                 val resolved = resolveExistingMayorNpc(loc)
                 if (resolved != null) {
                     markNpc(resolved)

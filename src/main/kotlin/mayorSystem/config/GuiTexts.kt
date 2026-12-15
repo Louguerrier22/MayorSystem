@@ -3,12 +3,17 @@ package mayorSystem.config
 import mayorSystem.MayorPlugin
 import org.bukkit.configuration.file.YamlConfiguration
 import java.io.File
-import java.io.IOException
 import java.io.InputStreamReader
 import java.nio.file.Files
 import java.nio.file.LinkOption
 import java.util.Locale
-import java.util.logging.Level
+
+private val legacyGuiDefaults = mapOf(
+    "menus.mayor_profile.title" to
+        "<gradient:#f7971e:#ffd200>👑 %title_name%</gradient> <gray>• %name%</gray>",
+    "menus.mayor_profile.head.name" to
+        "<gold>%title_name%</gold> <yellow>%name%</yellow>",
+)
 
 class GuiTexts(private val plugin: MayorPlugin) {
     private val file = File(plugin.dataFolder, "gui.yml")
@@ -34,7 +39,7 @@ class GuiTexts(private val plugin: MayorPlugin) {
         if (ConfigDefaultsSync.syncMissingKeys(file, yaml, defaults, plugin.logger)) {
             plugin.logger.info("Added missing default keys to gui.yml.")
         }
-        if (migrateLegacyDefaults(yaml, defaults)) {
+        if (ConfigDefaultsSync.migrateLegacyDefaults(file, yaml, defaults, plugin.logger, legacyGuiDefaults)) {
             plugin.logger.info("Updated obsolete default gui values in gui.yml.")
         }
         holder = ConfigHolder(yaml, defaults, loadLanguages(), readLayouts(yaml))
@@ -126,52 +131,6 @@ class GuiTexts(private val plugin: MayorPlugin) {
             out = out.replace("%$k%", v)
         }
         return out
-    }
-
-    private fun migrateLegacyDefaults(yaml: YamlConfiguration, defaults: YamlConfiguration): Boolean {
-        var changed = false
-
-        changed = replaceLegacyDefault(
-            yaml,
-            defaults,
-            path = "menus.mayor_profile.title",
-            legacyValues = setOf(
-                "<gradient:#f7971e:#ffd200>👑 %title_name%</gradient> <gray>• %name%</gray>"
-            )
-        ) || changed
-
-        changed = replaceLegacyDefault(
-            yaml,
-            defaults,
-            path = "menus.mayor_profile.head.name",
-            legacyValues = setOf(
-                "<gold>%title_name%</gold> <yellow>%name%</yellow>"
-            )
-        ) || changed
-
-        if (changed) {
-            try {
-                yaml.save(file)
-            } catch (ex: IOException) {
-                plugin.logger.log(Level.SEVERE, "Failed to save migrated gui defaults to ${file.absolutePath}.", ex)
-                return false
-            }
-        }
-        return changed
-    }
-
-    private fun replaceLegacyDefault(
-        yaml: YamlConfiguration,
-        defaults: YamlConfiguration,
-        path: String,
-        legacyValues: Set<String>
-    ): Boolean {
-        val current = yaml.getString(path) ?: return false
-        val replacement = defaults.getString(path) ?: return false
-        if (current !in legacyValues) return false
-        if (current == replacement) return false
-        yaml.set(path, replacement)
-        return true
     }
 
     private data class ConfigHolder(

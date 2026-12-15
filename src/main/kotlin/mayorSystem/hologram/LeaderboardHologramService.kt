@@ -7,6 +7,7 @@ import mayorSystem.messaging.MiniMessageSafety
 import mayorSystem.showcase.ShowcaseMode
 import mayorSystem.util.LeaderboardLimits
 import mayorSystem.util.loggedTask
+import mayorSystem.showcase.ShowcaseTarget
 import org.bukkit.Bukkit
 import org.bukkit.Location
 import org.bukkit.entity.Player
@@ -87,9 +88,9 @@ class LeaderboardHologramService(private val plugin: MayorPlugin) : Listener {
         val baseLoc = actor.location
         val loc = toHologramAnchor(baseLoc)
         if (mode == ShowcaseMode.SWITCHING) {
-            persistNpcLocation(baseLoc)
+            ShowcaseTarget.NPC.writeLocation(plugin.config, baseLoc)
         }
-        persistLocation(loc)
+        ShowcaseTarget.HOLOGRAM.writeLocation(plugin.config, loc)
         plugin.config.set("hologram.leaderboard.enabled", true)
         plugin.saveConfig()
 
@@ -192,10 +193,12 @@ class LeaderboardHologramService(private val plugin: MayorPlugin) : Listener {
     private fun resolveLocation(): Location? {
         val mode = plugin.showcase.mode()
         return if (mode == ShowcaseMode.SWITCHING) {
-            val base = readNpcLocation() ?: readHologramLocation() ?: return null
+            val base = ShowcaseTarget.NPC.readLocation(plugin.config)
+                ?: ShowcaseTarget.HOLOGRAM.readLocation(plugin.config)
+                ?: return null
             toHologramAnchor(base)
         } else {
-            readHologramLocation()
+            ShowcaseTarget.HOLOGRAM.readLocation(plugin.config)
         }
     }
 
@@ -320,48 +323,6 @@ class LeaderboardHologramService(private val plugin: MayorPlugin) : Listener {
         if (updateTaskId == -1) return
         runCatching { Bukkit.getScheduler().cancelTask(updateTaskId) }
         updateTaskId = -1
-    }
-
-    private fun persistLocation(loc: Location) {
-        val world = loc.world ?: return
-        plugin.config.set("hologram.leaderboard.world", world.name)
-        plugin.config.set("hologram.leaderboard.x", loc.x)
-        plugin.config.set("hologram.leaderboard.y", loc.y)
-        plugin.config.set("hologram.leaderboard.z", loc.z)
-        plugin.config.set("hologram.leaderboard.yaw", loc.yaw.toDouble())
-        plugin.config.set("hologram.leaderboard.pitch", loc.pitch.toDouble())
-    }
-
-    private fun persistNpcLocation(loc: Location) {
-        val world = loc.world ?: return
-        plugin.config.set("npc.mayor.world", world.name)
-        plugin.config.set("npc.mayor.x", loc.x)
-        plugin.config.set("npc.mayor.y", loc.y)
-        plugin.config.set("npc.mayor.z", loc.z)
-        plugin.config.set("npc.mayor.yaw", loc.yaw.toDouble())
-        plugin.config.set("npc.mayor.pitch", loc.pitch.toDouble())
-    }
-
-    private fun readNpcLocation(): Location? {
-        val worldName = plugin.config.getString("npc.mayor.world") ?: return null
-        val world = Bukkit.getWorld(worldName) ?: return null
-        val x = plugin.config.getDouble("npc.mayor.x")
-        val y = plugin.config.getDouble("npc.mayor.y")
-        val z = plugin.config.getDouble("npc.mayor.z")
-        val yaw = plugin.config.getDouble("npc.mayor.yaw").toFloat()
-        val pitch = plugin.config.getDouble("npc.mayor.pitch").toFloat()
-        return Location(world, x, y, z, yaw, pitch)
-    }
-
-    private fun readHologramLocation(): Location? {
-        val worldName = plugin.config.getString("hologram.leaderboard.world") ?: return null
-        val world = Bukkit.getWorld(worldName) ?: return null
-        val x = plugin.config.getDouble("hologram.leaderboard.x")
-        val y = plugin.config.getDouble("hologram.leaderboard.y")
-        val z = plugin.config.getDouble("hologram.leaderboard.z")
-        val yaw = plugin.config.getDouble("hologram.leaderboard.yaw").toFloat()
-        val pitch = plugin.config.getDouble("hologram.leaderboard.pitch").toFloat()
-        return Location(world, x, y, z, yaw, pitch)
     }
 
     @EventHandler

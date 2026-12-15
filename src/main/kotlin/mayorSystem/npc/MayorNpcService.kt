@@ -11,6 +11,7 @@ import net.luckperms.api.LuckPermsProvider
 import net.kyori.adventure.text.Component
 import net.kyori.adventure.text.minimessage.MiniMessage
 import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer
+import mayorSystem.showcase.ShowcaseTarget
 import org.bukkit.Bukkit
 import org.bukkit.Location
 import org.bukkit.OfflinePlayer
@@ -115,7 +116,7 @@ class MayorNpcService(private val plugin: MayorPlugin) : Listener {
 
         ensureNpcChunkLoadedAndTicket()
         provider?.restoreFromConfig()
-        readLocationFromConfig()?.let { provider?.spawnOrMove(it) }
+        ShowcaseTarget.NPC.readLocation(plugin.config)?.let { provider?.spawnOrMove(it) }
         forceUpdateMayor()
     }
 
@@ -127,7 +128,7 @@ class MayorNpcService(private val plugin: MayorPlugin) : Listener {
         }
 
         val loc = actor.location
-        persistLocation(loc)
+        ShowcaseTarget.NPC.writeLocation(plugin.config, loc)
         plugin.config.set("npc.mayor.creator_uuid", actor.uniqueId.toString())
         plugin.config.set("npc.mayor.enabled", true)
         plugin.saveConfig()
@@ -468,21 +469,11 @@ class MayorNpcService(private val plugin: MayorPlugin) : Listener {
         }
     }
 
-    private fun persistLocation(loc: Location) {
-        val world = loc.world ?: return
-        plugin.config.set("npc.mayor.world", world.name)
-        plugin.config.set("npc.mayor.x", loc.x)
-        plugin.config.set("npc.mayor.y", loc.y)
-        plugin.config.set("npc.mayor.z", loc.z)
-        plugin.config.set("npc.mayor.yaw", loc.yaw.toDouble())
-        plugin.config.set("npc.mayor.pitch", loc.pitch.toDouble())
-    }
-
     private fun ensureNpcChunkLoadedAndTicket(locOverride: Location? = null) {
         val enabled = plugin.config.getBoolean("npc.mayor.enabled", false)
         if (!enabled) return
 
-        val loc = locOverride ?: readLocationFromConfig() ?: return
+        val loc = locOverride ?: ShowcaseTarget.NPC.readLocation(plugin.config) ?: return
         val world = loc.world ?: return
 
         // Load chunk so entities/NPCs are actually accessible.
@@ -519,17 +510,6 @@ class MayorNpcService(private val plugin: MayorPlugin) : Listener {
             val m = chunk.javaClass.methods.firstOrNull { it.name == "addPluginChunkTicket" && it.parameterCount == 1 }
             m?.invoke(chunk, plugin)
         }
-    }
-
-    private fun readLocationFromConfig(): Location? {
-        val worldName = plugin.config.getString("npc.mayor.world") ?: return null
-        val world = Bukkit.getWorld(worldName) ?: return null
-        val x = plugin.config.getDouble("npc.mayor.x")
-        val y = plugin.config.getDouble("npc.mayor.y")
-        val z = plugin.config.getDouble("npc.mayor.z")
-        val yaw = plugin.config.getDouble("npc.mayor.yaw").toFloat()
-        val pitch = plugin.config.getDouble("npc.mayor.pitch").toFloat()
-        return Location(world, x, y, z, yaw, pitch)
     }
 
     private fun npcTitleMini(): String {

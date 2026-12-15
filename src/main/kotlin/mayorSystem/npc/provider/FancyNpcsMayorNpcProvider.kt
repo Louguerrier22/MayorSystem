@@ -215,7 +215,7 @@ class FancyNpcsMayorNpcProvider : MayorNpcProvider, Listener {
             if (npc == null) {
                 // If the NPC isn't created yet but is enabled, attempt to spawn at the stored location.
                 if (plugin.config.getBoolean("npc.mayor.enabled", false)) {
-                    val loc = readLocationFromConfig()
+                    val loc = ShowcaseTarget.NPC.readLocation(plugin.config)
                     if (loc != null) spawnOrMove(loc, actorName = null)
                 }
                 return@runWhenLoaded
@@ -339,7 +339,7 @@ class FancyNpcsMayorNpcProvider : MayorNpcProvider, Listener {
     override fun restoreFromConfig() {
         val enabled = plugin.config.getBoolean("npc.mayor.enabled", false)
         if (!enabled) return
-        val loc = readLocationFromConfig() ?: return
+        val loc = ShowcaseTarget.NPC.readLocation(plugin.config) ?: return
         spawnOrMove(loc, actorName = null)
     }
 
@@ -430,17 +430,6 @@ class FancyNpcsMayorNpcProvider : MayorNpcProvider, Listener {
             }
         }
         return false
-    }
-
-    private fun readLocationFromConfig(): Location? {
-        val worldName = plugin.config.getString("npc.mayor.world") ?: return null
-        val world = Bukkit.getWorld(worldName) ?: return null
-        val x = plugin.config.getDouble("npc.mayor.x")
-        val y = plugin.config.getDouble("npc.mayor.y")
-        val z = plugin.config.getDouble("npc.mayor.z")
-        val yaw = plugin.config.getDouble("npc.mayor.yaw").toFloat()
-        val pitch = plugin.config.getDouble("npc.mayor.pitch").toFloat()
-        return Location(world, x, y, z, yaw, pitch)
     }
 
     private fun fancyPlugin(): Any? {

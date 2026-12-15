@@ -9,12 +9,17 @@ import org.bukkit.configuration.file.YamlConfiguration
 import net.kyori.adventure.text.Component
 import mayorSystem.messaging.DisplayTextParser
 import java.io.File
-import java.io.IOException
 import java.io.InputStreamReader
 import java.lang.reflect.Method
-import java.util.logging.Level
 
 private const val VALUE_MARKER = '\u0000'
+
+private val legacyMessageDefaults = mapOf(
+    "admin.hologram.not_available" to
+        "%style_error%DecentHolograms is not installed.%style_error_end%",
+    "admin.settings.first_term_start_locked" to
+        "%style_error%First term start is locked after term #1. Current term is <white>#%term%</white>.%style_error_end%",
+)
 
 class Messages(private val plugin: MayorPlugin) {
     private val file = File(plugin.dataFolder, "messages.yml")
@@ -47,7 +52,7 @@ class Messages(private val plugin: MayorPlugin) {
             plugin.logger.info("Added missing default keys to messages.yml.")
             yaml = YamlConfiguration.loadConfiguration(file)
         }
-        if (migrateLegacyDefaults(yaml, defaults)) {
+        if (ConfigDefaultsSync.migrateLegacyDefaults(file, yaml, defaults, plugin.logger, legacyMessageDefaults)) {
             plugin.logger.info("Updated obsolete default messages in messages.yml.")
             yaml = YamlConfiguration.loadConfiguration(file)
         }
@@ -202,52 +207,6 @@ class Messages(private val plugin: MayorPlugin) {
         return MiniMessageSafety.applyPlaceholderApiSafely(raw) { input ->
             runCatching { m.invoke(null, player, input) as? String }.getOrNull() ?: input
         }
-    }
-
-    private fun migrateLegacyDefaults(yaml: YamlConfiguration, defaults: YamlConfiguration): Boolean {
-        var changed = false
-
-        changed = replaceLegacyDefault(
-            yaml,
-            defaults,
-            path = "admin.hologram.not_available",
-            legacyValues = setOf(
-                "%style_error%DecentHolograms is not installed.%style_error_end%"
-            )
-        ) || changed
-
-        changed = replaceLegacyDefault(
-            yaml,
-            defaults,
-            path = "admin.settings.first_term_start_locked",
-            legacyValues = setOf(
-                "%style_error%First term start is locked after term #1. Current term is <white>#%term%</white>.%style_error_end%"
-            )
-        ) || changed
-
-        if (changed) {
-            try {
-                yaml.save(file)
-            } catch (ex: IOException) {
-                plugin.logger.log(Level.SEVERE, "Failed to save migrated message defaults to ${file.absolutePath}.", ex)
-                return false
-            }
-        }
-        return changed
-    }
-
-    private fun replaceLegacyDefault(
-        yaml: YamlConfiguration,
-        defaults: YamlConfiguration,
-        path: String,
-        legacyValues: Set<String>
-    ): Boolean {
-        val current = yaml.getString(path) ?: return false
-        val replacement = defaults.getString(path) ?: return false
-        if (current !in legacyValues) return false
-        if (current == replacement) return false
-        yaml.set(path, replacement)
-        return true
     }
 
     private data class ConfigHolder(

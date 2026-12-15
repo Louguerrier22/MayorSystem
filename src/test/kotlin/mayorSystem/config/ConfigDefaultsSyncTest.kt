@@ -12,6 +12,26 @@ import kotlin.test.assertContains
 import kotlin.test.assertTrue
 
 class ConfigDefaultsSyncTest {
+    @Test
+    fun `migration replaces all obsolete defaults once and preserves custom and unknown values`() {
+        val file = createTempFile("legacy-defaults-", ".yml").toFile()
+        try {
+            val yaml = YamlConfiguration().apply { loadFromString("a: old\nb: old\nc: mine\nd: old\nextra: kept") }
+            val defaults = YamlConfiguration().apply { loadFromString("a: first\nb: second\nc: changed") }
+            val legacy = listOf("a", "b", "c", "d").associateWith { "old" }
+            fun migrate() = ConfigDefaultsSync.migrateLegacyDefaults(
+                file, yaml, defaults, java.util.logging.Logger.getAnonymousLogger(), legacy
+            )
+            assertTrue(migrate())
+            assertFalse(migrate())
+            val saved = YamlConfiguration.loadConfiguration(file)
+            assertEquals(listOf("first", "second", "mine", "old", "kept"),
+                listOf("a", "b", "c", "d", "extra").map(saved::getString))
+        } finally {
+            file.delete()
+        }
+    }
+
 
     @Test
     fun `sync adds missing nested keys`() {

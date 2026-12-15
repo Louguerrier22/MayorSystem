@@ -24,6 +24,7 @@ import mayorSystem.service.NoDisplayRewardTagResolver
 import mayorSystem.service.PlayerDisplayNameService
 import mayorSystem.showcase.ShowcaseMode
 import mayorSystem.showcase.ShowcaseService
+import mayorSystem.showcase.ShowcaseTarget
 import org.bukkit.Bukkit
 import org.bukkit.Location
 import org.bukkit.World
@@ -73,6 +74,24 @@ class LeaderboardHologramServiceTest {
         ) as String
 
         assertEquals("<gold>Alice \\<Builder>|Citizen Alice</gold>", rendered)
+    }
+
+    @Test
+    fun `showcase locations preserve coordinates and rotation under separate existing keys`() {
+        val config = YamlConfiguration()
+        val world = mockk<World>()
+        every { world.name } returns "town"
+        every { Bukkit.getWorld("town") } returns world
+        val npc = Location(world, 12.5, 61.0, -8.0, 85f, -14f)
+        val board = Location(world, 9.0, 64.1, 0.0, 3.5f, 22f)
+        ShowcaseTarget.NPC.writeLocation(config, npc)
+        ShowcaseTarget.HOLOGRAM.writeLocation(config, board)
+        assertEquals("town", config.getString("npc.mayor.world"))
+        assertEquals(22.0, config.getDouble("hologram.leaderboard.pitch"))
+        assertEquals(npc, ShowcaseTarget.NPC.readLocation(config))
+        assertEquals(board, ShowcaseTarget.HOLOGRAM.readLocation(config))
+        every { Bukkit.getWorld("town") } returns null
+        assertEquals(null, ShowcaseTarget.NPC.readLocation(config))
     }
 
     @Test

@@ -24,6 +24,31 @@ internal object ConfigDefaultsSync {
         return changed
     }
 
+    fun migrateLegacyDefaults(
+        file: File,
+        yaml: YamlConfiguration,
+        defaults: YamlConfiguration,
+        log: Logger,
+        legacy: Map<String, String>
+    ): Boolean {
+        var changed = false
+        for ((path, previous) in legacy) {
+            if (yaml.getString(path) != previous) continue
+            val replacement = defaults.getString(path) ?: continue
+            if (replacement == previous) continue
+            yaml.set(path, replacement)
+            changed = true
+        }
+        if (!changed) return false
+        return try {
+            yaml.save(file)
+            true
+        } catch (ex: IOException) {
+            log.log(Level.SEVERE, "Failed to save migrated defaults to ${file.absolutePath}.", ex)
+            false
+        }
+    }
+
     private fun copyMissingSectionKeys(
         source: ConfigurationSection,
         target: ConfigurationSection,

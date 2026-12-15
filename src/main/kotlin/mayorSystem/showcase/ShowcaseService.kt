@@ -2,6 +2,9 @@ package mayorSystem.showcase
 
 import mayorSystem.MayorPlugin
 import mayorSystem.config.SystemGateOption
+import org.bukkit.Bukkit
+import org.bukkit.Location
+import org.bukkit.configuration.ConfigurationSection
 import java.time.Instant
 
 enum class ShowcaseMode {
@@ -19,9 +22,32 @@ enum class ShowcaseMode {
     }
 }
 
-enum class ShowcaseTarget {
-    NPC,
-    HOLOGRAM
+enum class ShowcaseTarget(private val path: String) {
+    NPC("npc.mayor"),
+    HOLOGRAM("hologram.leaderboard");
+
+    internal fun readLocation(config: ConfigurationSection): Location? {
+        val worldName = config.getString("$path.world") ?: return null
+        val world = Bukkit.getWorld(worldName) ?: return null
+        return Location(
+            world,
+            config.getDouble("$path.x"),
+            config.getDouble("$path.y"),
+            config.getDouble("$path.z"),
+            config.getDouble("$path.yaw").toFloat(),
+            config.getDouble("$path.pitch").toFloat()
+        )
+    }
+
+    internal fun writeLocation(config: ConfigurationSection, location: Location) {
+        val world = location.world ?: return
+        config.set("$path.world", world.name)
+        config.set("$path.x", location.x)
+        config.set("$path.y", location.y)
+        config.set("$path.z", location.z)
+        config.set("$path.yaw", location.yaw.toDouble())
+        config.set("$path.pitch", location.pitch.toDouble())
+    }
 }
 
 class ShowcaseService(private val plugin: MayorPlugin) {
