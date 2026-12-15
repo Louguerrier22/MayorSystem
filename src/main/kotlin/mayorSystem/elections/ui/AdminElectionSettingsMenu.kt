@@ -29,8 +29,7 @@ class AdminElectionSettingsMenu(plugin: MayorPlugin) : Menu(plugin, "admin_elect
                 g("menus.admin_election_settings.click_to_toggle")
             )
         )
-        inv.setItem(11, voteChangeItem)
-        setConfirm(11, voteChangeItem) { p, _ ->
+        inv.confirmButton(11, voteChangeItem) { p, _ ->
             plugin.scope.launch(plugin.mainDispatcher) {
                 dispatchResult(
                     p,
@@ -51,8 +50,7 @@ class AdminElectionSettingsMenu(plugin: MayorPlugin) : Menu(plugin, "admin_elect
                 g("menus.admin_election_settings.click_to_toggle")
             )
         )
-        inv.setItem(15, reapplyItem)
-        setConfirm(15, reapplyItem) { p, _ ->
+        inv.confirmButton(15, reapplyItem) { p, _ ->
             plugin.scope.launch(plugin.mainDispatcher) {
                 dispatchResult(
                     p,
@@ -63,9 +61,7 @@ class AdminElectionSettingsMenu(plugin: MayorPlugin) : Menu(plugin, "admin_elect
             }
         }
 
-        val back = icon(Material.ARROW, g("menus.admin_election_settings.back"))
-        inv.setItem(18, back)
-        set(18, back) { p, _ -> plugin.gui.open(p, AdminSettingsMenu(plugin)) }
+        inv.link(18, Material.ARROW, g("menus.admin_election_settings.back")) { AdminSettingsMenu(plugin) }
     }
 }
 

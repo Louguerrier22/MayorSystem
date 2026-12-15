@@ -88,8 +88,7 @@ class ElectionRankingMenu(
                 g("menus.election_ranking.controls.sort.lore.alphabetical")
             )
         )
-        inv.setItem(47, sortItem)
-        set(47, sortItem) { p, _ ->
+        inv.button(47, sortItem) { p, _ ->
             plugin.gui.open(p, withState(sortMode = nextSort(sortMode), page = 0))
         }
 
@@ -107,8 +106,7 @@ class ElectionRankingMenu(
                 g("menus.election_ranking.controls.search.lore.type")
             )
         )
-        inv.setItem(51, searchItem)
-        set(51, searchItem) { p, _ ->
+        inv.button(51, searchItem) { p, _ ->
             plugin.gui.openAnvilPrompt(
                 p,
                 gc("menus.election_ranking.controls.search.prompt_title"),
@@ -129,26 +127,22 @@ class ElectionRankingMenu(
                 g("menus.election_ranking.controls.clear_search.name"),
                 listOf(g("menus.election_ranking.controls.clear_search.lore"))
             )
-            inv.setItem(52, clear)
-            set(52, clear) { p, _ ->
+            inv.button(52, clear) { p, _ ->
                 plugin.gui.open(p, withState(filter = "", page = 0))
             }
         }
 
-        val back = icon(Material.ARROW, g("menus.common.back.name"))
-        inv.setItem(45, back)
-        set(45, back) { p, _ -> plugin.gui.open(p, backTo.invoke()) }
+        inv.back(45) { backTo.invoke() }
 
         if (totalPages > 1) {
             val prev = icon(
                 Material.ARROW,
                 g("menus.election_ranking.controls.prev.name")
             )
-            inv.setItem(46, prev)
-            set(46, prev) { p, _ ->
+            inv.button(46, prev) { p, _ ->
                 if (safePage <= 0) {
                     denyClick()
-                    return@set
+                    return@button
                 }
                 plugin.gui.open(p, withState(page = safePage - 1))
             }
@@ -157,11 +151,10 @@ class ElectionRankingMenu(
                 Material.ARROW,
                 g("menus.election_ranking.controls.next.name")
             )
-            inv.setItem(53, next)
-            set(53, next) { p, _ ->
+            inv.button(53, next) { p, _ ->
                 if (safePage >= totalPages - 1) {
                     denyClick()
-                    return@set
+                    return@button
                 }
                 plugin.gui.open(p, withState(page = safePage + 1))
             }
@@ -205,8 +198,7 @@ class ElectionRankingMenu(
                     g("menus.election_ranking.candidate.lore.click_view")
                 )
             )
-            inv.setItem(slot, item)
-            set(slot, item) { p, _ ->
+            inv.button(slot, item) { p, _ ->
                 plugin.gui.open(
                     p,
                     CandidatePerksViewMenu(

@@ -86,8 +86,7 @@ class AdminForceElectSectionsMenu(
                         g("menus.admin_force_elect_sections.section", mapOf("section_id" to sectionId.toString()))
                     )
                 )
-                inv.setItem(slot, item)
-                set(slot, item) { p -> plugin.gui.open(p, AdminForceElectPerksMenu(plugin, sectionId)) }
+                inv.link(slot, item) { AdminForceElectPerksMenu(plugin, sectionId) }
             }
         }
 
@@ -109,8 +108,7 @@ class AdminForceElectSectionsMenu(
                         g("menus.admin_force_elect_sections.admins_must_approve_first")
                     )
                 )
-                inv.setItem(slot, item)
-                set(slot, item) { p -> plugin.gui.open(p, AdminForceElectPerksMenu(plugin, ApplyPerksMenu.CUSTOM_SECTION_ID)) }
+                inv.link(slot, item) { AdminForceElectPerksMenu(plugin, ApplyPerksMenu.CUSTOM_SECTION_ID) }
             } else {
                 val item = icon(
                     Material.GRAY_DYE,
@@ -132,8 +130,7 @@ class AdminForceElectSectionsMenu(
                 g("menus.admin_force_elect_sections.confirm_force_elect_on_next_page")
             )
         )
-        inv.setItem(53, next)
-        set(53, next) { p ->
+        inv.button(53, next) { p ->
             val current = AdminForceElectFlow.get(p.uniqueId)
             val selected = current?.chosenPerks?.size ?: 0
             if (selected != allowed) {
@@ -142,18 +139,18 @@ class AdminForceElectSectionsMenu(
                     "admin.perks.perk_exact",
                     mapOf("limit" to allowed.toString(), "selected" to selected.toString())
                 )
-                return@set
+                return@button
             }
             plugin.gui.open(p, AdminForceElectConfirmMenu(plugin))
         }
 
-        val back = icon(Material.ARROW, g("menus.admin_force_elect_sections.back"), listOf(g("menus.admin_force_elect_sections.return_to_player_list")))
-        inv.setItem(45, back)
-        set(45, back) { p -> plugin.gui.open(p, AdminForceElectMenu(plugin)) }
+        inv.link(45, Material.ARROW,
+            g("menus.admin_force_elect_sections.back"),
+            g("menus.admin_force_elect_sections.return_to_player_list")
+        ) { AdminForceElectMenu(plugin) }
 
         val cancel = icon(Material.RED_DYE, g("menus.common.cancel.name"), listOf(g("menus.admin_force_elect_sections.discard_changes")))
-        inv.setItem(49, cancel)
-        setDeny(49, cancel) { p, _ ->
+        inv.denyButton(49, cancel) { p, _ ->
             AdminForceElectFlow.clear(p.uniqueId)
             plugin.gui.open(p, AdminForceElectMenu(plugin))
         }

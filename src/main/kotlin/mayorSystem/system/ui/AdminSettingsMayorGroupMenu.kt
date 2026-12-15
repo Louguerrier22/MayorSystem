@@ -55,9 +55,8 @@ class AdminSettingsMayorGroupMenu(plugin: MayorPlugin) : Menu(plugin, "admin_dis
             "menus.admin_display_reward.enabled",
             mapOf("value" to label(reward.enabled))
         )
-        inv.setItem(10, enabledItem)
-        setConfirm(10, enabledItem) { p, _ ->
-            if (!requireRewardEdit(p)) return@setConfirm
+        inv.confirmButton(10, enabledItem) { p, _ ->
+            if (!requireRewardEdit(p)) return@confirmButton
             updateReward(
                 p,
                 "display_reward.enabled",
@@ -68,9 +67,8 @@ class AdminSettingsMayorGroupMenu(plugin: MayorPlugin) : Menu(plugin, "admin_dis
         }
 
         val modeItem = rewardModeItem(Material.COMPARATOR, "menus.admin_display_reward.default_mode", reward.defaultMode)
-        inv.setItem(12, modeItem)
-        setConfirm(12, modeItem) { p, _ ->
-            if (!requireRewardEdit(p)) return@setConfirm
+        inv.confirmButton(12, modeItem) { p, _ ->
+            if (!requireRewardEdit(p)) return@confirmButton
             val next = plugin.settings.displayReward.defaultMode.next()
             updateReward(
                 p,
@@ -86,9 +84,8 @@ class AdminSettingsMayorGroupMenu(plugin: MayorPlugin) : Menu(plugin, "admin_dis
             "menus.admin_display_reward.rank_enabled",
             mapOf("value" to label(reward.rank.enabled))
         )
-        inv.setItem(14, rankEnabled)
-        setConfirm(14, rankEnabled) { p, _ ->
-            if (!requireRewardEdit(p)) return@setConfirm
+        inv.confirmButton(14, rankEnabled) { p, _ ->
+            if (!requireRewardEdit(p)) return@confirmButton
             val next = !plugin.settings.displayReward.rank.enabled
             updateReward(
                 p,
@@ -104,9 +101,8 @@ class AdminSettingsMayorGroupMenu(plugin: MayorPlugin) : Menu(plugin, "admin_dis
             "menus.admin_display_reward.rank_group",
             mapOf("group" to mmSafe(reward.rank.luckPermsGroup))
         )
-        inv.setItem(16, groupItem)
-        setConfirm(16, groupItem) { p, _ ->
-            if (!requireRewardEdit(p)) return@setConfirm
+        inv.confirmButton(16, groupItem) { p, _ ->
+            if (!requireRewardEdit(p)) return@confirmButton
             plugin.gui.openAnvilPrompt(
                 p,
                 gc("menus.admin_display_reward.prompts.rank_group"),
@@ -133,9 +129,8 @@ class AdminSettingsMayorGroupMenu(plugin: MayorPlugin) : Menu(plugin, "admin_dis
             "menus.admin_display_reward.tag_enabled",
             mapOf("value" to label(reward.tag.enabled))
         )
-        inv.setItem(19, tagEnabled)
-        setConfirm(19, tagEnabled) { p, _ ->
-            if (!requireRewardEdit(p)) return@setConfirm
+        inv.confirmButton(19, tagEnabled) { p, _ ->
+            if (!requireRewardEdit(p)) return@confirmButton
             val next = !plugin.settings.displayReward.tag.enabled
             updateReward(
                 p,
@@ -150,9 +145,8 @@ class AdminSettingsMayorGroupMenu(plugin: MayorPlugin) : Menu(plugin, "admin_dis
             if (tagValid) Material.NAME_TAG else Material.BARRIER,
             "menus.admin_display_reward.tag_id"
         )
-        inv.setItem(21, tagId)
-        setConfirm(21, tagId) { p, _ ->
-            if (!requireRewardEdit(p)) return@setConfirm
+        inv.confirmButton(21, tagId) { p, _ ->
+            if (!requireRewardEdit(p)) return@confirmButton
             plugin.gui.openAnvilPrompt(
                 p,
                 gc("menus.admin_display_reward.prompts.tag_id"),
@@ -179,9 +173,8 @@ class AdminSettingsMayorGroupMenu(plugin: MayorPlugin) : Menu(plugin, "admin_dis
             "menus.admin_display_reward.tag_display",
             mapOf("display" to rewardPreview(reward.tag.display))
         )
-        inv.setItem(23, tagDisplay)
-        setConfirm(23, tagDisplay) { p, _ ->
-            if (!requireRewardEdit(p)) return@setConfirm
+        inv.confirmButton(23, tagDisplay) { p, _ ->
+            if (!requireRewardEdit(p)) return@confirmButton
             plugin.gui.openAnvilPrompt(
                 p,
                 gc("menus.admin_display_reward.prompts.tag_display"),
@@ -208,9 +201,8 @@ class AdminSettingsMayorGroupMenu(plugin: MayorPlugin) : Menu(plugin, "admin_dis
             "menus.admin_display_reward.tag_description",
             mapOf("description" to mmSafe(reward.tag.description))
         )
-        inv.setItem(25, tagDescription)
-        setConfirm(25, tagDescription) { p, _ ->
-            if (!requireRewardEdit(p)) return@setConfirm
+        inv.confirmButton(25, tagDescription) { p, _ ->
+            if (!requireRewardEdit(p)) return@confirmButton
             plugin.gui.openAnvilPrompt(
                 p,
                 gc("menus.admin_display_reward.prompts.tag_description"),
@@ -237,9 +229,8 @@ class AdminSettingsMayorGroupMenu(plugin: MayorPlugin) : Menu(plugin, "admin_dis
             "menus.admin_display_reward.tag_before_rank",
             mapOf("value" to label(reward.tag.renderBeforeLuckPerms))
         )
-        inv.setItem(28, tagBeforeRank)
-        setConfirm(28, tagBeforeRank) { p, _ ->
-            if (!requireRewardEdit(p)) return@setConfirm
+        inv.confirmButton(28, tagBeforeRank) { p, _ ->
+            if (!requireRewardEdit(p)) return@confirmButton
             val next = !plugin.settings.displayReward.tag.renderBeforeLuckPerms
             updateReward(
                 p,
@@ -255,9 +246,8 @@ class AdminSettingsMayorGroupMenu(plugin: MayorPlugin) : Menu(plugin, "admin_dis
         targetButton(inv, 34, DisplayRewardTargetKind.USERS)
 
         val sync = iconCfg(Material.CLOCK, "menus.admin_display_reward.sync")
-        inv.setItem(40, sync)
-        setConfirm(40, sync) { p, _ ->
-            if (!requireRewardEdit(p)) return@setConfirm
+        inv.confirmButton(40, sync) { p, _ ->
+            if (!requireRewardEdit(p)) return@confirmButton
             plugin.scope.launch(plugin.mainDispatcher) {
                 dispatchResult(p, plugin.adminUseCases.displayRewards.syncDisplayReward(p), denyOnNonSuccess = true)
                 plugin.gui.open(p, AdminSettingsMayorGroupMenu(plugin))
@@ -265,8 +255,7 @@ class AdminSettingsMayorGroupMenu(plugin: MayorPlugin) : Menu(plugin, "admin_dis
         }
 
         val back = iconCfg(Material.ARROW, "menus.common.back")
-        inv.setItem(45, back)
-        set(45, back) { p -> plugin.gui.open(p, AdminSettingsMenu(plugin)) }
+        inv.link(45, back) { AdminSettingsMenu(plugin) }
 
         if (!canEdit) {
             inv.setItem(
@@ -283,8 +272,7 @@ class AdminSettingsMayorGroupMenu(plugin: MayorPlugin) : Menu(plugin, "admin_dis
             "menus.admin_display_reward.targets.${kind.key}",
             mapOf("count" to count.toString())
         )
-        inv.setItem(slot, item)
-        set(slot, item) { p -> plugin.gui.open(p, AdminDisplayRewardTargetsMenu(plugin, kind)) }
+        inv.link(slot, item) { AdminDisplayRewardTargetsMenu(plugin, kind) }
     }
 
     private fun updateReward(
@@ -425,9 +413,8 @@ class AdminDisplayRewardTargetsMenu(
                     mapOf("target" to mmSafe(targetName), "mode" to mode.label(), "next" to mode.next().label())
                 ) + DisplayRewardModeLore.lines(mode)
             )
-            inv.setItem(slot, item)
-            setConfirm(slot, item) { p, click ->
-                if (!requireRewardEdit(p)) return@setConfirm
+            inv.confirmButton(slot, item) { p, click ->
+                if (!requireRewardEdit(p)) return@confirmButton
                 if (click == ClickType.SHIFT_RIGHT) {
                     plugin.gui.open(p, AdminDisplayRewardTargetRemoveConfirmMenu(plugin, kind, target, safePage))
                 } else {
@@ -437,9 +424,8 @@ class AdminDisplayRewardTargetsMenu(
         }
 
         val add = iconCfg(Material.ANVIL, "menus.admin_display_reward_targets.add", mapOf("kind" to kindLabel()))
-        inv.setItem(49, add)
-        setConfirm(49, add) { p, _ ->
-            if (!requireRewardEdit(p)) return@setConfirm
+        inv.confirmButton(49, add) { p, _ ->
+            if (!requireRewardEdit(p)) return@confirmButton
             plugin.gui.openAnvilPrompt(
                 p,
                 gc("menus.admin_display_reward_targets.prompt_title", mapOf("kind" to kindLabel())),
@@ -456,12 +442,10 @@ class AdminDisplayRewardTargetsMenu(
         }
 
         val back = iconCfg(Material.ARROW, "menus.common.back")
-        inv.setItem(45, back)
-        set(45, back) { p, _ -> plugin.gui.open(p, AdminSettingsMayorGroupMenu(plugin)) }
+        inv.link(45, back) { AdminSettingsMayorGroupMenu(plugin) }
 
         val prev = icon(Material.ARROW, g("menus.admin_display_reward_targets.prev.name"))
-        inv.setItem(48, prev)
-        set(48, prev) { p, _ ->
+        inv.button(48, prev) { p, _ ->
             if (safePage <= 0) {
                 denyClick()
             } else {
@@ -470,8 +454,7 @@ class AdminDisplayRewardTargetsMenu(
         }
 
         val next = icon(Material.ARROW, g("menus.admin_display_reward_targets.next.name"))
-        inv.setItem(50, next)
-        set(50, next) { p, _ ->
+        inv.button(50, next) { p, _ ->
             if (safePage >= totalPages - 1) {
                 denyClick()
             } else {
@@ -533,13 +516,11 @@ class AdminDisplayRewardTargetRemoveConfirmMenu(
         inv.setItem(13, info)
 
         val cancel = icon(Material.RED_DYE, g("menus.common.cancel.name"), gl("menus.common.cancel.lore"))
-        inv.setItem(11, cancel)
-        setDeny(11, cancel) { p, _ -> plugin.gui.open(p, AdminDisplayRewardTargetsMenu(plugin, kind, page)) }
+        inv.denyButton(11, cancel) { p, _ -> plugin.gui.open(p, AdminDisplayRewardTargetsMenu(plugin, kind, page)) }
 
         val confirm = icon(Material.LIME_DYE, g("menus.common.confirm.name"), gl("menus.common.confirm.lore"))
-        inv.setItem(15, confirm)
-        setConfirm(15, confirm) { p, _ ->
-            if (!requireRewardEdit(p)) return@setConfirm
+        inv.confirmButton(15, confirm) { p, _ ->
+            if (!requireRewardEdit(p)) return@confirmButton
             plugin.scope.launch(plugin.mainDispatcher) {
                 dispatchResult(
                     p,

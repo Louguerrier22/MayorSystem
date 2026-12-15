@@ -54,14 +54,13 @@ class AdminForceElectConfirmMenu(plugin: MayorPlugin) : Menu(plugin, "admin_forc
         inv.setItem(13, icon(Material.BOOK, g("menus.admin_force_elect_confirm.review_force_elect"), summaryLore))
 
         // Back to sections (navigation click)
-        val back = icon(Material.ARROW, g("menus.common.back.name"), listOf(g("menus.admin_force_elect_confirm.adjust_perks")))
-        inv.setItem(18, back)
-        set(18, back) { p, _ -> plugin.gui.open(p, AdminForceElectSectionsMenu(plugin)) }
+        inv.link(18, Material.ARROW, g("menus.common.back.name"), g("menus.admin_force_elect_confirm.adjust_perks")) {
+            AdminForceElectSectionsMenu(plugin)
+        }
 
         // Cancel (left) / Confirm (right) — consistent confirmation layout
         val cancel = icon(Material.RED_DYE, g("menus.common.cancel.name"), listOf(g("menus.admin_force_elect_confirm.discard_changes")))
-        inv.setItem(11, cancel)
-        setDeny(11, cancel) { p, _ ->
+        inv.denyButton(11, cancel) { p, _ ->
             AdminForceElectFlow.clear(p.uniqueId)
             plugin.gui.open(p, AdminForceElectMenu(plugin))
         }
@@ -89,8 +88,7 @@ class AdminForceElectConfirmMenu(plugin: MayorPlugin) : Menu(plugin, "admin_forc
             g("menus.common.confirm.name"),
             confirmLore
         )
-        inv.setItem(15, confirm)
-        setConfirm(15, confirm) { p -> confirmForceElect(p) }
+        inv.confirmButton(15, confirm) { p, _ -> confirmForceElect(p) }
     }
 
     private fun confirmForceElect(admin: Player) {

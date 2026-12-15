@@ -75,8 +75,7 @@ class AdminAuditMenu(
 
         // Paging + filter controls
         val prev = icon(Material.ARROW, g("menus.admin_audit.prev"))
-        inv.setItem(46, prev)
-        set(46, prev) { p, _ ->
+        inv.button(46, prev) { p, _ ->
             if (safePage >= totalPages - 1) {
                 denyClick()
             } else {
@@ -85,8 +84,7 @@ class AdminAuditMenu(
         }
 
         val next = icon(Material.ARROW, g("menus.admin_audit.next"))
-        inv.setItem(53, next)
-        set(53, next) { p, _ ->
+        inv.button(53, next) { p, _ ->
             if (safePage <= 0) {
                 denyClick()
             } else {
@@ -95,8 +93,7 @@ class AdminAuditMenu(
         }
 
         val filterTerm = icon(Material.CLOCK, g("menus.admin_audit.filter_term"), listOf(g("menus.admin_audit.click_to_set_clear_term_filter")))
-        inv.setItem(47, filterTerm)
-        set(47, filterTerm) { p, _ ->
+        inv.button(47, filterTerm) { p, _ ->
             plugin.gui.openAnvilPrompt(
                 p,
                 mm.deserialize(g("menus.admin_audit.filter_term_number")),
@@ -108,8 +105,7 @@ class AdminAuditMenu(
         }
 
         val filterActor = icon(Material.PLAYER_HEAD, g("menus.admin_audit.filter_actor"), listOf(g("menus.admin_audit.partial_name_match")))
-        inv.setItem(48, filterActor)
-        set(48, filterActor) { p, _ ->
+        inv.button(48, filterActor) { p, _ ->
             plugin.gui.openAnvilPrompt(
                 p,
                 mm.deserialize(g("menus.admin_audit.filter_actor")),
@@ -121,8 +117,7 @@ class AdminAuditMenu(
         }
 
         val filterAction = icon(Material.NAME_TAG, g("menus.admin_audit.filter_action"), listOf(g("menus.admin_audit.partial_match_ex_request_config")))
-        inv.setItem(49, filterAction)
-        set(49, filterAction) { p, _ ->
+        inv.button(49, filterAction) { p, _ ->
             plugin.gui.openAnvilPrompt(
                 p,
                 mm.deserialize(g("menus.admin_audit.filter_action")),
@@ -133,24 +128,21 @@ class AdminAuditMenu(
             }
         }
 
-        val clear = icon(Material.BARRIER, g("menus.admin_audit.clear_filters"))
-        inv.setItem(50, clear)
-        set(50, clear) { p, _ -> plugin.gui.open(p, AdminAuditMenu(plugin, 0, null, null, null)) }
+        inv.link(50, Material.BARRIER, g("menus.admin_audit.clear_filters")) {
+            AdminAuditMenu(plugin, 0, null, null, null)
+        }
 
         val export = icon(Material.WRITABLE_BOOK, g("menus.admin_audit.export"), listOf(g("menus.admin_audit.writes_a_jsonl_export_file")))
-        inv.setItem(51, export)
-        setConfirm(51, export) { p, _ ->
+        inv.confirmButton(51, export) { p, _ ->
             val f = plugin.audit.export(filtered)
             plugin.messages.msg(p, "admin.monitoring.exported", mapOf("file" to mmSafe(f.name)))
         }
 
-        val back = icon(Material.ARROW, g("menus.common.back.name"))
-        inv.setItem(45, back)
-        set(45, back) { p, _ -> plugin.gui.open(p, AdminMonitoringMenu(plugin)) }
+        inv.back(45) { AdminMonitoringMenu(plugin) }
 
-        val refresh = icon(Material.SPYGLASS, g("menus.admin_audit.refresh"))
-        inv.setItem(52, refresh)
-        set(52, refresh) { p, _ -> plugin.gui.open(p, AdminAuditMenu(plugin, safePage, termFilter, actorFilter, actionFilter)) }
+        inv.link(52, Material.SPYGLASS, g("menus.admin_audit.refresh")) {
+            AdminAuditMenu(plugin, safePage, termFilter, actorFilter, actionFilter)
+        }
     }
 
     private fun eventItem(e: AuditEvent): org.bukkit.inventory.ItemStack {

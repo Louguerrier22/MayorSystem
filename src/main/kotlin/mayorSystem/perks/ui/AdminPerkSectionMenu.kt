@@ -23,17 +23,11 @@ class AdminPerkSectionMenu(plugin: MayorPlugin, private val sectionId: String) :
 
         val hasPerm = player.hasPermission(Perms.ADMIN_PERKS_CATALOG)
         if (!hasPerm) {
-            inv.setItem(
-                22,
-                icon(
-                    Material.BARRIER,
-                    g("menus.admin_perk_section.no_permission"),
-                    listOf(g("menus.admin_perk_section.you_do_not_have_permission_to_manage"))
-                )
+            inv.info(22, Material.BARRIER,
+                g("menus.admin_perk_section.no_permission"),
+                g("menus.admin_perk_section.you_do_not_have_permission_to_manage")
             )
-            val back = icon(Material.ARROW, g("menus.common.back.name"))
-            inv.setItem(45, back)
-            set(45, back) { p -> plugin.gui.open(p, AdminPerksMenu(plugin)) }
+            inv.back(45) { AdminPerksMenu(plugin) }
             return
         }
 
@@ -47,9 +41,7 @@ class AdminPerkSectionMenu(plugin: MayorPlugin, private val sectionId: String) :
                     listOf("<gray>${mm.escapeTags(blockReason)}</gray>", g("menus.admin_perk_section.install_the_addon_to_enable"))
                 )
             )
-            val back = icon(Material.ARROW, g("menus.common.back.name"))
-            inv.setItem(45, back)
-            set(45, back) { p -> plugin.gui.open(p, AdminPerkCatalogMenu(plugin)) }
+            inv.back(45) { AdminPerkCatalogMenu(plugin) }
             return
         }
 
@@ -61,8 +53,7 @@ class AdminPerkSectionMenu(plugin: MayorPlugin, private val sectionId: String) :
             g("menus.admin_perk_section.section_enabled", mapOf("enabled" to booleanLabel(enabled))),
             listOf(g("menus.admin_perk_section.toggle_this_entire_section"))
         )
-        inv.setItem(4, toggleSection)
-        setConfirm(4, toggleSection) { p ->
+        inv.confirmButton(4, toggleSection) { p, _ ->
             plugin.scope.launch(plugin.mainDispatcher) {
                 dispatchResult(p, plugin.adminUseCases.perks.setPerkSectionEnabled(p, sectionId, !enabled), denyOnNonSuccess = true)
                 plugin.gui.open(p, AdminPerkSectionMenu(plugin, sectionId))
@@ -83,8 +74,7 @@ class AdminPerkSectionMenu(plugin: MayorPlugin, private val sectionId: String) :
                 g("menus.admin_perk_section.shift_right_unlimited")
             )
         )
-        inv.setItem(6, limitItem)
-        setConfirm(6, limitItem) { p, click ->
+        inv.confirmButton(6, limitItem) { p, click ->
             val current = plugin.config.getInt("$base.pick_limit", 0).coerceAtLeast(0)
             val next = when (click) {
                 ClickType.SHIFT_LEFT -> current + 5
@@ -127,8 +117,7 @@ class AdminPerkSectionMenu(plugin: MayorPlugin, private val sectionId: String) :
                         add(g("menus.admin_perk_section.click_to_toggle_this_perk"))
                     }
                 )
-                inv.setItem(slot, item)
-                set(slot, item) { p ->
+                inv.button(slot, item) { p ->
                     overrideClickSound(UiClickSound.CONFIRM)
                     plugin.scope.launch(plugin.mainDispatcher) {
                         dispatchResult(p, plugin.adminUseCases.perks.setPerkEnabled(p, sectionId, perk.id, !perkEnabled), denyOnNonSuccess = true)
@@ -149,9 +138,7 @@ class AdminPerkSectionMenu(plugin: MayorPlugin, private val sectionId: String) :
             )
         }
 
-        val back = icon(Material.ARROW, g("menus.common.back.name"))
-        inv.setItem(45, back)
-        set(45, back) { p -> plugin.gui.open(p, AdminPerkCatalogMenu(plugin)) }
+        inv.back(45) { AdminPerkCatalogMenu(plugin) }
     }
 }
 

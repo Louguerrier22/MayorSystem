@@ -21,39 +21,25 @@ class AdminMessagingMenu(plugin: MayorPlugin) : Menu(plugin, "admin_messaging") 
                 || player.hasPermission(Perms.ADMIN_SETTINGS_EDIT)
 
         if (!canEdit) {
-            inv.setItem(
-                13,
-                icon(
-                    Material.BARRIER,
-                    g("menus.admin_messaging.no_permission"),
-                    listOf(g("menus.admin_messaging.you_do_not_have_access_to_messaging"))
-                )
+            inv.info(13, Material.BARRIER,
+                g("menus.admin_messaging.no_permission"),
+                g("menus.admin_messaging.you_do_not_have_access_to_messaging")
             )
-            val back = icon(Material.ARROW, g("menus.admin_messaging.back"))
-            inv.setItem(18, back)
-            set(18, back) { p -> plugin.gui.open(p, AdminSettingsMenu(plugin)) }
+            inv.link(18, Material.ARROW, g("menus.admin_messaging.back")) { AdminSettingsMenu(plugin) }
             return
         }
 
-        val prompts = icon(
-            Material.WRITABLE_BOOK,
+        inv.link(11, Material.WRITABLE_BOOK,
             g("menus.admin_messaging.chat_prompts"),
-            listOf(g("menus.admin_messaging.max_lengths_for_bio_and_request_fields"))
-        )
-        inv.setItem(11, prompts)
-        set(11, prompts) { p -> plugin.gui.open(p, AdminSettingsChatPromptsMenu(plugin)) }
+            g("menus.admin_messaging.max_lengths_for_bio_and_request_fields")
+        ) { AdminSettingsChatPromptsMenu(plugin) }
 
-        val broadcasts = icon(
-            Material.BELL,
+        inv.link(15, Material.BELL,
             g("menus.admin_messaging.election_broadcasts"),
-            listOf(g("menus.admin_messaging.toggle_election_announcements"))
-        )
-        inv.setItem(15, broadcasts)
-        set(15, broadcasts) { p -> plugin.gui.open(p, AdminBroadcastSettingsMenu(plugin)) }
+            g("menus.admin_messaging.toggle_election_announcements")
+        ) { AdminBroadcastSettingsMenu(plugin) }
 
-        val back = icon(Material.ARROW, g("menus.admin_messaging.back"))
-        inv.setItem(18, back)
-        set(18, back) { p -> plugin.gui.open(p, AdminSettingsMenu(plugin)) }
+        inv.link(18, Material.ARROW, g("menus.admin_messaging.back")) { AdminSettingsMenu(plugin) }
     }
 }
 

@@ -55,131 +55,90 @@ class AdminSettingsMenu(plugin: MayorPlugin) : Menu(plugin, "admin_settings") {
                 || canDisplay
 
         if (!canAccess) {
-            inv.setItem(
-                13,
-                icon(
-                    Material.BARRIER,
-                    g("menus.admin_settings.no_permission"),
-                    listOf(g("menus.admin_settings.you_do_not_have_permission_to_access"))
-                )
+            inv.info(13, Material.BARRIER,
+                g("menus.admin_settings.no_permission"),
+                g("menus.admin_settings.you_do_not_have_permission_to_access")
             )
-            val back = icon(Material.ARROW, g("menus.admin_settings.back"))
-            inv.setItem(36, back)
-            set(36, back) { p -> plugin.gui.open(p, AdminMenu(plugin)) }
+            inv.link(36, Material.ARROW, g("menus.admin_settings.back")) { AdminMenu(plugin) }
             return
         }
 
         if (canSystem) {
-            val general = icon(
-                Material.REDSTONE_TORCH,
+            inv.link(10, Material.REDSTONE_TORCH,
                 g("menus.admin_settings.system"),
-                listOf(g("menus.admin_settings.enable_disable_core_features"))
-            )
-            inv.setItem(10, general)
-            set(10, general) { p -> plugin.gui.open(p, AdminSettingsGeneralMenu(plugin)) }
+                g("menus.admin_settings.enable_disable_core_features")
+            ) { AdminSettingsGeneralMenu(plugin) }
         }
 
         if (canGovernance) {
-            val governance = icon(
-                Material.BELL,
+            inv.link(12, Material.BELL,
                 g("menus.admin_settings.governance"),
-                listOf(g("menus.admin_settings.tie_policy_stepdown_bonus_terms"))
-            )
-            inv.setItem(12, governance)
-            set(12, governance) { p -> plugin.gui.open(p, GovernanceSettingsMenu(plugin)) }
+                g("menus.admin_settings.tie_policy_stepdown_bonus_terms")
+            ) { GovernanceSettingsMenu(plugin) }
         }
 
         if (canTerm) {
-            val term = icon(
-                Material.CLOCK,
+            inv.link(14, Material.CLOCK,
                 g("menus.admin_settings.term_schedule"),
-                listOf(g("menus.admin_settings.term_length_vote_window_start_time"))
-            )
-            inv.setItem(14, term)
-            set(14, term) { p -> plugin.gui.open(p, AdminSettingsTermMenu(plugin)) }
+                g("menus.admin_settings.term_length_vote_window_start_time")
+            ) { AdminSettingsTermMenu(plugin) }
         }
 
         if (canElectionRules) {
-            val electionRules = icon(
-                Material.TARGET,
+            inv.link(16, Material.TARGET,
                 g("menus.admin_settings.election_rules"),
-                listOf(g("menus.admin_settings.vote_change_rules_and_stepdown_re_apply"))
-            )
-            inv.setItem(16, electionRules)
-            set(16, electionRules) { p -> plugin.gui.open(p, AdminElectionSettingsMenu(plugin)) }
+                g("menus.admin_settings.vote_change_rules_and_stepdown_re_apply")
+            ) { AdminElectionSettingsMenu(plugin) }
         }
 
         if (canApply) {
-            val apply = icon(
-                Material.EMERALD,
+            inv.link(19, Material.EMERALD,
                 g("menus.admin_settings.apply_requirements"),
-                listOf(g("menus.admin_settings.playtime_requirements_and_application_cost"))
-            )
-            inv.setItem(19, apply)
-            set(19, apply) { p -> plugin.gui.open(p, AdminSettingsApplyMenu(plugin)) }
+                g("menus.admin_settings.playtime_requirements_and_application_cost")
+            ) { AdminSettingsApplyMenu(plugin) }
         }
 
         if (canCustomRequests) {
-            val customReq = icon(
-                Material.COMPARATOR,
+            inv.link(21, Material.COMPARATOR,
                 g("menus.admin_settings.custom_requests"),
-                listOf(g("menus.admin_settings.who_can_request_perks_and_how_many"))
-            )
-            inv.setItem(21, customReq)
-            set(21, customReq) { p -> plugin.gui.open(p, AdminSettingsCustomRequestsMenu(plugin)) }
+                g("menus.admin_settings.who_can_request_perks_and_how_many")
+            ) { AdminSettingsCustomRequestsMenu(plugin) }
         }
 
         if (canMessaging) {
-            val prompts = icon(
-                Material.WRITABLE_BOOK,
+            inv.link(23, Material.WRITABLE_BOOK,
                 g("menus.admin_settings.chat_prompts"),
-                listOf(g("menus.admin_settings.max_lengths_for_bio_and_request_fields"))
-            )
-            inv.setItem(23, prompts)
-            set(23, prompts) { p -> plugin.gui.open(p, AdminSettingsChatPromptsMenu(plugin)) }
+                g("menus.admin_settings.max_lengths_for_bio_and_request_fields")
+            ) { AdminSettingsChatPromptsMenu(plugin) }
 
-            val broadcasts = icon(
-                Material.BELL,
+            inv.link(25, Material.BELL,
                 g("menus.admin_settings.election_broadcasts"),
-                listOf(g("menus.admin_settings.toggle_election_announcements"))
-            )
-            inv.setItem(25, broadcasts)
-            set(25, broadcasts) { p -> plugin.gui.open(p, AdminBroadcastSettingsMenu(plugin)) }
+                g("menus.admin_settings.toggle_election_announcements")
+            ) { AdminBroadcastSettingsMenu(plugin) }
         }
 
         if (canMayorGroup) {
-            val mayorGroup = icon(
-                Material.NAME_TAG,
+            inv.link(28, Material.NAME_TAG,
                 g("menus.admin_settings.display_reward"),
-                listOf(g("menus.admin_settings.manage_rank_and_tag_rewards"))
-            )
-            inv.setItem(28, mayorGroup)
-            set(28, mayorGroup) { p -> plugin.gui.open(p, AdminSettingsMayorGroupMenu(plugin)) }
+                g("menus.admin_settings.manage_rank_and_tag_rewards")
+            ) { AdminSettingsMayorGroupMenu(plugin) }
         }
 
         if (canCatalog) {
-            val catalog = icon(
-                Material.CHEST,
+            inv.link(30, Material.CHEST,
                 g("menus.admin_settings.perk_catalog"),
-                listOf(g("menus.admin_settings.enable_disable_sections_and_perks"))
-            )
-            inv.setItem(30, catalog)
-            set(30, catalog) { p -> plugin.gui.open(p, AdminPerkCatalogMenu(plugin)) }
+                g("menus.admin_settings.enable_disable_sections_and_perks")
+            ) { AdminPerkCatalogMenu(plugin) }
         }
 
         if (canDisplay) {
-            val display = icon(
-                Material.ARMOR_STAND,
+            inv.link(32, Material.ARMOR_STAND,
                 g("menus.admin_settings.display_holograms"),
-                listOf(g("menus.admin_settings.npc_leaderboard_hologram_controls"))
-            )
-            inv.setItem(32, display)
-            set(32, display) { p -> plugin.gui.open(p, AdminDisplayMenu(plugin)) }
+                g("menus.admin_settings.npc_leaderboard_hologram_controls")
+            ) { AdminDisplayMenu(plugin) }
         }
 
-        val back = icon(Material.ARROW, g("menus.admin_settings.back"))
-        inv.setItem(36, back)
-        set(36, back) { p -> plugin.gui.open(p, AdminMenu(plugin)) }
+        inv.link(36, Material.ARROW, g("menus.admin_settings.back")) { AdminMenu(plugin) }
     }
 }
 

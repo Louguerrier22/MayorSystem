@@ -41,43 +41,43 @@ class AdminMenu(plugin: MayorPlugin) : Menu(plugin, "admin") {
                 || player.hasPermission(Perms.ADMIN_SETTINGS_RELOAD)
 
         if (canSettings) {
-            val item = icon(Material.REDSTONE_TORCH, g("menus.admin.settings"), listOf(g("menus.admin.system_and_configuration")))
-            inv.setItem(10, item)
-            set(10, item) { p -> plugin.gui.open(p, AdminSettingsMenu(plugin)) }
+            inv.link(10, Material.REDSTONE_TORCH,
+                g("menus.admin.settings"),
+                g("menus.admin.system_and_configuration")
+            ) { AdminSettingsMenu(plugin) }
         }
 
         if (canElections) {
-            val item = icon(
-                Material.COMPARATOR,
+            inv.link(12, Material.COMPARATOR,
                 g("menus.admin.elections"),
-                listOf(g("menus.admin.force_start_end_settings_and_overrides"))
-            )
-            inv.setItem(12, item)
-            set(12, item) { p -> plugin.gui.open(p, AdminElectionMenu(plugin)) }
+                g("menus.admin.force_start_end_settings_and_overrides")
+            ) { AdminElectionMenu(plugin) }
         }
 
         if (canCandidates) {
-            val item = icon(Material.NAME_TAG, g("menus.admin.candidates"), listOf(g("menus.admin.manage_candidate_status_and_bans")))
-            inv.setItem(14, item)
-            set(14, item) { p -> plugin.gui.open(p, AdminCandidatesMenu(plugin)) }
+            inv.link(14, Material.NAME_TAG,
+                g("menus.admin.candidates"),
+                g("menus.admin.manage_candidate_status_and_bans")
+            ) { AdminCandidatesMenu(plugin) }
         }
 
         if (canPerks) {
-            val item = icon(Material.BOOK, g("menus.admin.perks"), listOf(g("menus.admin.catalog_requests_and_refresh")))
-            inv.setItem(16, item)
-            set(16, item) { p -> plugin.gui.open(p, AdminPerksMenu(plugin)) }
+            inv.link(16, Material.BOOK, g("menus.admin.perks"), g("menus.admin.catalog_requests_and_refresh")) {
+                AdminPerksMenu(plugin)
+            }
         }
 
         if (canMonitoring) {
-            val item = icon(Material.SPYGLASS, g("menus.admin.monitoring"), listOf(g("menus.admin.audit_logs_and_health_checks")))
-            inv.setItem(28, item)
-            set(28, item) { p -> plugin.gui.open(p, AdminMonitoringMenu(plugin)) }
+            inv.link(28, Material.SPYGLASS,
+                g("menus.admin.monitoring"),
+                g("menus.admin.audit_logs_and_health_checks")
+            ) { AdminMonitoringMenu(plugin) }
         }
 
         if (canMaintenance) {
-            val item = icon(Material.ANVIL, g("menus.admin.maintenance"), listOf(g("menus.admin.reloads_and_admin_utilities")))
-            inv.setItem(30, item)
-            set(30, item) { p -> plugin.gui.open(p, AdminDebugMenu(plugin)) }
+            inv.link(30, Material.ANVIL, g("menus.admin.maintenance"), g("menus.admin.reloads_and_admin_utilities")) {
+                AdminDebugMenu(plugin)
+            }
         }
 
         inv.setItem(40, icon(Material.ARROW, g("menus.admin.back")))

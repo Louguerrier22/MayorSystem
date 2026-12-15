@@ -8,7 +8,6 @@ import org.bukkit.Material
 import org.bukkit.entity.Player
 import org.bukkit.event.inventory.ClickType
 import org.bukkit.inventory.Inventory
-import kotlinx.coroutines.launch
 
 class AdminSettingsApplyMenu(plugin: MayorPlugin) : Menu(plugin, "admin_settings_apply") {
 
@@ -25,27 +24,15 @@ class AdminSettingsApplyMenu(plugin: MayorPlugin) : Menu(plugin, "admin_settings
             g("menus.admin_settings_apply.min_playtime_minutes", mapOf("value" to s.applyPlaytimeMinutes.toString())),
             listOf(g("menus.admin_settings_apply.left_right_60"), g("menus.admin_settings_apply.shift_300"))
         )
-        inv.setItem(11, playtimeItem)
-        setConfirm(11, playtimeItem) { p, click ->
+        inv.confirmButton(11, playtimeItem) { p, click ->
             val delta = playtimeDelta(click)
             if (delta == 0) {
                 denyClick()
-                return@setConfirm
+                return@confirmButton
             }
             val next = (s.applyPlaytimeMinutes + delta).coerceAtLeast(0)
-            plugin.scope.launch(plugin.mainDispatcher) {
-                dispatchResult(
-                    p,
-                    plugin.adminUseCases.settings.updateSettingsConfig(
-                        p,
-                        "apply.playtime_minutes",
-                        next,
-                        "admin.settings.playtime_set",
-                        mapOf("value" to next.toString())
-                    ),
-                    denyOnNonSuccess = true
-                )
-                plugin.gui.open(p, AdminSettingsApplyMenu(plugin))
+            saveSettingAndReopen(p, "apply.playtime_minutes", next, "admin.settings.playtime_set") {
+                AdminSettingsApplyMenu(plugin)
             }
         }
 
@@ -54,33 +41,19 @@ class AdminSettingsApplyMenu(plugin: MayorPlugin) : Menu(plugin, "admin_settings
             g("menus.admin_settings_apply.apply_cost", mapOf("value" to s.applyCost.toString())),
             listOf(g("menus.admin_settings_apply.left_right_100"), g("menus.admin_settings_apply.shift_1000"))
         )
-        inv.setItem(15, costItem)
-        setConfirm(15, costItem) { p, click ->
+        inv.confirmButton(15, costItem) { p, click ->
             val delta = costDelta(click)
             if (delta == 0.0) {
                 denyClick()
-                return@setConfirm
+                return@confirmButton
             }
             val next = (s.applyCost + delta).coerceAtLeast(0.0)
-            plugin.scope.launch(plugin.mainDispatcher) {
-                dispatchResult(
-                    p,
-                    plugin.adminUseCases.settings.updateSettingsConfig(
-                        p,
-                        "apply.cost",
-                        next,
-                        "admin.settings.apply_cost_set",
-                        mapOf("value" to next.toString())
-                    ),
-                    denyOnNonSuccess = true
-                )
-                plugin.gui.open(p, AdminSettingsApplyMenu(plugin))
+            saveSettingAndReopen(p, "apply.cost", next, "admin.settings.apply_cost_set") {
+                AdminSettingsApplyMenu(plugin)
             }
         }
 
-        val back = icon(Material.ARROW, g("menus.admin_settings_apply.back"))
-        inv.setItem(18, back)
-        set(18, back) { p -> plugin.gui.open(p, AdminSettingsMenu(plugin)) }
+        inv.link(18, Material.ARROW, g("menus.admin_settings_apply.back")) { AdminSettingsMenu(plugin) }
     }
 
     private fun playtimeDelta(click: ClickType): Int = when (click) {

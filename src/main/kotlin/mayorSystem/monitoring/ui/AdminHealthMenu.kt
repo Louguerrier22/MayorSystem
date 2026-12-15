@@ -89,20 +89,15 @@ class AdminHealthMenu(plugin: MayorPlugin) : Menu(plugin, "admin_health") {
 
         // Buttons
         val copy = icon(Material.PAPER, g("menus.admin_health.copy_report"), listOf(g("menus.admin_health.prints_full_report_to_console")))
-        inv.setItem(49, copy)
-        setConfirm(49, copy) { p, _ ->
+        inv.confirmButton(49, copy) { p, _ ->
             val report = buildReport(checks)
             plugin.logger.info("HealthCheck\n$report")
             plugin.messages.msg(p, "admin.monitoring.health_printed")
         }
 
-        val back = icon(Material.ARROW, g("menus.common.back.name"))
-        inv.setItem(45, back)
-        set(45, back) { p, _ -> plugin.gui.open(p, AdminMonitoringMenu(plugin)) }
+        inv.back(45) { AdminMonitoringMenu(plugin) }
 
-        val refresh = icon(Material.SPYGLASS, g("menus.admin_health.refresh"))
-        inv.setItem(53, refresh)
-        set(53, refresh) { p, _ -> plugin.gui.open(p, AdminHealthMenu(plugin)) }
+        inv.link(53, Material.SPYGLASS, g("menus.admin_health.refresh")) { AdminHealthMenu(plugin) }
     }
 
     private fun buildReport(checks: List<HealthCheck>): String {

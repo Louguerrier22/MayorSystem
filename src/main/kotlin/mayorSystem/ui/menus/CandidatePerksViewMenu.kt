@@ -84,8 +84,7 @@ class CandidatePerksViewMenu(
 
         if (totalPages > 1) {
             val prev = icon(Material.ARROW, g("menus.candidate_perks_view.prev.name"))
-            inv.setItem(30, prev)
-            set(30, prev) { p, _ ->
+            inv.button(30, prev) { p, _ ->
                 if (perkPage <= 0) {
                     denyClick()
                 } else {
@@ -95,8 +94,7 @@ class CandidatePerksViewMenu(
             }
 
             val next = icon(Material.ARROW, g("menus.candidate_perks_view.next.name"))
-            inv.setItem(32, next)
-            set(32, next) { p, _ ->
+            inv.button(32, next) { p, _ ->
                 if (perkPage >= totalPages - 1) {
                     denyClick()
                 } else {
@@ -108,13 +106,12 @@ class CandidatePerksViewMenu(
 
         val backSlot = 27
         if (backToConfirm != null) {
-            val backConfirm = icon(Material.ARROW, g("menus.common.back.name"), listOf(g("menus.candidate_perks_view.back_confirm.lore")))
-            inv.setItem(backSlot, backConfirm)
-            set(backSlot, backConfirm) { p -> plugin.gui.open(p, backToConfirm.invoke()) }
+            inv.link(backSlot, Material.ARROW,
+                g("menus.common.back.name"),
+                g("menus.candidate_perks_view.back_confirm.lore")
+            ) { backToConfirm.invoke() }
         } else {
-            val back = icon(Material.ARROW, g("menus.common.back.name"))
-            inv.setItem(backSlot, back)
-            set(backSlot, back) { p -> plugin.gui.open(p, backToList.invoke()) }
+            inv.back(backSlot) { backToList.invoke() }
         }
     }
 

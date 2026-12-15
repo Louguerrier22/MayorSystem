@@ -27,18 +27,14 @@ class MayorStepDownConfirmMenu(
         if (actionsBlocked != null || scheduleBlocked != null) {
             val reason = actionsBlocked ?: scheduleBlocked ?: g("menus.mayor_step_down_confirm.unavailable.fallback")
             inv.setItem(13, icon(Material.BARRIER, g("menus.mayor_step_down_confirm.unavailable.name"), listOf(reason)))
-            val back = icon(Material.ARROW, g("menus.common.back.name"))
-            inv.setItem(18, back)
-            set(18, back) { p, _ -> plugin.gui.open(p, MainMenu(plugin)) }
+            inv.back(18) { MainMenu(plugin) }
             return
         }
 
         val currentMayor = plugin.store.winner(term)
         if (currentMayor == null || currentMayor != player.uniqueId) {
             inv.setItem(13, icon(Material.BARRIER, g("menus.mayor_step_down_confirm.only_mayor.name")))
-            val back = icon(Material.ARROW, g("menus.common.back.name"))
-            inv.setItem(18, back)
-            set(18, back) { p, _ -> plugin.gui.open(p, MainMenu(plugin)) }
+            inv.back(18) { MainMenu(plugin) }
             return
         }
 
@@ -66,12 +62,10 @@ class MayorStepDownConfirmMenu(
         inv.setItem(13, head)
 
         val cancel = icon(Material.RED_DYE, g("menus.mayor_step_down_confirm.cancel.name"), listOf(g("menus.mayor_step_down_confirm.cancel.lore")))
-        inv.setItem(11, cancel)
-        setDeny(11, cancel) { p, _ -> plugin.gui.open(p, MainMenu(plugin)) }
+        inv.denyButton(11, cancel) { p, _ -> plugin.gui.open(p, MainMenu(plugin)) }
 
         val confirm = icon(Material.LIME_DYE, g("menus.mayor_step_down_confirm.confirm.name"), listOf(g("menus.mayor_step_down_confirm.confirm.lore")))
-        inv.setItem(15, confirm)
-        setConfirm(15, confirm) { p, _ ->
+        inv.confirmButton(15, confirm) { p, _ ->
             plugin.scope.launch(plugin.mainDispatcher) {
                 val completed = plugin.actionCoordinator.trySerialized("mayor-stepdown:${p.uniqueId}:$term") {
                     if (!p.hasPermission(Perms.CANDIDATE)) {

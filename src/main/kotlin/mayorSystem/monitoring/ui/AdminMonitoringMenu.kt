@@ -21,43 +21,29 @@ class AdminMonitoringMenu(plugin: MayorPlugin) : Menu(plugin, "admin_monitoring"
         val canHealth = player.hasPermission(Perms.ADMIN_HEALTH_VIEW)
 
         if (!canAudit && !canHealth) {
-            inv.setItem(
-                13,
-                icon(
-                    Material.BARRIER,
-                    g("menus.admin_monitoring.no_permission"),
-                    listOf(g("menus.admin_monitoring.you_do_not_have_access_to_monitoring"))
-                )
+            inv.info(13, Material.BARRIER,
+                g("menus.admin_monitoring.no_permission"),
+                g("menus.admin_monitoring.you_do_not_have_access_to_monitoring")
             )
-            val back = icon(Material.ARROW, g("menus.admin_monitoring.back"))
-            inv.setItem(18, back)
-            set(18, back) { p -> plugin.gui.open(p, AdminMenu(plugin)) }
+            inv.link(18, Material.ARROW, g("menus.admin_monitoring.back")) { AdminMenu(plugin) }
             return
         }
 
         if (canAudit) {
-            val audit = icon(
-                Material.PAPER,
+            inv.link(11, Material.PAPER,
                 g("menus.admin_monitoring.audit_log"),
-                listOf(g("menus.admin_monitoring.review_and_export_admin_actions"))
-            )
-            inv.setItem(11, audit)
-            set(11, audit) { p -> plugin.gui.open(p, AdminAuditMenu(plugin)) }
+                g("menus.admin_monitoring.review_and_export_admin_actions")
+            ) { AdminAuditMenu(plugin) }
         }
 
         if (canHealth) {
-            val health = icon(
-                Material.SPYGLASS,
+            inv.link(15, Material.SPYGLASS,
                 g("menus.admin_monitoring.health_check"),
-                listOf(g("menus.admin_monitoring.run_diagnostics_and_export_reports"))
-            )
-            inv.setItem(15, health)
-            set(15, health) { p -> plugin.gui.open(p, AdminHealthMenu(plugin)) }
+                g("menus.admin_monitoring.run_diagnostics_and_export_reports")
+            ) { AdminHealthMenu(plugin) }
         }
 
-        val back = icon(Material.ARROW, g("menus.admin_monitoring.back"))
-        inv.setItem(18, back)
-        set(18, back) { p -> plugin.gui.open(p, AdminMenu(plugin)) }
+        inv.link(18, Material.ARROW, g("menus.admin_monitoring.back")) { AdminMenu(plugin) }
     }
 }
 

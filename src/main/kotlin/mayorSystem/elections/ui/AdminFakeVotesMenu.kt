@@ -97,9 +97,8 @@ class AdminFakeVotesMenu(
                 g("menus.admin_fake_votes.controls.sort.lore.alphabetical")
             )
         )
-        inv.setItem(47, sortItem)
-        set(47, sortItem) { p, _ ->
-            if (!requirePerm(p, Perms.ADMIN_ELECTION_FAKE_VOTES)) return@set
+        inv.button(47, sortItem) { p, _ ->
+            if (!requirePerm(p, Perms.ADMIN_ELECTION_FAKE_VOTES)) return@button
             sortMode = nextSort(sortMode)
             page = 0
             plugin.gui.open(p, this)
@@ -119,9 +118,8 @@ class AdminFakeVotesMenu(
                 g("menus.admin_fake_votes.controls.search.lore.type")
             )
         )
-        inv.setItem(51, searchItem)
-        set(51, searchItem) { p, _ ->
-            if (!requirePerm(p, Perms.ADMIN_ELECTION_FAKE_VOTES)) return@set
+        inv.button(51, searchItem) { p, _ ->
+            if (!requirePerm(p, Perms.ADMIN_ELECTION_FAKE_VOTES)) return@button
             plugin.gui.openAnvilPrompt(
                 p,
                 gc("menus.admin_fake_votes.controls.search.prompt_title"),
@@ -141,30 +139,26 @@ class AdminFakeVotesMenu(
                 g("menus.admin_fake_votes.controls.clear_search.name"),
                 listOf(g("menus.admin_fake_votes.controls.clear_search.lore"))
             )
-            inv.setItem(52, clear)
-            set(52, clear) { p, _ ->
-                if (!requirePerm(p, Perms.ADMIN_ELECTION_FAKE_VOTES)) return@set
+            inv.button(52, clear) { p, _ ->
+                if (!requirePerm(p, Perms.ADMIN_ELECTION_FAKE_VOTES)) return@button
                 filter = ""
                 page = 0
                 plugin.gui.open(p, this)
             }
         }
 
-        val back = icon(Material.ARROW, g("menus.common.back.name"))
-        inv.setItem(45, back)
-        set(45, back) { p, _ -> plugin.gui.open(p, AdminElectionMenu(plugin)) }
+        inv.back(45) { AdminElectionMenu(plugin) }
 
         if (totalPages > 1) {
             val prev = icon(
                 Material.ARROW,
                 g("menus.admin_fake_votes.controls.prev.name")
             )
-            inv.setItem(46, prev)
-            set(46, prev) { p, _ ->
-                if (!requirePerm(p, Perms.ADMIN_ELECTION_FAKE_VOTES)) return@set
+            inv.button(46, prev) { p, _ ->
+                if (!requirePerm(p, Perms.ADMIN_ELECTION_FAKE_VOTES)) return@button
                 if (page <= 0) {
                     denyClick()
-                    return@set
+                    return@button
                 }
                 page -= 1
                 plugin.gui.open(p, this)
@@ -174,12 +168,11 @@ class AdminFakeVotesMenu(
                 Material.ARROW,
                 g("menus.admin_fake_votes.controls.next.name")
             )
-            inv.setItem(53, next)
-            set(53, next) { p, _ ->
-                if (!requirePerm(p, Perms.ADMIN_ELECTION_FAKE_VOTES)) return@set
+            inv.button(53, next) { p, _ ->
+                if (!requirePerm(p, Perms.ADMIN_ELECTION_FAKE_VOTES)) return@button
                 if (page >= totalPages - 1) {
                     denyClick()
-                    return@set
+                    return@button
                 }
                 page += 1
                 plugin.gui.open(p, this)
@@ -225,9 +218,8 @@ class AdminFakeVotesMenu(
                 )
             )
             val slot = slots[index]
-            inv.setItem(slot, item)
-            set(slot, item) { p, _ ->
-                if (!requirePerm(p, Perms.ADMIN_ELECTION_FAKE_VOTES)) return@set
+            inv.button(slot, item) { p, _ ->
+                if (!requirePerm(p, Perms.ADMIN_ELECTION_FAKE_VOTES)) return@button
                 plugin.gui.open(
                     p,
                     AdminFakeVoteAdjustMenu(

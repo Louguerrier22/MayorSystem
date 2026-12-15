@@ -61,9 +61,7 @@ class CandidateCustomPerksMenu(plugin: MayorPlugin, private val page: Int = 0) :
         val blocked = blockedReason(mayorSystem.config.SystemGateOption.ACTIONS)
         if (blocked != null) {
             inv.setItem(22, icon(Material.BARRIER, g("menus.candidate_custom.unavailable.name"), listOf(blocked)))
-            val back = icon(Material.ARROW, g("menus.common.back.name"))
-            inv.setItem(45, back)
-            set(45, back) { p -> plugin.gui.open(p, CandidateMenu(plugin)) }
+            inv.back(45) { CandidateMenu(plugin) }
             return
         }
 
@@ -154,42 +152,39 @@ class CandidateCustomPerksMenu(plugin: MayorPlugin, private val page: Int = 0) :
             if (canSubmit) g("menus.candidate_custom.submit.name_enabled") else g("menus.candidate_custom.submit.name_disabled"),
             submitLore
         )
-        inv.setItem(46, submit)
-        setConfirm(46, submit) { p, _ ->
+        inv.confirmButton(46, submit) { p, _ ->
             if (!p.hasPermission(Perms.CANDIDATE)) {
                 denyMsg(p, "errors.no_permission")
-                return@setConfirm
+                return@confirmButton
             }
             val nowConfirm = Instant.now()
             val currentTerm = plugin.termService.computeCached(nowConfirm).second
             if (currentTerm != term || !plugin.termService.isElectionOpen(nowConfirm, term)) {
                 denyMsg(p, "public.apply_closed")
-                return@setConfirm
+                return@confirmButton
             }
             val currentEntry = plugin.store.candidateEntry(term, p.uniqueId)
             val currentlyCandidate = currentEntry != null && currentEntry.status != CandidateStatus.REMOVED
             if (!currentlyCandidate) {
                 denyMsg(p, "public.apply_first_candidate")
-                return@setConfirm
+                return@confirmButton
             }
             val (ok, msg) = canRequestCustomPerk(p)
             if (!ok) {
                 denyMsg(p, "public.custom_requests_closed")
                 plugin.messages.msg(p, "public.custom_requests_reason", mapOf("reason" to msg))
-                return@setConfirm
+                return@confirmButton
             }
             val usedNow = plugin.store.requestCountForCandidate(term, p.uniqueId)
             if (limit > 0 && usedNow >= limit) {
                 denyMsg(p, "public.custom_requests_limit", mapOf("limit" to limit.toString()))
-                return@setConfirm
+                return@confirmButton
             }
             p.closeInventory()
             plugin.prompts.beginCustomPerkRequestFlow(p, term)
         }
 
-        val back = icon(Material.ARROW, g("menus.common.back.name"))
-        inv.setItem(45, back)
-        set(45, back) { p -> plugin.gui.open(p, CandidateMenu(plugin)) }
+        inv.back(45) { CandidateMenu(plugin) }
 
         shownRequests.forEachIndexed { index, req ->
             val slot = slots[index]
@@ -277,8 +272,7 @@ class CandidateCustomPerksMenu(plugin: MayorPlugin, private val page: Int = 0) :
         }
 
         val prev = icon(Material.ARROW, g("menus.candidate_custom.prev"))
-        inv.setItem(52, prev)
-        set(52, prev) { p, _ ->
+        inv.button(52, prev) { p, _ ->
             if (currentPage <= 0) {
                 denyClick()
             } else {
@@ -287,8 +281,7 @@ class CandidateCustomPerksMenu(plugin: MayorPlugin, private val page: Int = 0) :
         }
 
         val next = icon(Material.ARROW, g("menus.candidate_custom.next"))
-        inv.setItem(53, next)
-        set(53, next) { p, _ ->
+        inv.button(53, next) { p, _ ->
             if (currentPage >= totalPages - 1) {
                 denyClick()
             } else {

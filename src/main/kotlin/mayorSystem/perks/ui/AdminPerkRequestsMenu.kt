@@ -26,17 +26,11 @@ class AdminPerkRequestsMenu(plugin: MayorPlugin) : Menu(plugin, "admin_perk_requ
 
         val hasPerm = player.hasPermission(Perms.ADMIN_PERKS_REQUESTS)
         if (!hasPerm) {
-            inv.setItem(
-                22,
-                icon(
-                    Material.BARRIER,
-                    g("menus.admin_perk_requests.no_permission"),
-                    listOf(g("menus.admin_perk_requests.you_do_not_have_permission_to_review"))
-                )
+            inv.info(22, Material.BARRIER,
+                g("menus.admin_perk_requests.no_permission"),
+                g("menus.admin_perk_requests.you_do_not_have_permission_to_review")
             )
-            val back = icon(Material.ARROW, g("menus.common.back.name"))
-            inv.setItem(45, back)
-            set(45, back) { p -> plugin.gui.open(p, AdminPerksMenu(plugin)) }
+            inv.back(45) { AdminPerksMenu(plugin) }
             return
         }
 
@@ -71,8 +65,7 @@ class AdminPerkRequestsMenu(plugin: MayorPlugin) : Menu(plugin, "admin_perk_requ
                 )
             )
 
-            inv.setItem(slot, item)
-            setConfirm(slot, item) { p, click ->
+            inv.confirmButton(slot, item) { p, click ->
                 plugin.scope.launch(plugin.mainDispatcher) {
                     val result = when (click) {
                         ClickType.RIGHT, ClickType.SHIFT_RIGHT -> {
@@ -90,31 +83,12 @@ class AdminPerkRequestsMenu(plugin: MayorPlugin) : Menu(plugin, "admin_perk_requ
 
         }
 
-        val back = icon(Material.ARROW, g("menus.common.back.name"))
-        inv.setItem(45, back)
-        set(45, back) { p -> plugin.gui.open(p, AdminPerksMenu(plugin)) }
+        inv.back(45) { AdminPerksMenu(plugin) }
 
-        val prev = icon(Material.ARROW, g("menus.admin_perk_requests.prev"))
-        inv.setItem(46, prev)
-        set(46, prev) { p ->
-            if (page <= 0) {
-                denyClick()
-            } else {
-                page -= 1
-                plugin.gui.open(p, this)
-            }
-        }
-
-        val next = icon(Material.ARROW, g("menus.admin_perk_requests.next"))
-        inv.setItem(53, next)
-        set(53, next) { p ->
-            if (page >= totalPages - 1) {
-                denyClick()
-            } else {
-                page += 1
-                plugin.gui.open(p, this)
-            }
-        }
+        inv.pageButtons(::page, totalPages,
+            46, "menus.admin_perk_requests.prev",
+            53, "menus.admin_perk_requests.next"
+        )
     }
 }
 

@@ -46,9 +46,8 @@ class AdminDisplayMenu(plugin: MayorPlugin) : Menu(plugin, "admin_display") {
             g("menus.admin_display.display_mode"),
             modeLore
         )
-        inv.setItem(13, modeItem)
-        set(13, modeItem) { p, _ ->
-            if (!requirePerm(p, Perms.ADMIN_SETTINGS_EDIT)) return@set
+        inv.button(13, modeItem) { p, _ ->
+            if (!requirePerm(p, Perms.ADMIN_SETTINGS_EDIT)) return@button
             val next = if (mode == ShowcaseMode.SWITCHING) ShowcaseMode.INDIVIDUAL else ShowcaseMode.SWITCHING
             plugin.scope.launch(plugin.mainDispatcher) {
                 val result = plugin.adminUseCases.settings.updateConfig(
@@ -103,9 +102,7 @@ class AdminDisplayMenu(plugin: MayorPlugin) : Menu(plugin, "admin_display") {
             )
         }
 
-        val back = icon(Material.ARROW, g("menus.admin_display.back"))
-        inv.setItem(27, back)
-        set(27, back) { p -> plugin.gui.open(p, AdminSettingsMenu(plugin)) }
+        inv.link(27, Material.ARROW, g("menus.admin_display.back")) { AdminSettingsMenu(plugin) }
     }
 
     private fun drawNpcControls(

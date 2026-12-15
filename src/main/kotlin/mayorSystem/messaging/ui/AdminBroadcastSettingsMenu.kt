@@ -35,11 +35,10 @@ class AdminBroadcastSettingsMenu(plugin: MayorPlugin) : Menu(plugin, "admin_broa
                 g("menus.admin_broadcast_settings.right_click_switch_chat_title_both")
             )
         )
-        inv.setItem(11, lifecycleItem)
-        setConfirm(11, lifecycleItem) { p, click ->
+        inv.confirmButton(11, lifecycleItem) { p, click ->
             if (click != ClickType.LEFT && click != ClickType.RIGHT) {
                 denyClick()
-                return@setConfirm
+                return@confirmButton
             }
             plugin.scope.launch(plugin.mainDispatcher) {
                 val result = when (click) {
@@ -78,11 +77,10 @@ class AdminBroadcastSettingsMenu(plugin: MayorPlugin) : Menu(plugin, "admin_broa
                 g("menus.admin_broadcast_settings.click_cycle_disabled_chat_title_both")
             )
         )
-        inv.setItem(13, voteItem)
-        setConfirm(13, voteItem) { p, click ->
+        inv.confirmButton(13, voteItem) { p, click ->
             if (click != ClickType.LEFT) {
                 denyClick()
-                return@setConfirm
+                return@confirmButton
             }
             plugin.scope.launch(plugin.mainDispatcher) {
                 val next = nextMode(voteMode)
@@ -110,11 +108,10 @@ class AdminBroadcastSettingsMenu(plugin: MayorPlugin) : Menu(plugin, "admin_broa
                 g("menus.admin_broadcast_settings.click_cycle_disabled_chat_title_both")
             )
         )
-        inv.setItem(15, applyItem)
-        setConfirm(15, applyItem) { p, click ->
+        inv.confirmButton(15, applyItem) { p, click ->
             if (click != ClickType.LEFT) {
                 denyClick()
-                return@setConfirm
+                return@confirmButton
             }
             plugin.scope.launch(plugin.mainDispatcher) {
                 val next = nextMode(applyMode)
@@ -132,9 +129,7 @@ class AdminBroadcastSettingsMenu(plugin: MayorPlugin) : Menu(plugin, "admin_broa
             }
         }
 
-        val back = icon(Material.ARROW, g("menus.admin_broadcast_settings.back"))
-        inv.setItem(18, back)
-        set(18, back) { p -> plugin.gui.open(p, AdminSettingsMenu(plugin)) }
+        inv.link(18, Material.ARROW, g("menus.admin_broadcast_settings.back")) { AdminSettingsMenu(plugin) }
     }
 
     private fun normalizeMode(raw: String?, defaultMode: String): String {

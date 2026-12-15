@@ -58,9 +58,7 @@ class VoteMenu(plugin: MayorPlugin) : Menu(plugin, "vote") {
         val blocked = blockedReason(mayorSystem.config.SystemGateOption.ACTIONS)
         if (blocked != null) {
             inv.setItem(22, icon(Material.BARRIER, g("menus.vote.unavailable.name"), listOf(blocked)))
-            val back = icon(Material.ARROW, g("menus.common.back.name"))
-            inv.setItem(45, back)
-            set(45, back) { p, _ -> plugin.gui.open(p, MainMenu(plugin)) }
+            inv.back(45) { MainMenu(plugin) }
             return
         }
         val open = plugin.voteAccess.isElectionOpen(now, term)
@@ -155,8 +153,7 @@ class VoteMenu(plugin: MayorPlugin) : Menu(plugin, "vote") {
                 g("menus.vote.controls.sort.lore.perk_match")
             )
         )
-        inv.setItem(47, sortItem)
-        set(47, sortItem) { p, _ ->
+        inv.button(47, sortItem) { p, _ ->
             sortMode = nextSort(sortMode)
             page = 0
             plugin.gui.open(p, this)
@@ -182,8 +179,7 @@ class VoteMenu(plugin: MayorPlugin) : Menu(plugin, "vote") {
                 add(g("menus.vote.controls.perk_sort.lore.configure"))
             }
         )
-        inv.setItem(49, perkSortItem)
-        set(49, perkSortItem) { p, _ -> plugin.gui.open(p, VotePerkSortMenu(plugin, this)) }
+        inv.link(49, perkSortItem) { VotePerkSortMenu(plugin, this) }
 
         val searchItem = icon(
             Material.ANVIL,
@@ -195,8 +191,7 @@ class VoteMenu(plugin: MayorPlugin) : Menu(plugin, "vote") {
                 g("menus.vote.controls.search.lore.type")
             )
         )
-        inv.setItem(51, searchItem)
-        set(51, searchItem) { p, _ ->
+        inv.button(51, searchItem) { p, _ ->
             plugin.gui.openAnvilPrompt(
                 p,
                 gc("menus.vote.controls.search.prompt_title"),
@@ -211,46 +206,20 @@ class VoteMenu(plugin: MayorPlugin) : Menu(plugin, "vote") {
 
         if (filter.isNotBlank()) {
             val clear = icon(Material.BARRIER, g("menus.vote.controls.clear_search.name"), listOf(g("menus.vote.controls.clear_search.lore")))
-            inv.setItem(52, clear)
-            set(52, clear) { p, _ ->
+            inv.button(52, clear) { p, _ ->
                 filter = ""
                 page = 0
                 plugin.gui.open(p, this)
             }
         }
 
-        val back = icon(Material.ARROW, g("menus.common.back.name"))
-        inv.setItem(45, back)
-        set(45, back) { p, _ -> plugin.gui.open(p, MainMenu(plugin)) }
+        inv.back(45) { MainMenu(plugin) }
 
         if (totalPages > 1) {
-            val prev = icon(
-                Material.ARROW,
-                g("menus.vote.controls.prev.name")
+            inv.pageButtons(::page, totalPages,
+                46, "menus.vote.controls.prev.name",
+                53, "menus.vote.controls.next.name"
             )
-            inv.setItem(46, prev)
-            set(46, prev) { p, _ ->
-                if (page <= 0) {
-                    denyClick()
-                    return@set
-                }
-                page -= 1
-                plugin.gui.open(p, this)
-            }
-
-            val next = icon(
-                Material.ARROW,
-                g("menus.vote.controls.next.name")
-            )
-            inv.setItem(53, next)
-            set(53, next) { p, _ ->
-                if (page >= totalPages - 1) {
-                    denyClick()
-                    return@set
-                }
-                page += 1
-                plugin.gui.open(p, this)
-            }
         }
 
         val statusSlot = 50
@@ -354,16 +323,15 @@ class VoteMenu(plugin: MayorPlugin) : Menu(plugin, "vote") {
             var item = playerHead(c.uuid, c.lastKnownName, nameColor, lore)
             if (c.status == CandidateStatus.ACTIVE) item = glow(item)
 
-            inv.setItem(slot, item)
-            set(slot, item) { p, _ ->
+            inv.button(slot, item) { p, _ ->
                 if (!p.hasPermission(Perms.VOTE)) {
                     denyMsg(p, "errors.no_permission")
-                    return@set
+                    return@button
                 }
                 val canVoteFor = canVoteThisTerm && c.status == CandidateStatus.ACTIVE
                 if (canVoteFor) {
                     plugin.gui.open(p, VoteConfirmMenu(plugin, term, c.uuid))
-                    return@set
+                    return@button
                 }
 
                 when {

@@ -70,8 +70,7 @@ class VotePerkSortMenu(
                 g("menus.vote_perk_sort.strict.lore.toggle")
             )
         )
-        inv.setItem(48, strictItem)
-        set(48, strictItem) { p, _ ->
+        inv.button(48, strictItem) { p, _ ->
             parent.updatePerkSort(selected, !strict)
             plugin.gui.open(p, this)
         }
@@ -81,23 +80,19 @@ class VotePerkSortMenu(
             g("menus.vote_perk_sort.clear.name"),
             listOf(g("menus.vote_perk_sort.clear.lore"))
         )
-        inv.setItem(50, clearItem)
-        set(50, clearItem) { p, _ ->
+        inv.button(50, clearItem) { p, _ ->
             selected.clear()
             parent.updatePerkSort(selected, strict)
             plugin.gui.open(p, this)
         }
 
-        val back = icon(Material.ARROW, g("menus.common.back.name"), listOf(g("menus.vote_perk_sort.back.lore")))
-        inv.setItem(45, back)
-        set(45, back) { p, _ -> plugin.gui.open(p, parent) }
+        inv.link(45, Material.ARROW, g("menus.common.back.name"), g("menus.vote_perk_sort.back.lore")) { parent }
 
         if (sectionKeys.size > 1) {
             val prevSection = sectionKeys[(sectionIndex - 1 + sectionKeys.size) % sectionKeys.size]
             val nextSection = sectionKeys[(sectionIndex + 1) % sectionKeys.size]
             val prev = icon(Material.ARROW, g("menus.vote_perk_sort.prev_section.name"), listOf(g("menus.vote_perk_sort.prev_section.lore", mapOf("section" to prevSection))))
-            inv.setItem(46, prev)
-            set(46, prev) { p, _ ->
+            inv.button(46, prev) { p, _ ->
                 if (sectionIndex <= 0) {
                     sectionIndex = sectionKeys.size - 1
                 } else {
@@ -108,8 +103,7 @@ class VotePerkSortMenu(
             }
 
             val next = icon(Material.ARROW, g("menus.vote_perk_sort.next_section.name"), listOf(g("menus.vote_perk_sort.next_section.lore", mapOf("section" to nextSection))))
-            inv.setItem(53, next)
-            set(53, next) { p, _ ->
+            inv.button(53, next) { p, _ ->
                 sectionIndex = (sectionIndex + 1) % sectionKeys.size
                 page = 0
                 plugin.gui.open(p, this)
@@ -117,27 +111,10 @@ class VotePerkSortMenu(
         }
 
         if (totalPages > 1) {
-            val prevPage = icon(Material.ARROW, g("menus.vote_perk_sort.prev_page"))
-            inv.setItem(47, prevPage)
-            set(47, prevPage) { p, _ ->
-                if (page <= 0) {
-                    denyClick()
-                } else {
-                    page -= 1
-                    plugin.gui.open(p, this)
-                }
-            }
-
-            val nextPage = icon(Material.ARROW, g("menus.vote_perk_sort.next_page"))
-            inv.setItem(51, nextPage)
-            set(51, nextPage) { p, _ ->
-                if (page >= totalPages - 1) {
-                    denyClick()
-                } else {
-                    page += 1
-                    plugin.gui.open(p, this)
-                }
-            }
+            inv.pageButtons(::page, totalPages,
+                47, "menus.vote_perk_sort.prev_page",
+                51, "menus.vote_perk_sort.next_page"
+            )
         }
 
         for ((i, perk) in shown.withIndex()) {
@@ -151,8 +128,7 @@ class VotePerkSortMenu(
             val name = plugin.perks.resolveText(player, perk.displayNameMm)
             var item = icon(perk.icon, name, lore)
             if (isSelected) item = glow(item)
-            inv.setItem(slot, item)
-            set(slot, item) { p, _ ->
+            inv.button(slot, item) { p, _ ->
                 if (isSelected) {
                     selected.remove(perk.id)
                 } else {

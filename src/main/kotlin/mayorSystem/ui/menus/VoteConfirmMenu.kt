@@ -85,16 +85,14 @@ class VoteConfirmMenu(
             g("menus.vote_confirm.cancel.name"),
             listOf(g("menus.vote_confirm.cancel.lore"))
         )
-        inv.setItem(11, cancel)
-        setDeny(11, cancel) { p, _ -> plugin.gui.open(p, VoteMenu(plugin)) }
+        inv.denyButton(11, cancel) { p, _ -> plugin.gui.open(p, VoteMenu(plugin)) }
 
         val confirm = icon(
             Material.LIME_DYE,
             g("menus.vote_confirm.confirm.name"),
             listOf(g("menus.vote_confirm.confirm.lore"))
         )
-        inv.setItem(15, confirm)
-        setConfirm(15, confirm) { p, _ -> confirmVote(p) }
+        inv.confirmButton(15, confirm) { p, _ -> confirmVote(p) }
     }
 
     private fun confirmVote(player: Player) {

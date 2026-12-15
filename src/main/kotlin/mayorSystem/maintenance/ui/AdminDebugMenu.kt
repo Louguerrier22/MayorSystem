@@ -25,17 +25,11 @@ class AdminDebugMenu(plugin: MayorPlugin) : Menu(plugin, "admin_debug") {
         val canDebug = player.hasPermission(Perms.ADMIN_MAINTENANCE_DEBUG)
 
         if (!canReload && !canDebug) {
-            inv.setItem(
-                13,
-                icon(
-                    Material.BARRIER,
-                    g("menus.admin_debug.no_permission"),
-                    listOf(g("menus.admin_debug.you_do_not_have_access_to_maintenance"))
-                )
+            inv.info(13, Material.BARRIER,
+                g("menus.admin_debug.no_permission"),
+                g("menus.admin_debug.you_do_not_have_access_to_maintenance")
             )
-            val back = icon(Material.ARROW, g("menus.admin_debug.back"))
-            inv.setItem(BACK_SLOT, back)
-            set(BACK_SLOT, back) { p -> plugin.gui.open(p, AdminMenu(plugin)) }
+            inv.link(BACK_SLOT, Material.ARROW, g("menus.admin_debug.back")) { AdminMenu(plugin) }
             return
         }
 
@@ -90,9 +84,7 @@ class AdminDebugMenu(plugin: MayorPlugin) : Menu(plugin, "admin_debug") {
             }
         }
 
-        val back = icon(Material.ARROW, g("menus.admin_debug.back"))
-        inv.setItem(BACK_SLOT, back)
-        set(BACK_SLOT, back) { p -> plugin.gui.open(p, AdminMenu(plugin)) }
+        inv.link(BACK_SLOT, Material.ARROW, g("menus.admin_debug.back")) { AdminMenu(plugin) }
     }
 
     private data class MenuAction(

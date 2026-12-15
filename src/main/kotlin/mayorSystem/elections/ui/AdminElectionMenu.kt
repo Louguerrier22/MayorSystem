@@ -188,12 +188,11 @@ class AdminElectionMenu(plugin: MayorPlugin) : Menu(plugin, "admin_election") {
                     g("menus.admin_election.click_to_manage_candidate_totals")
                 )
             )
-            inv.setItem(40, item)
-            set(40, item) { admin, _ ->
+            inv.button(40, item) { admin, _ ->
                 if (!admin.hasPermission(Perms.ADMIN_ELECTION_FAKE_VOTES)) {
                     denyMsg(admin, "errors.no_permission")
                     plugin.gui.open(admin, AdminElectionMenu(plugin))
-                    return@set
+                    return@button
                 }
                 plugin.gui.open(admin, AdminFakeVotesMenu(plugin, electionTerm))
             }

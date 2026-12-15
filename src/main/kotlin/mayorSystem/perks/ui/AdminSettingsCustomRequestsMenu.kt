@@ -42,8 +42,7 @@ class AdminSettingsCustomRequestsMenu(plugin: MayorPlugin) : Menu(plugin, "admin
                 g("menus.admin_settings_custom_requests.shift_left_right_adjust_limit")
             )
         )
-        inv.setItem(13, customReqItem)
-        setConfirm(13, customReqItem) { p, click ->
+        inv.confirmButton(13, customReqItem) { p, click ->
             val update = when (click) {
                 ClickType.SHIFT_LEFT -> {
                     val nextLimit = (reqLimit + 1).coerceAtLeast(0)
@@ -83,7 +82,7 @@ class AdminSettingsCustomRequestsMenu(plugin: MayorPlugin) : Menu(plugin, "admin
                 }
                 else -> {
                     denyClick()
-                    return@setConfirm
+                    return@confirmButton
                 }
             }
             plugin.scope.launch(plugin.mainDispatcher) {
@@ -99,9 +98,7 @@ class AdminSettingsCustomRequestsMenu(plugin: MayorPlugin) : Menu(plugin, "admin
             }
         }
 
-        val back = icon(Material.ARROW, g("menus.admin_settings_custom_requests.back"))
-        inv.setItem(18, back)
-        set(18, back) { p -> plugin.gui.open(p, AdminSettingsMenu(plugin)) }
+        inv.link(18, Material.ARROW, g("menus.admin_settings_custom_requests.back")) { AdminSettingsMenu(plugin) }
     }
 
     private data class SettingsUpdate(

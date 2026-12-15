@@ -23,17 +23,11 @@ class AdminPerkCatalogMenu(plugin: MayorPlugin) : Menu(plugin, "admin_perk_catal
 
         val hasPerm = player.hasPermission(Perms.ADMIN_PERKS_CATALOG)
         if (!hasPerm) {
-            inv.setItem(
-                22,
-                icon(
-                    Material.BARRIER,
-                    g("menus.admin_perk_catalog.no_permission"),
-                    listOf(g("menus.admin_perk_catalog.you_do_not_have_permission_to_manage"))
-                )
+            inv.info(22, Material.BARRIER,
+                g("menus.admin_perk_catalog.no_permission"),
+                g("menus.admin_perk_catalog.you_do_not_have_permission_to_manage")
             )
-            val back = icon(Material.ARROW, g("menus.common.back.name"))
-            inv.setItem(45, back)
-            set(45, back) { p -> plugin.gui.open(p, AdminPerksMenu(plugin)) }
+            inv.back(45) { AdminPerksMenu(plugin) }
             return
         }
 
@@ -50,13 +44,9 @@ class AdminPerkCatalogMenu(plugin: MayorPlugin) : Menu(plugin, "admin_perk_catal
 
         val sec = plugin.config.getConfigurationSection("perks.sections")
         if (sec == null || sec.getKeys(false).isEmpty()) {
-            inv.setItem(
-                22,
-                icon(
-                    Material.BARRIER,
-                    g("menus.admin_perk_catalog.no_perk_sections_configured"),
-                    listOf(g("menus.admin_perk_catalog.configure_perks_sections_in_config_yml"))
-                )
+            inv.info(22, Material.BARRIER,
+                g("menus.admin_perk_catalog.no_perk_sections_configured"),
+                g("menus.admin_perk_catalog.configure_perks_sections_in_config_yml")
             )
         } else {
             val slots = contentSlots(inv)
@@ -86,16 +76,15 @@ class AdminPerkCatalogMenu(plugin: MayorPlugin) : Menu(plugin, "admin_perk_catal
                         }
                     }
                 )
-                inv.setItem(slot, item)
-                set(slot, item) { p, click ->
+                inv.button(slot, item) { p, click ->
                     if (!available) {
                         denyMm(p, "<red>$blockReason</red>")
-                        return@set
+                        return@button
                     }
                     when (click) {
                         ClickType.RIGHT -> {
                             plugin.gui.open(p, AdminPerkSectionMenu(plugin, id))
-                            return@set
+                            return@button
                         }
                         ClickType.LEFT -> {
                             overrideClickSound(UiClickSound.CONFIRM)
@@ -109,39 +98,20 @@ class AdminPerkCatalogMenu(plugin: MayorPlugin) : Menu(plugin, "admin_perk_catal
                         }
                         else -> {
                             denyClick()
-                            return@set
+                            return@button
                         }
                     }
                 }
 
             }
 
-            val prev = icon(Material.ARROW, g("menus.admin_perk_catalog.prev"))
-            inv.setItem(46, prev)
-            set(46, prev) { p ->
-                if (page <= 0) {
-                    denyClick()
-                } else {
-                    page -= 1
-                    plugin.gui.open(p, this)
-                }
-            }
-
-            val next = icon(Material.ARROW, g("menus.admin_perk_catalog.next"))
-            inv.setItem(53, next)
-            set(53, next) { p ->
-                if (page >= totalPages - 1) {
-                    denyClick()
-                } else {
-                    page += 1
-                    plugin.gui.open(p, this)
-                }
-            }
+            inv.pageButtons(::page, totalPages,
+                46, "menus.admin_perk_catalog.prev",
+                53, "menus.admin_perk_catalog.next"
+            )
         }
 
-        val back = icon(Material.ARROW, g("menus.common.back.name"))
-        inv.setItem(45, back)
-        set(45, back) { p -> plugin.gui.open(p, AdminPerksMenu(plugin)) }
+        inv.back(45) { AdminPerksMenu(plugin) }
     }
 }
 

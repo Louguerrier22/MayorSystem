@@ -101,8 +101,7 @@ class AdminForceElectMenu(plugin: MayorPlugin) : Menu(plugin, "admin_force_elect
                 g("menus.admin_force_elect.offline_mode_may_be_heavy_on_very")
             )
         )
-        inv.setItem(49, modeItem)
-        set(49, modeItem) { p, _ ->
+        inv.button(49, modeItem) { p, _ ->
             st.includeOffline = !st.includeOffline
             st.page = 0
             st.lastTouchedMs = System.currentTimeMillis()
@@ -120,8 +119,7 @@ class AdminForceElectMenu(plugin: MayorPlugin) : Menu(plugin, "admin_force_elect
                 g("menus.admin_force_elect.all_no_filter")
             )
         )
-        inv.setItem(47, filterItem)
-        set(47, filterItem) { p, click ->
+        inv.button(47, filterItem) { p, click ->
             val curIdx = LETTERS.indexOf(st.startsWith).coerceAtLeast(0)
             val nextIdx = when (click) {
                 ClickType.RIGHT, ClickType.SHIFT_RIGHT -> (curIdx - 1).let { if (it < 0) LETTERS.size - 1 else it }
@@ -139,8 +137,7 @@ class AdminForceElectMenu(plugin: MayorPlugin) : Menu(plugin, "admin_force_elect
             g("menus.admin_force_elect.clear_forced_mayor"),
             listOf(g("menus.admin_force_elect.clears_forced_mayor_for_term", mapOf("term" to (electionTerm + 1).toString())))
         )
-        inv.setItem(48, clearForced)
-        setConfirm(48, clearForced) { p, _ ->
+        inv.confirmButton(48, clearForced) { p, _ ->
             plugin.scope.launch(plugin.mainDispatcher) {
                 dispatchResult(p, plugin.adminUseCases.elections.clearForcedMayor(p, electionTerm), denyOnNonSuccess = true)
                 plugin.gui.open(p, AdminForceElectMenu(plugin))
@@ -183,8 +180,7 @@ class AdminForceElectMenu(plugin: MayorPlugin) : Menu(plugin, "admin_force_elect
                 if (offline.isOnline) g("menus.admin_force_elect.online_2") else g("menus.admin_force_elect.offline")
             ))
             val slot = GRID_SLOTS[idx]
-            inv.setItem(slot, head)
-            set(slot, head) { admin, click ->
+            inv.button(slot, head) { admin, click ->
                 when (click) {
                     ClickType.RIGHT, ClickType.SHIFT_RIGHT -> {
                         beginFlow(admin, electionTerm, uuid, name, AdminForceElectFlow.Mode.SET_FORCED)
@@ -197,13 +193,9 @@ class AdminForceElectMenu(plugin: MayorPlugin) : Menu(plugin, "admin_force_elect
         }
 
         if (entries.isEmpty()) {
-            inv.setItem(
-                22,
-                icon(
-                    Material.BARRIER,
-                    g("menus.admin_force_elect.no_players_found"),
-                    listOf(g("menus.admin_force_elect.change_the_mode_or_letter_filter"))
-                )
+            inv.info(22, Material.BARRIER,
+                g("menus.admin_force_elect.no_players_found"),
+                g("menus.admin_force_elect.change_the_mode_or_letter_filter")
             )
         }
 
@@ -213,8 +205,7 @@ class AdminForceElectMenu(plugin: MayorPlugin) : Menu(plugin, "admin_force_elect
 
         inv.setItem(45, icon(Material.ARROW, g("menus.common.back.name")))
         val prev = icon(Material.ARROW, g("menus.admin_force_elect.prev"))
-        inv.setItem(46, prev)
-        set(46, prev) { p, _ ->
+        inv.button(46, prev) { p, _ ->
             if (st.page <= 0) {
                 denyClick()
             } else {
@@ -225,8 +216,7 @@ class AdminForceElectMenu(plugin: MayorPlugin) : Menu(plugin, "admin_force_elect
         }
 
         val next = icon(Material.ARROW, g("menus.admin_force_elect.next"))
-        inv.setItem(53, next)
-        set(53, next) { p, _ ->
+        inv.button(53, next) { p, _ ->
             if (st.page >= pages - 1) {
                 denyClick()
             } else {

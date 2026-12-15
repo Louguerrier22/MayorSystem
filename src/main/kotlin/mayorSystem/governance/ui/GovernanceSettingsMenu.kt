@@ -10,7 +10,6 @@ import org.bukkit.Material
 import org.bukkit.entity.Player
 import org.bukkit.event.inventory.ClickType
 import org.bukkit.inventory.Inventory
-import kotlinx.coroutines.launch
 
 class GovernanceSettingsMenu(plugin: MayorPlugin) : Menu(plugin, "governance_settings") {
 
@@ -30,8 +29,7 @@ class GovernanceSettingsMenu(plugin: MayorPlugin) : Menu(plugin, "governance_set
                 g("menus.governance_settings.and_extra_perks")
             )
         )
-        inv.setItem(11, bonus)
-        set(11, bonus) { p -> plugin.gui.open(p, AdminBonusTermMenu(plugin)) }
+        inv.link(11, bonus) { AdminBonusTermMenu(plugin) }
 
         val mayorStepdownLabel = when (s.mayorStepdownPolicy) {
             MayorStepdownPolicy.OFF -> g("menus.governance_settings.label_off")
@@ -52,26 +50,14 @@ class GovernanceSettingsMenu(plugin: MayorPlugin) : Menu(plugin, "governance_set
                 g("menus.governance_settings.click_to_cycle")
             )
         )
-        inv.setItem(13, mayorStepdownItem)
-        setConfirm(13, mayorStepdownItem) { p, click ->
+        inv.confirmButton(13, mayorStepdownItem) { p, click ->
             if (click != ClickType.LEFT) {
                 denyClick()
-                return@setConfirm
+                return@confirmButton
             }
             val next = s.mayorStepdownPolicy.next()
-            plugin.scope.launch(plugin.mainDispatcher) {
-                dispatchResult(
-                    p,
-                    plugin.adminUseCases.settings.updateSettingsConfig(
-                        p,
-                        "election.mayor_stepdown",
-                        next.name,
-                        "admin.settings.mayor_stepdown_set",
-                        mapOf("value" to next.name)
-                    ),
-                    denyOnNonSuccess = true
-                )
-                plugin.gui.open(p, GovernanceSettingsMenu(plugin))
+            saveSettingAndReopen(p, "election.mayor_stepdown", next.name, "admin.settings.mayor_stepdown_set") {
+                GovernanceSettingsMenu(plugin)
             }
         }
 
@@ -89,35 +75,21 @@ class GovernanceSettingsMenu(plugin: MayorPlugin) : Menu(plugin, "governance_set
             g("menus.governance_settings.tie_policy", mapOf("value" to s.tiePolicy.name)),
             policyLore
         )
-        inv.setItem(15, policyItem)
-        setConfirm(15, policyItem) { p, click ->
+        inv.confirmButton(15, policyItem) { p, click ->
             val next: TiePolicy = when (click) {
                 ClickType.LEFT -> s.tiePolicy.next()
                 ClickType.RIGHT -> s.tiePolicy.prev()
                 else -> {
                     denyClick()
-                    return@setConfirm
+                    return@confirmButton
                 }
             }
-            plugin.scope.launch(plugin.mainDispatcher) {
-                dispatchResult(
-                    p,
-                    plugin.adminUseCases.settings.updateSettingsConfig(
-                        p,
-                        "election.tie_policy",
-                        next.name,
-                        "admin.settings.tie_policy_set",
-                        mapOf("value" to next.name)
-                    ),
-                    denyOnNonSuccess = true
-                )
-                plugin.gui.open(p, GovernanceSettingsMenu(plugin))
+            saveSettingAndReopen(p, "election.tie_policy", next.name, "admin.settings.tie_policy_set") {
+                GovernanceSettingsMenu(plugin)
             }
         }
 
-        val back = icon(Material.ARROW, g("menus.governance_settings.back"))
-        inv.setItem(18, back)
-        set(18, back) { p -> plugin.gui.open(p, AdminSettingsMenu(plugin)) }
+        inv.link(18, Material.ARROW, g("menus.governance_settings.back")) { AdminSettingsMenu(plugin) }
     }
 }
 

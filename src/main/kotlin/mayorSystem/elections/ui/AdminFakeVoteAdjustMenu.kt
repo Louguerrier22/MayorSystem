@@ -30,17 +30,11 @@ class AdminFakeVoteAdjustMenu(
 
         val entry = plugin.store.candidates(term, includeRemoved = true).firstOrNull { it.uuid == candidate }
         if (entry == null) {
-            inv.setItem(
-                22,
-                icon(
-                    Material.BARRIER,
-                    g("menus.admin_fake_vote_adjust.missing.name"),
-                    listOf(g("menus.admin_fake_vote_adjust.missing.lore"))
-                )
+            inv.info(22, Material.BARRIER,
+                g("menus.admin_fake_vote_adjust.missing.name"),
+                g("menus.admin_fake_vote_adjust.missing.lore")
             )
-            val back = icon(Material.ARROW, g("menus.common.back.name"))
-            inv.setItem(36, back)
-            set(36, back) { p, _ -> plugin.gui.open(p, backToList.invoke()) }
+            inv.back(36) { backToList.invoke() }
             return
         }
 
@@ -68,9 +62,8 @@ class AdminFakeVoteAdjustMenu(
                 g("menus.admin_fake_vote_adjust.head.lore.click_view")
             )
         )
-        inv.setItem(4, head)
-        set(4, head) { p, _ ->
-            if (!requirePerm(p, Perms.ADMIN_ELECTION_FAKE_VOTES)) return@set
+        inv.button(4, head) { p, _ ->
+            if (!requirePerm(p, Perms.ADMIN_ELECTION_FAKE_VOTES)) return@button
             plugin.gui.open(
                 p,
                     mayorSystem.ui.menus.CandidatePerksViewMenu(
@@ -92,9 +85,8 @@ class AdminFakeVoteAdjustMenu(
                 g("menus.admin_fake_vote_adjust.decrement.lore.shift")
             )
         )
-        inv.setItem(20, decrement)
-        set(20, decrement) { p, click ->
-            if (!requirePerm(p, Perms.ADMIN_ELECTION_FAKE_VOTES)) return@set
+        inv.button(20, decrement) { p, click ->
+            if (!requirePerm(p, Perms.ADMIN_ELECTION_FAKE_VOTES)) return@button
             adjustFakeVotes(p, -incrementFor(click))
         }
 
@@ -119,9 +111,8 @@ class AdminFakeVoteAdjustMenu(
                 g("menus.admin_fake_vote_adjust.increment.lore.shift")
             )
         )
-        inv.setItem(24, increment)
-        set(24, increment) { p, click ->
-            if (!requirePerm(p, Perms.ADMIN_ELECTION_FAKE_VOTES)) return@set
+        inv.button(24, increment) { p, click ->
+            if (!requirePerm(p, Perms.ADMIN_ELECTION_FAKE_VOTES)) return@button
             adjustFakeVotes(p, incrementFor(click))
         }
 
@@ -134,9 +125,8 @@ class AdminFakeVoteAdjustMenu(
                 g("menus.admin_fake_vote_adjust.custom.lore.hint")
             )
         )
-        inv.setItem(31, custom)
-        set(31, custom) { p, _ ->
-            if (!requirePerm(p, Perms.ADMIN_ELECTION_FAKE_VOTES)) return@set
+        inv.button(31, custom) { p, _ ->
+            if (!requirePerm(p, Perms.ADMIN_ELECTION_FAKE_VOTES)) return@button
             plugin.gui.openAnvilPrompt(
                 p,
                 gc("menus.admin_fake_vote_adjust.custom.prompt_title"),
@@ -158,9 +148,7 @@ class AdminFakeVoteAdjustMenu(
             }
         }
 
-        val back = icon(Material.ARROW, g("menus.common.back.name"))
-        inv.setItem(36, back)
-        set(36, back) { p, _ -> plugin.gui.open(p, backToList.invoke()) }
+        inv.back(36) { backToList.invoke() }
     }
 
     internal fun submitCustomAdjustment(who: Player, parsed: Int, fallbackName: String) =

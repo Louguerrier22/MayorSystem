@@ -74,8 +74,7 @@ class MayorProfileMenu(
 
         if (totalPages > 1) {
             val prev = icon(Material.ARROW, g("menus.mayor_profile.prev.name"))
-            inv.setItem(30, prev)
-            set(30, prev) { p, _ ->
+            inv.button(30, prev) { p, _ ->
                 if (perkPage <= 0) {
                     denyClick()
                 } else {
@@ -85,8 +84,7 @@ class MayorProfileMenu(
             }
 
             val next = icon(Material.ARROW, g("menus.mayor_profile.next.name"))
-            inv.setItem(32, next)
-            set(32, next) { p, _ ->
+            inv.button(32, next) { p, _ ->
                 if (perkPage >= totalPages - 1) {
                     denyClick()
                 } else {
@@ -96,9 +94,7 @@ class MayorProfileMenu(
             }
         }
 
-        val back = icon(Material.ARROW, g("menus.common.back.name"))
-        inv.setItem(27, back)
-        set(27, back) { p -> plugin.gui.open(p, backTo.invoke()) }
+        inv.back(27) { backTo.invoke() }
     }
 
     private fun displayMayorName(): String =

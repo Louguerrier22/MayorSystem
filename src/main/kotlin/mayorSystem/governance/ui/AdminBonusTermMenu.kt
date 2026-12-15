@@ -7,7 +7,6 @@ import org.bukkit.Material
 import org.bukkit.entity.Player
 import org.bukkit.event.inventory.ClickType
 import org.bukkit.inventory.Inventory
-import kotlinx.coroutines.launch
 
 /**
  * Bonus term configuration UI.
@@ -54,22 +53,10 @@ class AdminBonusTermMenu(plugin: MayorPlugin) : Menu(plugin, "admin_bonus_term")
             g("menus.admin_bonus_term.toggle_bonus_terms"),
             listOf(g("menus.admin_bonus_term.click_to_toggle"))
         )
-        inv.setItem(11, toggleItem)
-        setConfirm(11, toggleItem) { p, _ ->
+        inv.confirmButton(11, toggleItem) { p, _ ->
             val next = !enabled
-            plugin.scope.launch(plugin.mainDispatcher) {
-                dispatchResult(
-                    p,
-                    plugin.adminUseCases.settings.updateSettingsConfig(
-                        p,
-                        "term.bonus_term.enabled",
-                        next,
-                        "admin.settings.bonus_enabled_set",
-                        mapOf("value" to next.toString())
-                    ),
-                    denyOnNonSuccess = true
-                )
-                plugin.gui.open(p, AdminBonusTermMenu(plugin))
+            saveSettingAndReopen(p, "term.bonus_term.enabled", next, "admin.settings.bonus_enabled_set") {
+                AdminBonusTermMenu(plugin)
             }
         }
 
@@ -83,8 +70,7 @@ class AdminBonusTermMenu(plugin: MayorPlugin) : Menu(plugin, "admin_bonus_term")
                 g("menus.admin_bonus_term.shift_right_5")
             )
         )
-        inv.setItem(13, everyItem)
-        setConfirm(13, everyItem) { p, click ->
+        inv.confirmButton(13, everyItem) { p, click ->
             val delta = when (click) {
                 ClickType.SHIFT_LEFT -> 5
                 ClickType.SHIFT_RIGHT -> -5
@@ -92,19 +78,8 @@ class AdminBonusTermMenu(plugin: MayorPlugin) : Menu(plugin, "admin_bonus_term")
                 else -> 1
             }
             val next = (everyX + delta).coerceAtLeast(1)
-            plugin.scope.launch(plugin.mainDispatcher) {
-                dispatchResult(
-                    p,
-                    plugin.adminUseCases.settings.updateSettingsConfig(
-                        p,
-                        "term.bonus_term.every_x_terms",
-                        next,
-                        "admin.settings.bonus_every_set",
-                        mapOf("value" to next.toString())
-                    ),
-                    denyOnNonSuccess = true
-                )
-                plugin.gui.open(p, AdminBonusTermMenu(plugin))
+            saveSettingAndReopen(p, "term.bonus_term.every_x_terms", next, "admin.settings.bonus_every_set") {
+                AdminBonusTermMenu(plugin)
             }
         }
 
@@ -120,8 +95,7 @@ class AdminBonusTermMenu(plugin: MayorPlugin) : Menu(plugin, "admin_bonus_term")
                 g("menus.admin_bonus_term.normal_perks_per_term", mapOf("normal_perks" to normalPerks.toString()))
             )
         )
-        inv.setItem(15, perksItem)
-        setConfirm(15, perksItem) { p, click ->
+        inv.confirmButton(15, perksItem) { p, click ->
             val delta = when (click) {
                 ClickType.SHIFT_LEFT -> 5
                 ClickType.SHIFT_RIGHT -> -5
@@ -129,19 +103,8 @@ class AdminBonusTermMenu(plugin: MayorPlugin) : Menu(plugin, "admin_bonus_term")
                 else -> 1
             }
             val next = (perksPerBonus + delta).coerceAtLeast(1)
-            plugin.scope.launch(plugin.mainDispatcher) {
-                dispatchResult(
-                    p,
-                    plugin.adminUseCases.settings.updateSettingsConfig(
-                        p,
-                        "term.bonus_term.perks_per_bonus_term",
-                        next,
-                        "admin.settings.bonus_perks_set",
-                        mapOf("value" to next.toString())
-                    ),
-                    denyOnNonSuccess = true
-                )
-                plugin.gui.open(p, AdminBonusTermMenu(plugin))
+            saveSettingAndReopen(p, "term.bonus_term.perks_per_bonus_term", next, "admin.settings.bonus_perks_set") {
+                AdminBonusTermMenu(plugin)
             }
         }
 

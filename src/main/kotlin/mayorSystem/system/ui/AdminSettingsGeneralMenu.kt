@@ -7,7 +7,6 @@ import net.kyori.adventure.text.Component
 import org.bukkit.Material
 import org.bukkit.entity.Player
 import org.bukkit.inventory.Inventory
-import kotlinx.coroutines.launch
 
 class AdminSettingsGeneralMenu(plugin: MayorPlugin) : Menu(plugin, "admin_settings_general") {
 
@@ -28,23 +27,11 @@ class AdminSettingsGeneralMenu(plugin: MayorPlugin) : Menu(plugin, "admin_settin
                     command = g("menus.admin_settings_general.admin_settings_enable_options")
                 )
         )
-        inv.setItem(13, enabledItem)
-        setConfirm(13, enabledItem) { p, _ ->
-            if (!requirePerm(p, Perms.ADMIN_SETTINGS_EDIT)) return@setConfirm
+        inv.confirmButton(13, enabledItem) { p, _ ->
+            if (!requirePerm(p, Perms.ADMIN_SETTINGS_EDIT)) return@confirmButton
             val next = !s.enabled
-            plugin.scope.launch(plugin.mainDispatcher) {
-                dispatchResult(
-                    p,
-                    plugin.adminUseCases.settings.updateSettingsConfig(
-                        p,
-                        "enabled",
-                        next,
-                        "admin.settings.enabled_set",
-                        mapOf("value" to next.toString())
-                    ),
-                    denyOnNonSuccess = true
-                )
-                plugin.gui.open(p, AdminSettingsGeneralMenu(plugin))
+            saveSettingAndReopen(p, "enabled", next, "admin.settings.enabled_set") {
+                AdminSettingsGeneralMenu(plugin)
             }
         }
 
@@ -58,23 +45,11 @@ class AdminSettingsGeneralMenu(plugin: MayorPlugin) : Menu(plugin, "admin_settin
                     command = g("menus.admin_settings_general.admin_settings_pause_options")
                 )
         )
-        inv.setItem(11, pauseItem)
-        setConfirm(11, pauseItem) { p, _ ->
-            if (!requirePerm(p, Perms.ADMIN_SETTINGS_EDIT)) return@setConfirm
+        inv.confirmButton(11, pauseItem) { p, _ ->
+            if (!requirePerm(p, Perms.ADMIN_SETTINGS_EDIT)) return@confirmButton
             val next = !s.pauseEnabled
-            plugin.scope.launch(plugin.mainDispatcher) {
-                dispatchResult(
-                    p,
-                    plugin.adminUseCases.settings.updateSettingsConfig(
-                        p,
-                        "pause.enabled",
-                        next,
-                        "admin.settings.pause_enabled_set",
-                        mapOf("value" to next.toString())
-                    ),
-                    denyOnNonSuccess = true
-                )
-                plugin.gui.open(p, AdminSettingsGeneralMenu(plugin))
+            saveSettingAndReopen(p, "pause.enabled", next, "admin.settings.pause_enabled_set") {
+                AdminSettingsGeneralMenu(plugin)
             }
         }
 
@@ -83,27 +58,15 @@ class AdminSettingsGeneralMenu(plugin: MayorPlugin) : Menu(plugin, "admin_settin
             g("menus.admin_settings_general.public_access", mapOf("value" to booleanLabel(s.publicEnabled))),
             listOf(g("menus.admin_settings_general.toggle_player_access_staff_unaffected"))
         )
-        inv.setItem(15, publicItem)
-        setConfirm(15, publicItem) { p, _ ->
-            if (!requireAnyPerm(p, listOf(Perms.ADMIN_SETTINGS_EDIT, Perms.ADMIN_SYSTEM_TOGGLE))) return@setConfirm
+        inv.confirmButton(15, publicItem) { p, _ ->
+            if (!requireAnyPerm(p, listOf(Perms.ADMIN_SETTINGS_EDIT, Perms.ADMIN_SYSTEM_TOGGLE))) return@confirmButton
             if (!s.enabled) {
                 plugin.messages.msg(p, "admin.system.master_off")
-                return@setConfirm
+                return@confirmButton
             }
             val next = !s.publicEnabled
-            plugin.scope.launch(plugin.mainDispatcher) {
-                dispatchResult(
-                    p,
-                    plugin.adminUseCases.settings.updateSettingsConfig(
-                        p,
-                        "public_enabled",
-                        next,
-                        "admin.settings.public_enabled_set",
-                        mapOf("value" to next.toString())
-                    ),
-                    denyOnNonSuccess = true
-                )
-                plugin.gui.open(p, AdminSettingsGeneralMenu(plugin))
+            saveSettingAndReopen(p, "public_enabled", next, "admin.settings.public_enabled_set") {
+                AdminSettingsGeneralMenu(plugin)
             }
         }
 
@@ -117,9 +80,8 @@ class AdminSettingsGeneralMenu(plugin: MayorPlugin) : Menu(plugin, "admin_settin
                     command = g("menus.admin_settings_general.click_to_edit")
                 )
         )
-        inv.setItem(20, pauseOptionsItem)
-        set(20, pauseOptionsItem) { p, _ ->
-            if (!requirePerm(p, Perms.ADMIN_SETTINGS_EDIT)) return@set
+        inv.button(20, pauseOptionsItem) { p, _ ->
+            if (!requirePerm(p, Perms.ADMIN_SETTINGS_EDIT)) return@button
             plugin.gui.open(p, AdminSettingsPauseOptionsMenu(plugin))
         }
 
@@ -133,15 +95,12 @@ class AdminSettingsGeneralMenu(plugin: MayorPlugin) : Menu(plugin, "admin_settin
                     command = g("menus.admin_settings_general.click_to_edit")
                 )
         )
-        inv.setItem(22, enableOptionsItem)
-        set(22, enableOptionsItem) { p, _ ->
-            if (!requirePerm(p, Perms.ADMIN_SETTINGS_EDIT)) return@set
+        inv.button(22, enableOptionsItem) { p, _ ->
+            if (!requirePerm(p, Perms.ADMIN_SETTINGS_EDIT)) return@button
             plugin.gui.open(p, AdminSettingsEnableOptionsMenu(plugin))
         }
 
-        val back = icon(Material.ARROW, g("menus.admin_settings_general.back"))
-        inv.setItem(27, back)
-        set(27, back) { p -> plugin.gui.open(p, AdminSettingsMenu(plugin)) }
+        inv.link(27, Material.ARROW, g("menus.admin_settings_general.back")) { AdminSettingsMenu(plugin) }
     }
 
     private fun optionsLore(

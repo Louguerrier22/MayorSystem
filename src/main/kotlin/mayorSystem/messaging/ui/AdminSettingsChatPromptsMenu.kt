@@ -8,7 +8,6 @@ import org.bukkit.Material
 import org.bukkit.entity.Player
 import org.bukkit.event.inventory.ClickType
 import org.bukkit.inventory.Inventory
-import kotlinx.coroutines.launch
 
 /**
  * Admin settings for chat prompt max lengths.
@@ -34,90 +33,31 @@ class AdminSettingsChatPromptsMenu(plugin: MayorPlugin) : Menu(plugin, "admin_se
             g("menus.admin_settings_chat_prompts.min_1_max_500")
         )
 
-        val bio = icon(
-            Material.NAME_TAG,
-            g("menus.admin_settings_chat_prompts.bio_max_length", mapOf("value" to s.chatPromptMaxBioChars.toString())),
-            help + listOf("", g("menus.admin_settings_chat_prompts.used_for_candidate_bio_editing"))
-        )
-        inv.setItem(11, bio)
-        setConfirm(11, bio) { p, click ->
-            val next = nextInt(s.chatPromptMaxBioChars, click) ?: run {
-                denyClick()
-                return@setConfirm
-            }
-            plugin.scope.launch(plugin.mainDispatcher) {
-                dispatchResult(
-                    p,
-                    plugin.adminUseCases.settings.updateSettingsConfig(
-                        p,
-                        "ux.chat_prompts.max_length.bio",
-                        next,
-                        "admin.settings.chat_prompts_set",
-                        mapOf("field" to "bio", "value" to next.toString())
-                    ),
-                    denyOnNonSuccess = true
-                )
-                plugin.gui.open(p, AdminSettingsChatPromptsMenu(plugin))
+        fun limit(slot: Int, material: Material, field: String, name: String, usage: String, current: () -> Int) {
+            val item = icon(material, g(name, mapOf("value" to current().toString())), help + listOf("", g(usage)))
+            inv.confirmButton(slot, item) { p, click ->
+                val next = nextInt(current(), click) ?: return@confirmButton denyClick()
+                saveSettingAndReopen(
+                    p, "ux.chat_prompts.max_length.$field", next, "admin.settings.chat_prompts_set",
+                    mapOf("field" to field, "value" to next.toString())
+                ) { AdminSettingsChatPromptsMenu(plugin) }
             }
         }
 
-        val title = icon(
-            Material.OAK_SIGN,
-            g("menus.admin_settings_chat_prompts.request_title_max_length", mapOf("value" to s.chatPromptMaxTitleChars.toString())),
-            help + listOf("", g("menus.admin_settings_chat_prompts.used_for_custom_perk_request_titles"))
-        )
-        inv.setItem(13, title)
-        setConfirm(13, title) { p, click ->
-            val next = nextInt(s.chatPromptMaxTitleChars, click) ?: run {
-                denyClick()
-                return@setConfirm
-            }
-            plugin.scope.launch(plugin.mainDispatcher) {
-                dispatchResult(
-                    p,
-                    plugin.adminUseCases.settings.updateSettingsConfig(
-                        p,
-                        "ux.chat_prompts.max_length.title",
-                        next,
-                        "admin.settings.chat_prompts_set",
-                        mapOf("field" to "title", "value" to next.toString())
-                    ),
-                    denyOnNonSuccess = true
-                )
-                plugin.gui.open(p, AdminSettingsChatPromptsMenu(plugin))
-            }
-        }
+        limit(11, Material.NAME_TAG, "bio",
+            "menus.admin_settings_chat_prompts.bio_max_length",
+            "menus.admin_settings_chat_prompts.used_for_candidate_bio_editing"
+        ) { s.chatPromptMaxBioChars }
+        limit(13, Material.OAK_SIGN, "title",
+            "menus.admin_settings_chat_prompts.request_title_max_length",
+            "menus.admin_settings_chat_prompts.used_for_custom_perk_request_titles"
+        ) { s.chatPromptMaxTitleChars }
+        limit(15, Material.BOOK, "description",
+            "menus.admin_settings_chat_prompts.request_description_max_length",
+            "menus.admin_settings_chat_prompts.used_for_custom_perk_request_descriptions"
+        ) { s.chatPromptMaxDescChars }
 
-        val desc = icon(
-            Material.BOOK,
-            g("menus.admin_settings_chat_prompts.request_description_max_length", mapOf("value" to s.chatPromptMaxDescChars.toString())),
-            help + listOf("", g("menus.admin_settings_chat_prompts.used_for_custom_perk_request_descriptions"))
-        )
-        inv.setItem(15, desc)
-        setConfirm(15, desc) { p, click ->
-            val next = nextInt(s.chatPromptMaxDescChars, click) ?: run {
-                denyClick()
-                return@setConfirm
-            }
-            plugin.scope.launch(plugin.mainDispatcher) {
-                dispatchResult(
-                    p,
-                    plugin.adminUseCases.settings.updateSettingsConfig(
-                        p,
-                        "ux.chat_prompts.max_length.description",
-                        next,
-                        "admin.settings.chat_prompts_set",
-                        mapOf("field" to "description", "value" to next.toString())
-                    ),
-                    denyOnNonSuccess = true
-                )
-                plugin.gui.open(p, AdminSettingsChatPromptsMenu(plugin))
-            }
-        }
-
-        val back = icon(Material.ARROW, g("menus.admin_settings_chat_prompts.back"))
-        inv.setItem(18, back)
-        set(18, back) { p -> plugin.gui.open(p, AdminSettingsMenu(plugin)) }
+        inv.link(18, Material.ARROW, g("menus.admin_settings_chat_prompts.back")) { AdminSettingsMenu(plugin) }
     }
 
     private fun nextInt(current: Int, click: ClickType): Int? {

@@ -96,13 +96,9 @@ class AdminApplyBanSearchMenu(
         set(45, inv.getItem(45)!!) { p, _ -> plugin.gui.open(p, AdminCandidatesMenu(plugin)) }
 
         if (loadingOffline) {
-            inv.setItem(
-                4,
-                icon(
-                    Material.CLOCK,
-                    g("menus.admin_apply_ban_search.loading_offline_players"),
-                    listOf(g("menus.admin_apply_ban_search.try_again_in_a_moment"))
-                )
+            inv.info(4, Material.CLOCK,
+                g("menus.admin_apply_ban_search.loading_offline_players"),
+                g("menus.admin_apply_ban_search.try_again_in_a_moment")
             )
         }
 
@@ -133,13 +129,11 @@ class AdminApplyBanSearchMenu(
             lore += g("menus.admin_apply_ban_search.click_to_manage_ban")
 
             val item = playerHead(uuid, "<yellow>$name</yellow>", lore)
-            inv.setItem(slot, item)
-            set(slot, item) { p, _ -> plugin.gui.open(p, AdminApplyBanTypeMenu(plugin, uuid, name)) }
+            inv.link(slot, item) { AdminApplyBanTypeMenu(plugin, uuid, name) }
         }
 
         val prev = icon(Material.ARROW, g("menus.admin_apply_ban_search.prev"))
-        inv.setItem(48, prev)
-        set(48, prev) { p, _ ->
+        inv.button(48, prev) { p, _ ->
             if (page <= 0) {
                 denyClick()
             } else {
@@ -148,8 +142,7 @@ class AdminApplyBanSearchMenu(
         }
 
         val next = icon(Material.ARROW, g("menus.admin_apply_ban_search.next"))
-        inv.setItem(52, next)
-        set(52, next) { p, _ ->
+        inv.button(52, next) { p, _ ->
             if (page >= totalPages - 1) {
                 denyClick()
             } else {

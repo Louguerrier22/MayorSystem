@@ -19,17 +19,11 @@ class CandidateMenu(plugin: MayorPlugin) : Menu(plugin, "candidate") {
         border(inv)
 
         if (!player.hasPermission(mayorSystem.security.Perms.CANDIDATE)) {
-            inv.setItem(
-                22,
-                icon(
-                    Material.BARRIER,
-                    g("menus.candidate.no_permission.name"),
-                    listOf(g("menus.candidate.no_permission.lore"))
-                )
+            inv.info(22, Material.BARRIER,
+                g("menus.candidate.no_permission.name"),
+                g("menus.candidate.no_permission.lore")
             )
-            val back = icon(Material.ARROW, g("menus.common.back.name"))
-            inv.setItem(27, back)
-            set(27, back) { p, _ -> plugin.gui.open(p, MainMenu(plugin)) }
+            inv.back(27) { MainMenu(plugin) }
             return
         }
 
@@ -66,16 +60,15 @@ class CandidateMenu(plugin: MayorPlugin) : Menu(plugin, "candidate") {
         }
 
         val head = selfHead(player, g("menus.candidate.profile.name", mapOf("player" to displayName(player))), headLore)
-        inv.setItem(13, head)
-        set(13, head) { p, _ ->
-            if (!requireNotBlocked(p, mayorSystem.config.SystemGateOption.ACTIONS)) return@set
+        inv.button(13, head) { p, _ ->
+            if (!requireNotBlocked(p, mayorSystem.config.SystemGateOption.ACTIONS)) return@button
             if (!electionOpen) {
                 denyMsg(p, "public.apply_closed")
-                return@set
+                return@button
             }
             if (!p.hasPermission("mayor.apply")) {
                 denyMsg(p, "errors.no_permission")
-                return@set
+                return@button
             }
             if (!isCandidate) {
                 p.performCommand("mayor apply")
@@ -108,12 +101,11 @@ class CandidateMenu(plugin: MayorPlugin) : Menu(plugin, "candidate") {
         }
 
         val bioItem = icon(Material.WRITABLE_BOOK, g("menus.candidate.bio.name"), bioLore)
-        inv.setItem(11, bioItem)
-        set(11, bioItem) { p, _ ->
-            if (!requireNotBlocked(p, mayorSystem.config.SystemGateOption.ACTIONS)) return@set
+        inv.button(11, bioItem) { p, _ ->
+            if (!requireNotBlocked(p, mayorSystem.config.SystemGateOption.ACTIONS)) return@button
             if (!isCandidate) {
                 denyMsg(p, "public.apply_first_bio")
-                return@set
+                return@button
             }
             p.closeInventory()
             plugin.prompts.beginBioEditFlow(p, term)
@@ -127,11 +119,10 @@ class CandidateMenu(plugin: MayorPlugin) : Menu(plugin, "candidate") {
                 if (!isCandidate) g("menus.candidate.preview.lore.not_candidate") else g("menus.candidate.preview.lore.read_only")
             )
         )
-        inv.setItem(15, previewItem)
-        set(15, previewItem) { p, _ ->
+        inv.button(15, previewItem) { p, _ ->
             if (!isCandidate) {
                 denyMsg(p, "public.apply_first_candidate")
-                return@set
+                return@button
             }
             plugin.gui.open(
                 p,
@@ -154,9 +145,8 @@ class CandidateMenu(plugin: MayorPlugin) : Menu(plugin, "candidate") {
                 g("menus.candidate.custom.lore.2")
             )
         )
-        inv.setItem(20, customItem)
-        set(20, customItem) { p, _ ->
-            if (!requireNotBlocked(p, mayorSystem.config.SystemGateOption.ACTIONS)) return@set
+        inv.button(20, customItem) { p, _ ->
+            if (!requireNotBlocked(p, mayorSystem.config.SystemGateOption.ACTIONS)) return@button
             plugin.gui.open(p, CandidateCustomPerksMenu(plugin))
         }
 
@@ -201,31 +191,28 @@ class CandidateMenu(plugin: MayorPlugin) : Menu(plugin, "candidate") {
             add(g("menus.candidate.step_down.lore.confirm"))
         }
         val stepDownItem = icon(Material.RED_DYE, g("menus.candidate.step_down.name"), stepDownLore)
-        inv.setItem(24, stepDownItem)
-        set(24, stepDownItem) { p, _ ->
-            if (!requireNotBlocked(p, mayorSystem.config.SystemGateOption.ACTIONS)) return@set
+        inv.button(24, stepDownItem) { p, _ ->
+            if (!requireNotBlocked(p, mayorSystem.config.SystemGateOption.ACTIONS)) return@button
             val entry = plugin.store.candidateEntry(term, p.uniqueId)
             if (plugin.settings.mayorStepdownPolicy == mayorSystem.config.MayorStepdownPolicy.OFF) {
                 denyMsg(p, "public.stepdown_disabled")
-                return@set
+                return@button
             }
             if (!electionOpen) {
                 if (isMayor && plugin.settings.mayorStepdownPolicy != mayorSystem.config.MayorStepdownPolicy.OFF) {
                     plugin.gui.open(p, MayorStepDownConfirmMenu(plugin, currentTerm, plugin.settings.mayorStepdownPolicy))
-                    return@set
+                    return@button
                 }
                 denyMsg(p, "public.stepdown_closed")
-                return@set
+                return@button
             }
             if (entry == null || entry.status == CandidateStatus.REMOVED) {
                 denyMsg(p, "public.stepdown_not_candidate")
-                return@set
+                return@button
             }
             plugin.gui.open(p, StepDownConfirmMenu(plugin, term, p.uniqueId))
         }
 
-        val back = icon(Material.ARROW, g("menus.common.back.name"))
-        inv.setItem(27, back)
-        set(27, back) { p, _ -> plugin.gui.open(p, MainMenu(plugin)) }
+        inv.back(27) { MainMenu(plugin) }
     }
 }

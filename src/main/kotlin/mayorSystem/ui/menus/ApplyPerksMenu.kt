@@ -28,17 +28,13 @@ class ApplyPerksMenu(
         val blocked = blockedReason(mayorSystem.config.SystemGateOption.ACTIONS)
         if (blocked != null) {
             inv.setItem(22, icon(Material.BARRIER, g("menus.apply_perks.unavailable.name"), listOf(blocked)))
-            val back = icon(Material.ARROW, g("menus.common.back.name"))
-            inv.setItem(45, back)
-            set(45, back) { p -> plugin.gui.open(p, MainMenu(plugin)) }
+            inv.back(45) { MainMenu(plugin) }
             return
         }
 
         if (!plugin.termService.isElectionOpen(now, term)) {
             inv.setItem(22, icon(Material.BARRIER, g("menus.apply_perks.closed.name")))
-            val back = icon(Material.ARROW, g("menus.common.back.name"))
-            inv.setItem(45, back)
-            set(45, back) { p -> plugin.gui.open(p, MainMenu(plugin)) }
+            inv.back(45) { MainMenu(plugin) }
             return
         }
 
@@ -52,9 +48,7 @@ class ApplyPerksMenu(
                     listOf(g("menus.apply_perks.section_unavailable.lore", mapOf("reason" to reason)))
                 )
             )
-            val back = icon(Material.ARROW, g("menus.common.back.name"))
-            inv.setItem(45, back)
-            set(45, back) { p -> plugin.gui.open(p, ApplySectionsMenu(plugin)) }
+            inv.back(45) { ApplySectionsMenu(plugin) }
             return
         }
 
@@ -138,8 +132,7 @@ class ApplyPerksMenu(
                     )
                 )
                 if (selected) glow(item)
-                inv.setItem(slot, item)
-                setConfirm(slot, item) { p, _ ->
+                inv.confirmButton(slot, item) { p, _ ->
                     val next = chosen.toMutableSet()
                     if (selected) {
                         next.remove(perkId)
@@ -147,7 +140,7 @@ class ApplyPerksMenu(
                         if (next.size >= allowed) {
                             overrideClickSound(UiClickSound.NOT_ALLOWED)
                             plugin.messages.msg(p, "public.perk_limit", mapOf("limit" to allowed.toString()))
-                            return@setConfirm
+                            return@confirmButton
                         }
                         if (sectionLimit != null) {
                             val sectionCount = plugin.perks.countSelectedInSection(next, sectionId)
@@ -158,7 +151,7 @@ class ApplyPerksMenu(
                                     "public.perk_section_limit",
                                     mapOf("section" to sectionId, "limit" to sectionLimit.toString())
                                 )
-                                return@setConfirm
+                                return@confirmButton
                             }
                         }
                         next.add(perkId)
@@ -169,9 +162,9 @@ class ApplyPerksMenu(
             }
         }
 
-        val back = icon(Material.ARROW, g("menus.common.back.name"), listOf(g("menus.apply_perks.back.lore")))
-        inv.setItem(45, back)
-        set(45, back) { p -> plugin.gui.open(p, ApplySectionsMenu(plugin)) }
+        inv.link(45, Material.ARROW, g("menus.common.back.name"), g("menus.apply_perks.back.lore")) {
+            ApplySectionsMenu(plugin)
+        }
 
         val next = icon(
             Material.LIME_WOOL,
@@ -181,8 +174,7 @@ class ApplyPerksMenu(
                 g("menus.apply_perks.next.lore.2")
             )
         )
-        inv.setItem(53, next)
-        set(53, next) { p, _ -> plugin.gui.open(p, ApplyConfirmMenu(plugin)) }
+        inv.link(53, next) { ApplyConfirmMenu(plugin) }
     }
 
     companion object {

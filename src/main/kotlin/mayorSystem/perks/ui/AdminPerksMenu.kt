@@ -24,17 +24,11 @@ class AdminPerksMenu(plugin: MayorPlugin) : Menu(plugin, "admin_perks") {
         val canRefresh = player.hasPermission(Perms.ADMIN_PERKS_REFRESH)
 
         if (!canCatalog && !canRequests && !canRefresh) {
-            inv.setItem(
-                13,
-                icon(
-                    Material.BARRIER,
-                    g("menus.admin_perks.no_permission"),
-                    listOf(g("menus.admin_perks.you_do_not_have_access_to_perks"))
-                )
+            inv.info(13, Material.BARRIER,
+                g("menus.admin_perks.no_permission"),
+                g("menus.admin_perks.you_do_not_have_access_to_perks")
             )
-            val back = icon(Material.ARROW, g("menus.admin_perks.back"))
-            inv.setItem(BACK_SLOT, back)
-            set(BACK_SLOT, back) { p -> plugin.gui.open(p, AdminMenu(plugin)) }
+            inv.link(BACK_SLOT, Material.ARROW, g("menus.admin_perks.back")) { AdminMenu(plugin) }
             return
         }
 
@@ -72,9 +66,7 @@ class AdminPerksMenu(plugin: MayorPlugin) : Menu(plugin, "admin_perks") {
             set(slot, action.item, action.onClick)
         }
 
-        val back = icon(Material.ARROW, g("menus.admin_perks.back"))
-        inv.setItem(BACK_SLOT, back)
-        set(BACK_SLOT, back) { p -> plugin.gui.open(p, AdminMenu(plugin)) }
+        inv.link(BACK_SLOT, Material.ARROW, g("menus.admin_perks.back")) { AdminMenu(plugin) }
     }
 
     private data class MenuAction(

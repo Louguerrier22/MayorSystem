@@ -10,7 +10,6 @@ import org.bukkit.event.inventory.ClickType
 import org.bukkit.inventory.Inventory
 import java.time.Duration
 import java.time.Instant
-import kotlinx.coroutines.launch
 
 class AdminSettingsTermMenu(plugin: MayorPlugin) : Menu(plugin, "admin_settings_term") {
 
@@ -29,31 +28,19 @@ class AdminSettingsTermMenu(plugin: MayorPlugin) : Menu(plugin, "admin_settings_
             g("menus.admin_settings_term.term_length", mapOf("value" to s.termLength.toString())),
             scheduleLore(scheduleLocked, currentTerm, g("menus.admin_settings_term.left_right_1_day"), g("menus.admin_settings_term.shift_7_days"))
         )
-        inv.setItem(11, termItem)
-        setConfirm(11, termItem) { p, click ->
+        inv.confirmButton(11, termItem) { p, click ->
             if (scheduleLocked) {
                 denyScheduleLocked(p, currentTerm)
-                return@setConfirm
+                return@confirmButton
             }
             val delta = durationDelta(click, normal = Duration.ofDays(1), shifted = Duration.ofDays(7))
             if (delta == Duration.ZERO) {
                 denyClick()
-                return@setConfirm
+                return@confirmButton
             }
             val next = (s.termLength + delta).coerceAtLeast(Duration.ofDays(1))
-            plugin.scope.launch(plugin.mainDispatcher) {
-                dispatchResult(
-                    p,
-                    plugin.adminUseCases.settings.updateSettingsConfig(
-                        p,
-                        "term.length",
-                        next.toString(),
-                        "admin.settings.term_length_set",
-                        mapOf("value" to next.toString())
-                    ),
-                    denyOnNonSuccess = true
-                )
-                plugin.gui.open(p, AdminSettingsTermMenu(plugin))
+            saveSettingAndReopen(p, "term.length", next.toString(), "admin.settings.term_length_set") {
+                AdminSettingsTermMenu(plugin)
             }
         }
 
@@ -62,31 +49,19 @@ class AdminSettingsTermMenu(plugin: MayorPlugin) : Menu(plugin, "admin_settings_
             g("menus.admin_settings_term.vote_window", mapOf("value" to s.voteWindow.toString())),
             scheduleLore(scheduleLocked, currentTerm, g("menus.admin_settings_term.left_right_6_hours"), g("menus.admin_settings_term.shift_1_day"))
         )
-        inv.setItem(13, voteItem)
-        setConfirm(13, voteItem) { p, click ->
+        inv.confirmButton(13, voteItem) { p, click ->
             if (scheduleLocked) {
                 denyScheduleLocked(p, currentTerm)
-                return@setConfirm
+                return@confirmButton
             }
             val delta = durationDelta(click, normal = Duration.ofHours(6), shifted = Duration.ofDays(1))
             if (delta == Duration.ZERO) {
                 denyClick()
-                return@setConfirm
+                return@confirmButton
             }
             val next = (s.voteWindow + delta).coerceAtLeast(Duration.ofHours(1))
-            plugin.scope.launch(plugin.mainDispatcher) {
-                dispatchResult(
-                    p,
-                    plugin.adminUseCases.settings.updateSettingsConfig(
-                        p,
-                        "term.vote_window",
-                        next.toString(),
-                        "admin.settings.vote_window_set",
-                        mapOf("value" to next.toString())
-                    ),
-                    denyOnNonSuccess = true
-                )
-                plugin.gui.open(p, AdminSettingsTermMenu(plugin))
+            saveSettingAndReopen(p, "term.vote_window", next.toString(), "admin.settings.vote_window_set") {
+                AdminSettingsTermMenu(plugin)
             }
         }
 
@@ -104,31 +79,19 @@ class AdminSettingsTermMenu(plugin: MayorPlugin) : Menu(plugin, "admin_settings_
                 }
             }
         )
-        inv.setItem(15, startItem)
-        setConfirm(15, startItem) { p, click ->
+        inv.confirmButton(15, startItem) { p, click ->
             if (scheduleLocked) {
                 denyScheduleLocked(p, currentTerm)
-                return@setConfirm
+                return@confirmButton
             }
             val delta = durationDelta(click, normal = Duration.ofHours(1), shifted = Duration.ofDays(1))
             if (delta == Duration.ZERO) {
                 denyClick()
-                return@setConfirm
+                return@confirmButton
             }
             val next = s.firstTermStart.plusSeconds(delta.seconds)
-            plugin.scope.launch(plugin.mainDispatcher) {
-                dispatchResult(
-                    p,
-                    plugin.adminUseCases.settings.updateSettingsConfig(
-                        p,
-                        "term.first_term_start",
-                        next.toString(),
-                        "admin.settings.first_term_start_set",
-                        mapOf("value" to next.toString())
-                    ),
-                    denyOnNonSuccess = true
-                )
-                plugin.gui.open(p, AdminSettingsTermMenu(plugin))
+            saveSettingAndReopen(p, "term.first_term_start", next.toString(), "admin.settings.first_term_start_set") {
+                AdminSettingsTermMenu(plugin)
             }
         }
 
@@ -137,27 +100,15 @@ class AdminSettingsTermMenu(plugin: MayorPlugin) : Menu(plugin, "admin_settings_
             g("menus.admin_settings_term.perks_per_term", mapOf("value" to s.perksPerTerm.toString())),
             listOf(g("menus.admin_settings_term.left_right_1"), g("menus.admin_settings_term.shift_5"))
         )
-        inv.setItem(22, perksItem)
-        setConfirm(22, perksItem) { p, click ->
+        inv.confirmButton(22, perksItem) { p, click ->
             val delta = intDelta(click, normal = 1, shifted = 5)
             if (delta == 0) {
                 denyClick()
-                return@setConfirm
+                return@confirmButton
             }
             val next = (s.perksPerTerm + delta).coerceAtLeast(0)
-            plugin.scope.launch(plugin.mainDispatcher) {
-                dispatchResult(
-                    p,
-                    plugin.adminUseCases.settings.updateSettingsConfig(
-                        p,
-                        "term.perks_per_term",
-                        next,
-                        "admin.settings.perks_per_term_set",
-                        mapOf("value" to next.toString())
-                    ),
-                    denyOnNonSuccess = true
-                )
-                plugin.gui.open(p, AdminSettingsTermMenu(plugin))
+            saveSettingAndReopen(p, "term.perks_per_term", next, "admin.settings.perks_per_term_set") {
+                AdminSettingsTermMenu(plugin)
             }
         }
 
@@ -172,33 +123,21 @@ class AdminSettingsTermMenu(plugin: MayorPlugin) : Menu(plugin, "admin_settings_
                 if (scheduleLocked) g("menus.admin_settings_term.locked_after_the_schedule_has_started") else g("menus.admin_settings_term.click_to_toggle")
             )
         )
-        inv.setItem(20, timingItem)
-        set(20, timingItem) { p, _ ->
+        inv.button(20, timingItem) { p, _ ->
             if (scheduleLocked) {
                 denyScheduleLocked(p, currentTerm)
-                return@set
+                return@button
             }
             val next = !s.electionAfterTermEnd
             val label = if (next) "AFTER_TERM" else "WHILE_TERM"
-            plugin.scope.launch(plugin.mainDispatcher) {
-                dispatchResult(
-                    p,
-                    plugin.adminUseCases.settings.updateSettingsConfig(
-                        p,
-                        "term.election_after_term_end",
-                        next,
-                        "admin.settings.election_timing_set",
-                        mapOf("value" to label)
-                    ),
-                    denyOnNonSuccess = true
-                )
-                plugin.gui.open(p, AdminSettingsTermMenu(plugin))
+            saveSettingAndReopen(p, "term.election_after_term_end", next, "admin.settings.election_timing_set",
+                mapOf("value" to label)
+            ) {
+                AdminSettingsTermMenu(plugin)
             }
         }
 
-        val back = icon(Material.ARROW, g("menus.admin_settings_term.back"))
-        inv.setItem(27, back)
-        set(27, back) { p -> plugin.gui.open(p, AdminSettingsMenu(plugin)) }
+        inv.link(27, Material.ARROW, g("menus.admin_settings_term.back")) { AdminSettingsMenu(plugin) }
     }
 
     private fun durationDelta(click: ClickType, normal: Duration, shifted: Duration): Duration = when (click) {

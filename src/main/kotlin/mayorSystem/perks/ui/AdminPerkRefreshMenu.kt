@@ -32,17 +32,11 @@ class AdminPerkRefreshMenu(
 
         val hasPerm = player.hasPermission(Perms.ADMIN_PERKS_REFRESH)
         if (!hasPerm) {
-            inv.setItem(
-                22,
-                icon(
-                    Material.BARRIER,
-                    g("menus.admin_perk_refresh.no_permission"),
-                    listOf(g("menus.admin_perk_refresh.you_do_not_have_permission_to_refresh"))
-                )
+            inv.info(22, Material.BARRIER,
+                g("menus.admin_perk_refresh.no_permission"),
+                g("menus.admin_perk_refresh.you_do_not_have_permission_to_refresh")
             )
-            val back = icon(Material.ARROW, g("menus.common.back.name"))
-            inv.setItem(45, back)
-            set(45, back) { p -> plugin.gui.open(p, AdminPerksMenu(plugin)) }
+            inv.back(45) { AdminPerksMenu(plugin) }
             return
         }
 
@@ -72,8 +66,7 @@ class AdminPerkRefreshMenu(
                     g("menus.admin_perk_refresh.click_refresh_perk_effects")
                 )
             )
-            inv.setItem(slot, head)
-            setConfirm(slot, head) { who ->
+            inv.confirmButton(slot, head) { who, _ ->
                 launchAndReopen(who, { AdminPerkRefreshMenu(plugin, p) }) {
                     dispatchResult(who, plugin.adminUseCases.perks.refreshPerksPlayer(who, target), denyOnNonSuccess = true)
                 }
@@ -85,8 +78,7 @@ class AdminPerkRefreshMenu(
             g("menus.admin_perk_refresh.re_applies_active_perk_potion_effects"),
             g("menus.admin_perk_refresh.for_every_online_player")
         ))
-        inv.setItem(48, refreshAll)
-        setConfirm(48, refreshAll) { who ->
+        inv.confirmButton(48, refreshAll) { who, _ ->
             launchAndReopen(who, { AdminPerkRefreshMenu(plugin, p) }) {
                 dispatchResult(who, plugin.adminUseCases.perks.refreshPerksAll(who), denyOnNonSuccess = true)
             }
@@ -96,8 +88,7 @@ class AdminPerkRefreshMenu(
             g("menus.admin_perk_refresh.type_a_player_name_to_refresh"),
             g("menus.admin_perk_refresh.player_must_be_online")
         ))
-        inv.setItem(49, search)
-        set(49, search) { who ->
+        inv.button(49, search) { who ->
             plugin.gui.openAnvilPrompt(
                 who,
                 mm.deserialize(g("menus.admin_perk_refresh.refresh_perks_for_player")),
@@ -126,9 +117,7 @@ class AdminPerkRefreshMenu(
             }
         }
 
-        val back = icon(Material.ARROW, g("menus.common.back.name"))
-        inv.setItem(45, back)
-        set(45, back) { who -> plugin.gui.open(who, AdminPerksMenu(plugin)) }
+        inv.back(45) { AdminPerksMenu(plugin) }
 
         // Paging
         val pageInfo = icon(Material.PAPER, g("menus.admin_perk_refresh.page"), listOf(
@@ -138,8 +127,7 @@ class AdminPerkRefreshMenu(
         inv.setItem(51, pageInfo)
 
         val prev = icon(Material.ARROW, g("menus.admin_perk_refresh.prev"))
-        inv.setItem(46, prev)
-        set(46, prev) { who ->
+        inv.button(46, prev) { who ->
             if (p <= 0) {
                 denyClick()
             } else {
@@ -148,8 +136,7 @@ class AdminPerkRefreshMenu(
         }
 
         val next = icon(Material.ARROW, g("menus.admin_perk_refresh.next"))
-        inv.setItem(53, next)
-        set(53, next) { who ->
+        inv.button(53, next) { who ->
             if (p >= maxPage) {
                 denyClick()
             } else {
@@ -159,7 +146,10 @@ class AdminPerkRefreshMenu(
 
         // Empty state hint
         if (online.isEmpty()) {
-            inv.setItem(22, icon(Material.BARRIER, g("menus.admin_perk_refresh.no_online_players"), listOf(g("menus.admin_perk_refresh.nothing_to_refresh_right_now"))))
+            inv.info(22, Material.BARRIER,
+                g("menus.admin_perk_refresh.no_online_players"),
+                g("menus.admin_perk_refresh.nothing_to_refresh_right_now")
+            )
         }
     }
 }

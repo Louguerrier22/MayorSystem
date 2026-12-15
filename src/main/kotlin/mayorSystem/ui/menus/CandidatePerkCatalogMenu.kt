@@ -37,13 +37,9 @@ class CandidatePerkCatalogMenu(plugin: MayorPlugin) : Menu(plugin, "candidate_pe
 
         val sec = plugin.config.getConfigurationSection("perks.sections")
         if (sec == null || sec.getKeys(false).isEmpty()) {
-            inv.setItem(
-                22,
-                icon(
-                    Material.BARRIER,
-                    g("menus.candidate_perk_catalog.empty.name"),
-                    listOf(g("menus.candidate_perk_catalog.empty.lore"))
-                )
+            inv.info(22, Material.BARRIER,
+                g("menus.candidate_perk_catalog.empty.name"),
+                g("menus.candidate_perk_catalog.empty.lore")
             )
         } else {
             val slots = contentSlots(inv)
@@ -66,8 +62,7 @@ class CandidatePerkCatalogMenu(plugin: MayorPlugin) : Menu(plugin, "candidate_pe
                     display,
                     listOf(g("menus.candidate_perk_catalog.section.lore"))
                 )
-                inv.setItem(slot, item)
-                set(slot, item) { p -> plugin.gui.open(p, CandidatePerkSectionMenu(plugin, sectionId)) }
+                inv.link(slot, item) { CandidatePerkSectionMenu(plugin, sectionId) }
             }
         }
 

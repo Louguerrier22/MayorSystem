@@ -84,7 +84,10 @@ class MainMenu(plugin: MayorPlugin) : Menu(plugin, "main") {
         }
 
         if (player.hasPermission("mayor.apply")) {
-            inv.setItem(22, icon(Material.WRITABLE_BOOK, g("menus.main.apply.name"), listOf(g("menus.main.apply.lore"))))
+            inv.info(22, Material.WRITABLE_BOOK,
+                g("menus.main.apply.name"),
+                g("menus.main.apply.lore")
+            )
             set(22, inv.getItem(22)!!) { p, _ ->
                 if (!requireNotBlocked(p, mayorSystem.config.SystemGateOption.ACTIONS)) return@set
                 if (!electionOpen) {
@@ -114,8 +117,7 @@ class MainMenu(plugin: MayorPlugin) : Menu(plugin, "main") {
                         g("menus.main.candidate.lore.term", mapOf("term" to (electionTerm + 1).toString()))
                     )
                 )
-                inv.setItem(24, item)
-                set(24, item) { p, _ -> plugin.gui.open(p, CandidateMenu(plugin)) }
+                inv.link(24, item) { CandidateMenu(plugin) }
             } else {
                 val item = selfHead(
                     player,
@@ -125,8 +127,7 @@ class MainMenu(plugin: MayorPlugin) : Menu(plugin, "main") {
                         g("menus.main.candidate.lore.apply_hint")
                     )
                 )
-                inv.setItem(24, item)
-                set(24, item) { p, _ -> plugin.gui.open(p, CandidateMenu(plugin)) }
+                inv.link(24, item) { CandidateMenu(plugin) }
             }
         } else {
             val item = selfHead(
@@ -137,12 +138,14 @@ class MainMenu(plugin: MayorPlugin) : Menu(plugin, "main") {
                     g("menus.main.candidate.lore.ask_admin")
                 )
             )
-            inv.setItem(24, item)
-            setDeny(24, item) { p, _ -> denyMsg(p, "errors.no_permission") }
+            inv.denyButton(24, item) { p, _ -> denyMsg(p, "errors.no_permission") }
         }
 
         if (Perms.canOpenAdminPanel(player)) {
-            inv.setItem(40, icon(Material.REDSTONE, g("menus.main.staff.name"), listOf(g("menus.main.staff.lore"))))
+            inv.info(40, Material.REDSTONE,
+                g("menus.main.staff.name"),
+                g("menus.main.staff.lore")
+            )
             set(40, inv.getItem(40)!!) { p, _ -> plugin.gui.open(p, AdminMenu(plugin)) }
         }
     }

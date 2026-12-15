@@ -50,26 +50,24 @@ class ConfirmRemoveCandidateMenu(
 
         // Cancel (left) / Confirm (right) — consistent confirmation layout
         val cancel = icon(Material.RED_DYE, g("menus.common.cancel.name"), listOf(g("menus.confirm_remove_candidate.go_back_without_removing")))
-        inv.setItem(11, cancel)
-        setDeny(11, cancel) { admin, _ -> plugin.gui.open(admin, AdminCandidatesMenu(plugin)) }
+        inv.denyButton(11, cancel) { admin, _ -> plugin.gui.open(admin, AdminCandidatesMenu(plugin)) }
 
         val confirm = icon(
             Material.LIME_DYE,
             g("menus.common.confirm.name"),
             listOf(g("menus.confirm_remove_candidate.remove_this_candidate"))
         )
-        inv.setItem(15, confirm)
-        setConfirm(15, confirm) { admin, _ ->
+        inv.confirmButton(15, confirm) { admin, _ ->
             val current = plugin.store.candidateEntry(term, candidate)
             if (current == null) {
                 denyMsg(admin, "admin.candidate.not_found", mapOf("name" to displayName))
                 plugin.gui.open(admin, AdminCandidatesMenu(plugin))
-	            return@setConfirm
+	            return@confirmButton
             }
             if (current.status != CandidateStatus.PROCESS) {
                 denyMsg(admin, "admin.candidates.must_process")
                 plugin.gui.open(admin, AdminCandidatesMenu(plugin))
-	            return@setConfirm
+	            return@confirmButton
             }
 
             plugin.scope.launch(plugin.mainDispatcher) {

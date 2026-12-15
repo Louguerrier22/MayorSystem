@@ -114,13 +114,9 @@ class AdminForceElectPerksMenu(
         }
 
         if (perkItems.isEmpty()) {
-            inv.setItem(
-                22,
-                icon(
-                    Material.BARRIER,
-                    g("menus.admin_force_elect_perks.no_perks_found"),
-                    listOf(g("menus.admin_force_elect_perks.this_section_has_no_enabled_perks"))
-                )
+            inv.info(22, Material.BARRIER,
+                g("menus.admin_force_elect_perks.no_perks_found"),
+                g("menus.admin_force_elect_perks.this_section_has_no_enabled_perks")
             )
         } else {
             val slots = contentSlots(inv)
@@ -138,21 +134,20 @@ class AdminForceElectPerksMenu(
                     )
                 )
                 if (selected) glow(item)
-                inv.setItem(slot, item)
-                set(slot, item) { p ->
+                inv.button(slot, item) { p ->
                     val next = chosen.toMutableSet()
                     if (selected) {
                         next.remove(perkId)
                     } else {
                         if (next.size >= allowed) {
                             denyMsg(p, "admin.perks.perk_limit", mapOf("limit" to allowed.toString()))
-                            return@set
+                            return@button
                         }
                         if (sectionLimit != null) {
                             val sectionCount = plugin.perks.countSelectedInSection(next, sectionId)
                             if (sectionCount >= sectionLimit) {
                                 denyMsg(p, "admin.perks.section_limit", mapOf("section" to sectionId, "limit" to sectionLimit.toString()))
-                                return@set
+                                return@button
                             }
                         }
                         next.add(perkId)
@@ -163,9 +158,10 @@ class AdminForceElectPerksMenu(
             }
         }
 
-        val back = icon(Material.ARROW, g("menus.admin_force_elect_perks.back"), listOf(g("menus.admin_force_elect_perks.return_to_section_list")))
-        inv.setItem(45, back)
-        set(45, back) { p -> plugin.gui.open(p, AdminForceElectSectionsMenu(plugin)) }
+        inv.link(45, Material.ARROW,
+            g("menus.admin_force_elect_perks.back"),
+            g("menus.admin_force_elect_perks.return_to_section_list")
+        ) { AdminForceElectSectionsMenu(plugin) }
 
         val next = icon(
             Material.LIME_WOOL,
@@ -175,8 +171,7 @@ class AdminForceElectPerksMenu(
                 g("menus.admin_force_elect_perks.force_elect_on_the_next_page")
             )
         )
-        inv.setItem(53, next)
-        set(53, next) { p ->
+        inv.button(53, next) { p ->
             val current = AdminForceElectFlow.get(p.uniqueId)
             val selected = current?.chosenPerks?.size ?: 0
             if (selected != allowed) {
@@ -185,7 +180,7 @@ class AdminForceElectPerksMenu(
                     "admin.perks.perk_exact",
                     mapOf("limit" to allowed.toString(), "selected" to selected.toString())
                 )
-                return@set
+                return@button
             }
             plugin.gui.open(p, AdminForceElectConfirmMenu(plugin))
         }

@@ -18,13 +18,9 @@ class AdminSettingsEnableOptionsMenu(plugin: MayorPlugin) : Menu(plugin, "admin_
     override fun draw(player: Player, inv: Inventory) {
         border(inv)
 
-        inv.setItem(
-            4,
-            icon(
-                Material.LEVER,
-                g("menus.admin_settings_enable_options.enable_options"),
-                listOf(g("menus.admin_settings_enable_options.choose_what_the_disable_toggle_affects"))
-            )
+        inv.info(4, Material.LEVER,
+            g("menus.admin_settings_enable_options.enable_options"),
+            g("menus.admin_settings_enable_options.choose_what_the_disable_toggle_affects")
         )
 
         val options = SystemGateOption.values()
@@ -68,9 +64,9 @@ class AdminSettingsEnableOptionsMenu(plugin: MayorPlugin) : Menu(plugin, "admin_
             }
         }
 
-        val back = icon(Material.ARROW, g("menus.admin_settings_enable_options.back"))
-        inv.setItem(27, back)
-        set(27, back) { p -> plugin.gui.open(p, AdminSettingsGeneralMenu(plugin)) }
+        inv.link(27, Material.ARROW, g("menus.admin_settings_enable_options.back")) {
+            AdminSettingsGeneralMenu(plugin)
+        }
     }
 
     private fun materialFor(option: SystemGateOption, enabled: Boolean): Material {

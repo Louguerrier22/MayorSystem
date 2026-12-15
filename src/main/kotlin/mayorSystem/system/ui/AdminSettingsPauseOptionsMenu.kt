@@ -18,13 +18,9 @@ class AdminSettingsPauseOptionsMenu(plugin: MayorPlugin) : Menu(plugin, "admin_s
     override fun draw(player: Player, inv: Inventory) {
         border(inv)
 
-        inv.setItem(
-            4,
-            icon(
-                Material.CLOCK,
-                g("menus.admin_settings_pause_options.pause_options"),
-                listOf(g("menus.admin_settings_pause_options.choose_what_the_pause_toggle_affects"))
-            )
+        inv.info(4, Material.CLOCK,
+            g("menus.admin_settings_pause_options.pause_options"),
+            g("menus.admin_settings_pause_options.choose_what_the_pause_toggle_affects")
         )
 
         val options = SystemGateOption.values()
@@ -69,9 +65,9 @@ class AdminSettingsPauseOptionsMenu(plugin: MayorPlugin) : Menu(plugin, "admin_s
             }
         }
 
-        val back = icon(Material.ARROW, g("menus.admin_settings_pause_options.back"))
-        inv.setItem(27, back)
-        set(27, back) { p -> plugin.gui.open(p, AdminSettingsGeneralMenu(plugin)) }
+        inv.link(27, Material.ARROW, g("menus.admin_settings_pause_options.back")) {
+            AdminSettingsGeneralMenu(plugin)
+        }
     }
 
     private fun materialFor(option: SystemGateOption, enabled: Boolean): Material {

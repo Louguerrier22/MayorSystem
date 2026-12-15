@@ -37,13 +37,9 @@ class ApplySectionsMenu(plugin: MayorPlugin) : Menu(plugin, "apply_sections") {
         }
 
         if (!plugin.termService.isElectionOpen(now, term)) {
-            inv.setItem(
-                22,
-                icon(
-                    Material.BARRIER,
-                    g("menus.apply_sections.closed.name"),
-                    listOf(g("menus.apply_sections.closed.lore"))
-                )
+            inv.info(22, Material.BARRIER,
+                g("menus.apply_sections.closed.name"),
+                g("menus.apply_sections.closed.lore")
             )
             backToMain(inv)
             return
@@ -201,8 +197,7 @@ class ApplySectionsMenu(plugin: MayorPlugin) : Menu(plugin, "apply_sections") {
                         g("menus.apply_sections.custom_open.lore.2")
                     )
                 )
-                inv.setItem(slot, item)
-                set(slot, item) { p -> plugin.gui.open(p, ApplyPerksMenu(plugin, ApplyPerksMenu.CUSTOM_SECTION_ID)) }
+                inv.link(slot, item) { ApplyPerksMenu(plugin, ApplyPerksMenu.CUSTOM_SECTION_ID) }
             } else {
                 val item = icon(
                     Material.GRAY_DYE,
@@ -232,16 +227,14 @@ class ApplySectionsMenu(plugin: MayorPlugin) : Menu(plugin, "apply_sections") {
                 add(g("menus.apply_sections.next.lore.hint"))
             }
         )
-        inv.setItem(53, next)
-        set(53, next) { p, _ -> plugin.gui.open(p, ApplyConfirmMenu(plugin)) }
+        inv.link(53, next) { ApplyConfirmMenu(plugin) }
 
         backToMain(inv)
     }
 
     private fun backToMain(inv: Inventory) {
         val back = icon(Material.ARROW, g("menus.common.back.name"), listOf(g("menus.apply_sections.back.lore")))
-        inv.setItem(45, back)
-        set(45, back) { p ->
+        inv.button(45, back) { p ->
             plugin.applyFlow.clear(p.uniqueId)
             plugin.gui.open(p, MainMenu(plugin))
         }

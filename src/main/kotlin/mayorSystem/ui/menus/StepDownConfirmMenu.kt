@@ -29,17 +29,13 @@ class StepDownConfirmMenu(
         val blocked = blockedReason(mayorSystem.config.SystemGateOption.ACTIONS)
         if (blocked != null) {
             inv.setItem(13, icon(Material.BARRIER, g("menus.step_down_confirm.unavailable.name"), listOf(blocked)))
-            val back = icon(Material.ARROW, g("menus.common.back.name"))
-            inv.setItem(18, back)
-            set(18, back) { p, _ -> plugin.gui.open(p, CandidateMenu(plugin)) }
+            inv.back(18) { CandidateMenu(plugin) }
             return
         }
 
         if (plugin.settings.mayorStepdownPolicy == mayorSystem.config.MayorStepdownPolicy.OFF) {
             inv.setItem(13, icon(Material.BARRIER, g("menus.step_down_confirm.disabled.name")))
-            val back = icon(Material.ARROW, g("menus.common.back.name"))
-            inv.setItem(18, back)
-            set(18, back) { p, _ -> plugin.gui.open(p, CandidateMenu(plugin)) }
+            inv.back(18) { CandidateMenu(plugin) }
             return
         }
 
@@ -86,12 +82,10 @@ class StepDownConfirmMenu(
         inv.setItem(13, head)
 
         val cancel = icon(Material.RED_DYE, g("menus.step_down_confirm.cancel.name"), listOf(g("menus.step_down_confirm.cancel.lore")))
-        inv.setItem(11, cancel)
-        setDeny(11, cancel) { p, _ -> plugin.gui.open(p, CandidateMenu(plugin)) }
+        inv.denyButton(11, cancel) { p, _ -> plugin.gui.open(p, CandidateMenu(plugin)) }
 
         val confirm = icon(Material.LIME_DYE, g("menus.step_down_confirm.confirm.name"), listOf(g("menus.step_down_confirm.confirm.lore")))
-        inv.setItem(15, confirm)
-        setConfirm(15, confirm) { p, _ ->
+        inv.confirmButton(15, confirm) { p, _ ->
             plugin.scope.launch(plugin.mainDispatcher) {
                 val completed = plugin.actionCoordinator.trySerialized("candidate-stepdown:$term:$candidate") {
                     if (!p.hasPermission(Perms.CANDIDATE) || p.uniqueId != candidate) {

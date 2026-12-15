@@ -45,8 +45,7 @@ class AdminApplyBanDurationMenu(
                     g("menus.admin_apply_ban_duration.click_to_apply")
                 )
             )
-            inv.setItem(slot, item)
-            setConfirm(slot, item) { admin, _ ->
+            inv.confirmButton(slot, item) { admin, _ ->
                 plugin.scope.launch(plugin.mainDispatcher) {
                     val until = OffsetDateTime.now().plus(days, ChronoUnit.DAYS)
                     plugin.adminUseCases.candidates.setApplyBanTemp(admin, targetUuid, targetName, until)

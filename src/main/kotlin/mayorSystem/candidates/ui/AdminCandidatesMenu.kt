@@ -98,8 +98,7 @@ class AdminCandidatesMenu(plugin: MayorPlugin) : Menu(plugin, "admin_candidates"
                 )
             )
 
-            inv.setItem(slot, head)
-            set(slot, head) { admin, click ->
+            inv.button(slot, head) { admin, click ->
                 when (click) {
                     org.bukkit.event.inventory.ClickType.LEFT,
                     org.bukkit.event.inventory.ClickType.SHIFT_LEFT -> {
@@ -115,7 +114,7 @@ class AdminCandidatesMenu(plugin: MayorPlugin) : Menu(plugin, "admin_candidates"
                             val key = if (wantsRestore) "admin.candidates.no_permission_restore" else "admin.candidates.no_permission_process"
                             denyMsg(admin, key)
                             plugin.gui.open(admin, AdminCandidatesMenu(plugin))
-                            return@set
+                            return@button
                         }
 
                         val next = when (cand.status) {
@@ -141,7 +140,7 @@ class AdminCandidatesMenu(plugin: MayorPlugin) : Menu(plugin, "admin_candidates"
                         if (!hasPerm) {
                             denyMsg(admin, "admin.candidates.no_permission_remove")
                             plugin.gui.open(admin, AdminCandidatesMenu(plugin))
-                            return@set
+                            return@button
                         }
 
                         when (cand.status) {
@@ -176,12 +175,11 @@ class AdminCandidatesMenu(plugin: MayorPlugin) : Menu(plugin, "admin_candidates"
                     g("menus.admin_candidates.temp_or_perma_ban")
                 )
             )
-            inv.setItem(49, banButton)
-            set(49, banButton) { p, _ ->
+            inv.button(49, banButton) { p, _ ->
                 if (!p.hasPermission(Perms.ADMIN_CANDIDATES_APPLYBAN)) {
                     denyMsg(p, "admin.candidates.no_permission_applyban")
                     plugin.gui.open(p, AdminCandidatesMenu(plugin))
-                    return@set
+                    return@button
                 }
                 plugin.gui.open(p, AdminApplyBanSearchMenu(plugin))
             }
@@ -195,27 +193,10 @@ class AdminCandidatesMenu(plugin: MayorPlugin) : Menu(plugin, "admin_candidates"
         inv.setItem(53, icon(Material.SPYGLASS, g("menus.admin_candidates.refresh")))
         set(53, inv.getItem(53)!!) { p, _ -> plugin.gui.open(p, AdminCandidatesMenu(plugin)) }
 
-        val prev = icon(Material.ARROW, g("menus.admin_candidates.prev"))
-        inv.setItem(46, prev)
-        set(46, prev) { p, _ ->
-            if (page <= 0) {
-                denyClick()
-            } else {
-                page -= 1
-                plugin.gui.open(p, this)
-            }
-        }
-
-        val next = icon(Material.ARROW, g("menus.admin_candidates.next"))
-        inv.setItem(52, next)
-        set(52, next) { p, _ ->
-            if (page >= totalPages - 1) {
-                denyClick()
-            } else {
-                page += 1
-                plugin.gui.open(p, this)
-            }
-        }
+        inv.pageButtons(::page, totalPages,
+            46, "menus.admin_candidates.prev",
+            52, "menus.admin_candidates.next"
+        )
     }
 }
 

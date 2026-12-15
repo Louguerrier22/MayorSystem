@@ -28,6 +28,7 @@ import java.util.UUID
 import java.util.Locale
 import java.lang.reflect.InvocationTargetException
 import java.lang.reflect.Method
+import kotlin.reflect.KMutableProperty0
 
 typealias ClickAction = (Player, ClickType) -> Unit
 
@@ -154,6 +155,60 @@ abstract class Menu @JvmOverloads constructor(protected val plugin: MayorPlugin,
         set(slot, item) { p, _ -> onClick(p) }
     }
 
+    protected fun Inventory.button(slot: Int, item: ItemStack, action: ClickAction) {
+        setItem(slot, item)
+        set(slot, item, action)
+    }
+
+    protected fun Inventory.button(slot: Int, item: ItemStack, action: (Player) -> Unit) =
+        button(slot, item) { player, _ -> action(player) }
+
+    protected fun Inventory.confirmButton(slot: Int, item: ItemStack, action: ClickAction) {
+        setItem(slot, item)
+        setConfirm(slot, item, action)
+    }
+
+    protected fun Inventory.denyButton(slot: Int, item: ItemStack, action: ClickAction) {
+        setItem(slot, item)
+        setDeny(slot, item, action)
+    }
+
+    protected fun Inventory.link(slot: Int, item: ItemStack, destination: () -> Menu) =
+        button(slot, item) { player -> plugin.gui.open(player, destination()) }
+
+    protected fun Inventory.link(slot: Int, material: Material, name: String, lore: String? = null, destination: () -> Menu) =
+        link(slot, icon(material, name, listOfNotNull(lore)), destination)
+
+    protected fun Inventory.back(slot: Int, destination: () -> Menu) =
+        link(slot, Material.ARROW, g("menus.common.back.name"), destination = destination)
+
+    protected fun Inventory.info(slot: Int, material: Material, name: String, lore: String) =
+        setItem(slot, icon(material, name, listOf(lore)))
+
+    protected fun Inventory.pageButtons(
+        page: KMutableProperty0<Int>,
+        totalPages: Int,
+        previousSlot: Int,
+        previousName: String,
+        nextSlot: Int,
+        nextName: String
+    ) {
+        button(previousSlot, icon(Material.ARROW, g(previousName))) { player ->
+            val current = page.get()
+            if (current <= 0) denyClick() else {
+                page.set(current - 1)
+                plugin.gui.open(player, this@Menu)
+            }
+        }
+        button(nextSlot, icon(Material.ARROW, g(nextName))) { player ->
+            val current = page.get()
+            if (current >= totalPages - 1) denyClick() else {
+                page.set(current + 1)
+                plugin.gui.open(player, this@Menu)
+            }
+        }
+    }
+
     fun buttonAt(slot: Int): Button? = visibleButtons[slot]
 
     // ---------------------------------------------------------------------
@@ -205,6 +260,21 @@ abstract class Menu @JvmOverloads constructor(protected val plugin: MayorPlugin,
      */
     protected fun denyClick() {
         clickSoundOverride.set(UiClickSound.NOT_ALLOWED)
+    }
+
+    protected fun saveSettingAndReopen(
+        player: Player,
+        path: String,
+        value: Any,
+        message: String,
+        placeholders: Map<String, String> = mapOf("value" to value.toString()),
+        destination: () -> Menu
+    ) {
+        plugin.scope.launch(plugin.mainDispatcher) {
+            val result = plugin.adminUseCases.settings.updateSettingsConfig(player, path, value, message, placeholders)
+            dispatchResult(player, result, denyOnNonSuccess = true)
+            plugin.gui.open(player, destination())
+        }
     }
 
     protected fun dispatchResult(player: Player, result: ActionResult, denyOnNonSuccess: Boolean = false) {

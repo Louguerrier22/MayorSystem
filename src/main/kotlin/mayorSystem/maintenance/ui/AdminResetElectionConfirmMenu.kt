@@ -19,17 +19,11 @@ class AdminResetElectionConfirmMenu(plugin: MayorPlugin) : Menu(plugin, "admin_r
 
         val canReset = player.hasPermission(Perms.ADMIN_MAINTENANCE_DEBUG)
         if (!canReset) {
-            inv.setItem(
-                13,
-                icon(
-                    Material.BARRIER,
-                    g("menus.admin_reset_election_confirm.no_permission"),
-                    listOf(g("menus.admin_reset_election_confirm.you_do_not_have_permission_to_reset"))
-                )
+            inv.info(13, Material.BARRIER,
+                g("menus.admin_reset_election_confirm.no_permission"),
+                g("menus.admin_reset_election_confirm.you_do_not_have_permission_to_reset")
             )
-            val back = icon(Material.ARROW, g("menus.admin_reset_election_confirm.back"))
-            inv.setItem(18, back)
-            set(18, back) { p, _ -> plugin.gui.open(p, AdminDebugMenu(plugin)) }
+            inv.link(18, Material.ARROW, g("menus.admin_reset_election_confirm.back")) { AdminDebugMenu(plugin) }
             return
         }
 
@@ -45,8 +39,7 @@ class AdminResetElectionConfirmMenu(plugin: MayorPlugin) : Menu(plugin, "admin_r
 
         // Cancel (left) / Confirm (right) — consistent confirmation layout
         val cancel = icon(Material.GRAY_DYE, g("menus.admin_reset_election_confirm.cancel"), listOf(g("menus.admin_reset_election_confirm.go_back")))
-        inv.setItem(11, cancel)
-        setDeny(11, cancel) { p, _ ->
+        inv.denyButton(11, cancel) { p, _ ->
             plugin.gui.open(p, AdminDebugMenu(plugin))
         }
 
@@ -55,8 +48,7 @@ class AdminResetElectionConfirmMenu(plugin: MayorPlugin) : Menu(plugin, "admin_r
             g("menus.common.confirm.name"),
             listOf(g("menus.admin_reset_election_confirm.reset_term_data_now"))
         )
-        inv.setItem(15, confirm)
-        setConfirm(15, confirm) { p, _ ->
+        inv.confirmButton(15, confirm) { p, _ ->
             p.closeInventory()
             // resetElectionTerms keeps database work on Dispatchers.IO internally; UI/config state stays on main.
             plugin.scope.launch(plugin.mainDispatcher) {

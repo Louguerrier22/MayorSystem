@@ -28,17 +28,13 @@ class ApplyConfirmMenu(plugin: MayorPlugin) : Menu(plugin, "apply_confirm") {
         val blocked = blockedReason(mayorSystem.config.SystemGateOption.ACTIONS)
         if (blocked != null) {
             inv.setItem(22, icon(Material.BARRIER, g("menus.apply_confirm.unavailable.name"), listOf(blocked)))
-            val back = icon(Material.ARROW, g("menus.common.back.name"))
-            inv.setItem(18, back)
-            set(18, back) { p -> plugin.gui.open(p, MainMenu(plugin)) }
+            inv.back(18) { MainMenu(plugin) }
             return
         }
 
         if (!plugin.termService.isElectionOpen(now, term)) {
             inv.setItem(22, icon(Material.BARRIER, g("menus.apply_confirm.closed.name")))
-            val back = icon(Material.ARROW, g("menus.common.back.name"))
-            inv.setItem(18, back)
-            set(18, back) { p -> plugin.gui.open(p, MainMenu(plugin)) }
+            inv.back(18) { MainMenu(plugin) }
             return
         }
 
@@ -80,17 +76,16 @@ class ApplyConfirmMenu(plugin: MayorPlugin) : Menu(plugin, "apply_confirm") {
 
         inv.setItem(13, icon(Material.BOOK, g("menus.apply_confirm.summary.name"), summaryLore))
 
-        val back = icon(Material.ARROW, g("menus.common.back.name"), listOf(g("menus.apply_confirm.back.lore")))
-        inv.setItem(18, back)
-        set(18, back) { p, _ -> plugin.gui.open(p, ApplySectionsMenu(plugin)) }
+        inv.link(18, Material.ARROW, g("menus.common.back.name"), g("menus.apply_confirm.back.lore")) {
+            ApplySectionsMenu(plugin)
+        }
 
         val cancel = icon(
             Material.RED_DYE,
             g("menus.apply_confirm.cancel.name"),
             listOf(g("menus.apply_confirm.cancel.lore"))
         )
-        inv.setItem(11, cancel)
-        setDeny(11, cancel) { p, _ ->
+        inv.denyButton(11, cancel) { p, _ ->
             plugin.applyFlow.clear(p.uniqueId)
             p.closeInventory()
         }
@@ -106,8 +101,7 @@ class ApplyConfirmMenu(plugin: MayorPlugin) : Menu(plugin, "apply_confirm") {
             add(g("menus.apply_confirm.confirm.lore.hint"))
         }
         val confirm = icon(Material.LIME_DYE, g("menus.apply_confirm.confirm.name"), confirmLore)
-        inv.setItem(15, confirm)
-        setConfirm(15, confirm) { p, _ -> confirmApply(p, term) }
+        inv.confirmButton(15, confirm) { p, _ -> confirmApply(p, term) }
     }
 
     private fun confirmApply(player: Player, term: Int) {
