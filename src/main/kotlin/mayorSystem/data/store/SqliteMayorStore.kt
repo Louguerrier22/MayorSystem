@@ -43,7 +43,7 @@ class SqliteMayorStore(plugin: MayorPlugin) : JdbcMayorStore(plugin, "SQLite") {
         conn = openConnection()
         try {
             applyPragmas()
-            initSchema()
+            ElectionSchema.initializeSqlite(conn)
             loadAll(conn)
         } catch (t: Throwable) {
             runCatching { conn.close() }
@@ -95,96 +95,6 @@ class SqliteMayorStore(plugin: MayorPlugin) : JdbcMayorStore(plugin, "SQLite") {
         if (normalized in allowed) return normalized
         plugin.logger.warning("Invalid $path '$raw'; using $fallback.")
         return fallback
-    }
-
-    private fun initSchema() {
-        conn.createStatement().use { st ->
-            st.execute(
-                "CREATE TABLE IF NOT EXISTS meta (" +
-                    "key TEXT PRIMARY KEY, " +
-                    "value TEXT" +
-                    ")"
-            )
-            st.execute(
-                "CREATE TABLE IF NOT EXISTS terms (" +
-                    "term INTEGER PRIMARY KEY, " +
-                    "winner_uuid TEXT, " +
-                    "winner_name TEXT" +
-                    ")"
-            )
-            st.execute(
-                "CREATE TABLE IF NOT EXISTS term_flags (" +
-                    "term INTEGER PRIMARY KEY, " +
-                    "election_open_announced INTEGER DEFAULT 0, " +
-                    "mayor_elected_announced INTEGER DEFAULT 0" +
-                    ")"
-            )
-            st.execute(
-                "CREATE TABLE IF NOT EXISTS candidates (" +
-                    "term INTEGER, " +
-                    "uuid TEXT, " +
-                    "name TEXT, " +
-                    "status TEXT, " +
-                    "applied_at TEXT, " +
-                    "bio TEXT, " +
-                    "perks_locked INTEGER DEFAULT 0, " +
-                    "stepdown INTEGER DEFAULT 0, " +
-                    "PRIMARY KEY(term, uuid)" +
-                    ")"
-            )
-            st.execute(
-                "CREATE TABLE IF NOT EXISTS candidate_perks (" +
-                    "term INTEGER, " +
-                    "uuid TEXT, " +
-                    "perk_id TEXT, " +
-                    "PRIMARY KEY(term, uuid, perk_id)" +
-                    ")"
-            )
-            st.execute(
-                "CREATE TABLE IF NOT EXISTS votes (" +
-                    "term INTEGER, " +
-                    "voter_uuid TEXT, " +
-                    "candidate_uuid TEXT, " +
-                    "PRIMARY KEY(term, voter_uuid)" +
-                    ")"
-            )
-            st.execute(
-                "CREATE TABLE IF NOT EXISTS fake_votes (" +
-                    "term INTEGER, " +
-                    "candidate_uuid TEXT, " +
-                    "amount INTEGER NOT NULL, " +
-                    "PRIMARY KEY(term, candidate_uuid)" +
-                    ")"
-            )
-            st.execute(
-                "CREATE TABLE IF NOT EXISTS requests (" +
-                    "term INTEGER, " +
-                    "id INTEGER, " +
-                    "candidate_uuid TEXT, " +
-                    "title TEXT, " +
-                    "description TEXT, " +
-                    "status TEXT, " +
-                    "created_at TEXT, " +
-                    "on_start TEXT, " +
-                    "on_end TEXT, " +
-                    "PRIMARY KEY(term, id)" +
-                    ")"
-            )
-            st.execute(
-                "CREATE TABLE IF NOT EXISTS apply_bans (" +
-                    "uuid TEXT PRIMARY KEY, " +
-                    "name TEXT, " +
-                    "permanent INTEGER, " +
-                    "until TEXT, " +
-                    "created_at TEXT" +
-                    ")"
-            )
-            st.execute("CREATE INDEX IF NOT EXISTS idx_candidates_term ON candidates(term)")
-            st.execute("CREATE INDEX IF NOT EXISTS idx_candidates_term_status ON candidates(term, status)")
-            st.execute("CREATE INDEX IF NOT EXISTS idx_votes_term ON votes(term)")
-            st.execute("CREATE INDEX IF NOT EXISTS idx_fake_votes_term ON fake_votes(term)")
-            st.execute("CREATE INDEX IF NOT EXISTS idx_requests_term ON requests(term)")
-        }
     }
 
     private companion object {

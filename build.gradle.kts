@@ -333,6 +333,7 @@ tasks.register<Zip>("centralPortalBundle") {
 tasks.withType<ShadowJar>().configureEach {
     // Optional bundled jar. The normal jar is the Spigot upload artifact.
     archiveClassifier.set("all")
+    manifest.attributes["Main-Class"] = "mayorSystem.data.offline.ElectionStorageTool"
     duplicatesStrategy = org.gradle.api.file.DuplicatesStrategy.INCLUDE
     mergeServiceFiles()
 

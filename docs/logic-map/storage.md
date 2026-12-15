@@ -22,7 +22,7 @@ flowchart TD
     Backend -->|load failure| FailClosed
 ```
 
-Both stores use the same election rules, row readers and parameter bindings. Each adapter owns its connection lifecycle, schema and database-specific upserts. SQLite uses a single connection. MySQL borrows a connection from its pool for each write.
+Both stores use the same election rules, row readers and parameter bindings. Both adapters and the offline transfer tool use `ElectionSchema` to create tables. Each adapter owns its connection lifecycle and database-specific upserts. SQLite uses a single connection. MySQL borrows a connection from its pool for each write.
 
 ```mermaid
 flowchart LR
