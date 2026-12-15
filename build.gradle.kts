@@ -369,3 +369,11 @@ tasks.register<JavaExec>("electionBenchmark") {
     mainClass.set("mayorSystem.data.store.ElectionLoadBenchmark")
     javaLauncher.set(javaToolchains.launcherFor(java.toolchain))
 }
+
+tasks.register<JavaExec>("storageCompatibility") {
+    group = "verification"
+    description = "Checks storage upgrade and rollback against an earlier MayorSystem jar."
+    classpath = sourceSets.test.get().runtimeClasspath
+    mainClass.set("mayorSystem.data.store.StorageCompatibility")
+    javaLauncher.set(javaToolchains.launcherFor(java.toolchain))
+}

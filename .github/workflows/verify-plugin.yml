@@ -1,0 +1,40 @@
+name: Verify MayorSystem
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          path: candidate
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.base.sha || 'main' }}
+          path: previous
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Build the previous plugin
+        working-directory: previous
+        run: bash gradlew jar
+      - name: Check upgrades, rollback and election transfers
+        working-directory: candidate
+        run: |
+          chmod +x gradlew
+          docker pull mysql:8.4
+          python3 scripts/storage-compatibility.py ../previous/build/libs/MayorSystem-*.jar --mysql
+      - name: Verify packaging and benchmark elections
+        working-directory: candidate
+        run: ./gradlew build electionBenchmark
