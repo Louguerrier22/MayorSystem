@@ -553,15 +553,14 @@ abstract class Menu @JvmOverloads constructor(protected val plugin: MayorPlugin,
         val needle = rawFilter.trim().lowercase()
         if (needle.isBlank()) return items
 
-        val normalized = items.map { item -> item to nameOf(item).lowercase() }
-        val prefixMatches = normalized
-            .filter { (_, name) -> name.startsWith(needle) }
-            .map { it.first }
-        if (prefixMatches.isNotEmpty()) return prefixMatches
-
-        return normalized
-            .filter { (_, name) -> name.contains(needle) }
-            .map { it.first }
+        val prefixes = mutableListOf<T>()
+        val substrings = mutableListOf<T>()
+        for (item in items) {
+            val name = nameOf(item).lowercase()
+            if (name.startsWith(needle)) prefixes.add(item)
+            else if (prefixes.isEmpty() && name.contains(needle)) substrings.add(item)
+        }
+        return prefixes.ifEmpty { substrings }
     }
 
     /**

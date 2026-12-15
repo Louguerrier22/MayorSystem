@@ -18,9 +18,30 @@ import kotlin.test.assertTrue
 import mayorSystem.MayorPlugin
 import mayorSystem.config.TiePolicy
 import mayorSystem.data.CandidateStatus
+import mayorSystem.service.VoteAccessService
 import org.bukkit.configuration.file.YamlConfiguration
 
 class SqliteMayorStoreTest {
+
+    @Test
+    fun `direct lookups keep removed candidates visible but only active candidates eligible`() = withStore { store ->
+        val plugin = mockk<MayorPlugin>()
+        every { plugin.store } returns mockk()
+        every { plugin.store.candidateEntry(7, any()) } answers { store.candidateEntry(7, secondArg()) }
+        val access = VoteAccessService(plugin)
+        val candidate = UUID.randomUUID()
+        store.setCandidate(6, candidate, "Earlier")
+        assertNull(access.activeCandidate(7, candidate))
+        store.setCandidate(7, candidate, "Current")
+        for (status in CandidateStatus.entries) {
+            store.setCandidateStatus(7, candidate, status)
+            val entry = store.candidates(7, true).single()
+            assertEquals(status, entry.status)
+            assertEquals(entry, store.candidateEntry(7, candidate))
+            assertEquals(entry.takeIf { status == CandidateStatus.ACTIVE }, access.activeCandidate(7, candidate))
+        }
+    }
+
 
     @Test
     fun `setCandidateBio does not create candidate state when candidate is absent`() {

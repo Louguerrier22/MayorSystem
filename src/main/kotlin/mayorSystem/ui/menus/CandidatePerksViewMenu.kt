@@ -33,7 +33,7 @@ class CandidatePerksViewMenu(
     override fun draw(player: Player, inv: Inventory) {
         border(inv)
 
-        val entry = plugin.store.candidates(term, includeRemoved = true).firstOrNull { it.uuid == candidate }
+        val entry = plugin.store.candidateEntry(term, candidate)
         val name = plugin.playerDisplayNames.resolve(candidate, entry?.lastKnownName ?: candidateName).mini
         val status = entry?.status ?: CandidateStatus.REMOVED
 

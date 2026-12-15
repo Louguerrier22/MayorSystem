@@ -36,7 +36,7 @@ class VoteMenu(plugin: MayorPlugin) : Menu(plugin, "vote") {
     private data class CandidateView(
         val uuid: UUID,
         val displayName: String,
-        val plainName: String,
+        val sortName: String,
         val lastKnownName: String,
         val status: CandidateStatus,
         val online: Boolean
@@ -47,8 +47,6 @@ class VoteMenu(plugin: MayorPlugin) : Menu(plugin, "vote") {
     private var page: Int = 0
     private var perkSortStrict: Boolean = false
     private var perkSortPerks: LinkedHashSet<String> = linkedSetOf()
-
-    private var cache: List<CandidateView> = emptyList()
 
     override fun draw(player: Player, inv: Inventory) {
         border(inv)
@@ -67,16 +65,14 @@ class VoteMenu(plugin: MayorPlugin) : Menu(plugin, "vote") {
         val hasVoted = plugin.store.hasVoted(term, player.uniqueId)
         val votedFor = plugin.store.votedFor(term, player.uniqueId)
 
-        ensureCache(term)
-        val nameById = cache.associate { it.uuid to it.displayName }
-
-        val filtered = filterByName(cache, filter) { it.plainName }
+        val candidates = candidateViews(term)
+        val filtered = filterByName(candidates, filter) { it.sortName }
         val perkMatchCounts: Map<UUID, Int>
         val ordered = when {
             sortMode == SortMode.PERK_MATCH && perkSortPerks.isNotEmpty() -> {
                 val matches = mutableMapOf<UUID, Int>()
                 for (c in filtered) {
-                    val perks = plugin.store.chosenPerks(term, c.uuid).toSet()
+                    val perks = plugin.store.chosenPerks(term, c.uuid)
                     val overlap = perks.count { it in perkSortPerks }
                     if (overlap <= 0) continue
                     if (perkSortStrict && !perks.all { it in perkSortPerks }) continue
@@ -85,17 +81,15 @@ class VoteMenu(plugin: MayorPlugin) : Menu(plugin, "vote") {
                 perkMatchCounts = matches
                 filtered
                     .filter { matches.containsKey(it.uuid) }
-                    .sortedWith(compareByDescending<CandidateView> { matches[it.uuid] ?: 0 }.thenBy { it.plainName.lowercase() })
+                    .sortedWith(compareByDescending<CandidateView> { matches[it.uuid] ?: 0 }.thenBy { it.sortName })
             }
             else -> {
                 perkMatchCounts = emptyMap()
                 when (sortMode) {
                     SortMode.ONLINE_FIRST ->
-                        filtered.sortedWith(compareByDescending<CandidateView> { it.online }.thenBy { it.plainName.lowercase() })
-                    SortMode.ALPHABETICAL ->
-                        filtered.sortedBy { it.plainName.lowercase() }
-                    SortMode.PERK_MATCH ->
-                        filtered.sortedBy { it.plainName.lowercase() }
+                        filtered.sortedWith(compareByDescending<CandidateView> { it.online }.thenBy { it.sortName })
+                    SortMode.ALPHABETICAL, SortMode.PERK_MATCH ->
+                        filtered.sortedBy { it.sortName }
                 }
             }
         }
@@ -116,7 +110,7 @@ class VoteMenu(plugin: MayorPlugin) : Menu(plugin, "vote") {
             add("")
             add(g("menus.vote.header.lore.status", mapOf("status" to if (open) g("menus.vote.state.open") else g("menus.vote.state.closed"))))
             if (hasVoted) {
-                val votedName = votedFor?.let { uuid -> nameById[uuid] }
+                val votedName = votedFor?.let { uuid -> candidates.lastOrNull { it.uuid == uuid }?.displayName }
                     ?: votedFor?.toString()
                     ?: g("menus.vote.unknown_name")
                 add(g("menus.vote.header.lore.voted_for", mapOf("name" to votedName)))
@@ -224,7 +218,7 @@ class VoteMenu(plugin: MayorPlugin) : Menu(plugin, "vote") {
 
         val statusSlot = 50
         if (hasVoted) {
-            val votedEntry = votedFor?.let { uuid -> plugin.store.candidates(term, includeRemoved = true).firstOrNull { it.uuid == uuid } }
+            val votedEntry = votedFor?.let { uuid -> plugin.store.candidateEntry(term, uuid) }
             val votedName = votedEntry?.let { plugin.playerDisplayNames.resolve(it.uuid, it.lastKnownName).mini }
                 ?: votedFor?.toString()
                 ?: g("menus.vote.unknown_name")
@@ -344,28 +338,24 @@ class VoteMenu(plugin: MayorPlugin) : Menu(plugin, "vote") {
     }
 
     private fun totalPagesFor(term: Int): Int {
-        ensureCache(term)
-        val count = filterByName(cache, filter) { it.plainName }.size
+        val count = filterByName(candidateViews(term), filter) { it.sortName }.size
         val pageSize = borderedContentSlots(rows).size
         return menuPageCount(count, pageSize)
     }
 
-    private fun ensureCache(term: Int) {
-        val candidates = plugin.store.candidates(term, includeRemoved = false)
-
-        cache = candidates.map { c ->
+    private fun candidateViews(term: Int): List<CandidateView> =
+        plugin.store.candidates(term, includeRemoved = false).map { c ->
             val online = Bukkit.getPlayer(c.uuid) != null
             val display = plugin.playerDisplayNames.resolve(c.uuid, c.lastKnownName)
             CandidateView(
                 uuid = c.uuid,
                 displayName = display.mini,
-                plainName = display.plain,
+                sortName = display.plain.lowercase(),
                 lastKnownName = c.lastKnownName,
                 status = c.status,
                 online = online
             )
         }
-    }
 
     private fun nextSort(mode: SortMode): SortMode = when (mode) {
         SortMode.ONLINE_FIRST -> SortMode.ALPHABETICAL

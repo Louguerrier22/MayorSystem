@@ -107,6 +107,21 @@ class MenuNavigationTest {
             verify(exactly = 1) { gui.open(player, ofType<AdminSettingsApplyMenu>()) }
         }
 
+    @Test
+    fun `name search preserves order and duplicates and gives prefixes priority over substrings`() = withGuiPlugin { plugin, _ ->
+        val menu = object : Menu(plugin) {
+            override val rows = 3
+            override val title = Component.empty()
+            override fun draw(player: Player, inv: Inventory) = Unit
+            fun search(names: List<String>, filter: String) = filterByName(names, filter) { it }
+        }
+        val names = listOf("Café", "Émile", "André", "élise", "Émile", "Emil")
+        assertSame(names, menu.search(names, "  "))
+        assertEquals(listOf("Émile", "élise", "Émile"), menu.search(names, " É "))
+        assertEquals(listOf("Émile", "Émile", "Emil"), menu.search(names, "mi"))
+        assertEquals(emptyList(), menu.search(names, "xyz"))
+    }
+
     private fun withMenu(
         create: (MayorPlugin) -> Menu,
         check: (MayorPlugin, Player, Menu, Map<Int, ItemStack?>) -> Unit

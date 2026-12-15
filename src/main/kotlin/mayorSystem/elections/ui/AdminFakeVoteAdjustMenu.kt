@@ -28,7 +28,7 @@ class AdminFakeVoteAdjustMenu(
     override fun draw(player: Player, inv: Inventory) {
         border(inv)
 
-        val entry = plugin.store.candidates(term, includeRemoved = true).firstOrNull { it.uuid == candidate }
+        val entry = plugin.store.candidateEntry(term, candidate)
         if (entry == null) {
             inv.info(22, Material.BARRIER,
                 g("menus.admin_fake_vote_adjust.missing.name"),

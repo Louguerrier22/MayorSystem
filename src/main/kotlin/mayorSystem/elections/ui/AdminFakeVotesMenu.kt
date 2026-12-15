@@ -30,7 +30,7 @@ class AdminFakeVotesMenu(
     private data class CandidateVotes(
         val uuid: UUID,
         val displayName: String,
-        val plainName: String,
+        val sortName: String,
         val lastKnownName: String,
         val status: CandidateStatus,
         val online: Boolean,
@@ -57,7 +57,7 @@ class AdminFakeVotesMenu(
         border(inv)
 
         val candidates = cachedCandidates ?: candidateVotes().also { cachedCandidates = it }
-        val filtered = filterByName(candidates, filter) { it.plainName }
+        val filtered = filterByName(candidates, filter) { it.sortName }
         val ordered = sortCandidates(filtered)
 
         val slots = borderedContentSlots(rows)
@@ -250,7 +250,7 @@ class AdminFakeVotesMenu(
                 CandidateVotes(
                     uuid = entry.uuid,
                     displayName = display.mini,
-                    plainName = display.plain,
+                    sortName = display.plain.lowercase(),
                     lastKnownName = entry.lastKnownName,
                     status = entry.status,
                     online = Bukkit.getPlayer(entry.uuid) != null,
@@ -262,7 +262,7 @@ class AdminFakeVotesMenu(
     }
 
     private fun totalPagesFor(): Int {
-        val count = filterByName(cachedCandidates ?: candidateVotes().also { cachedCandidates = it }, filter) { it.plainName }.size
+        val count = filterByName(cachedCandidates ?: candidateVotes().also { cachedCandidates = it }, filter) { it.sortName }.size
         val pageSize = borderedContentSlots(rows).size
         return menuPageCount(count, pageSize)
     }
@@ -282,12 +282,12 @@ class AdminFakeVotesMenu(
     private fun sortCandidates(candidates: List<CandidateVotes>): List<CandidateVotes> = when (sortMode) {
         SortMode.VOTES_DESC -> candidates.sortedWith(
             compareByDescending<CandidateVotes> { it.totalVotes }
-                .thenBy { it.plainName.lowercase() }
+                .thenBy { it.sortName }
         )
         SortMode.VOTES_ASC -> candidates.sortedWith(
             compareBy<CandidateVotes> { it.totalVotes }
-                .thenBy { it.plainName.lowercase() }
+                .thenBy { it.sortName }
         )
-        SortMode.ALPHABETICAL -> candidates.sortedBy { it.plainName.lowercase() }
+        SortMode.ALPHABETICAL -> candidates.sortedBy { it.sortName }
     }
 }

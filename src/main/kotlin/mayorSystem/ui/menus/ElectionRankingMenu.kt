@@ -42,7 +42,7 @@ class ElectionRankingMenu(
     private data class RankedCandidate(
         val uuid: UUID,
         val displayName: String,
-        val plainName: String,
+        val sortName: String,
         val lastKnownName: String,
         val status: CandidateStatus,
         val online: Boolean,
@@ -53,7 +53,7 @@ class ElectionRankingMenu(
         border(inv)
         val candidates = rankedCandidates()
 
-        val filtered = filterByName(candidates, filter) { it.plainName }
+        val filtered = filterByName(candidates, filter) { it.sortName }
 
         val ordered = sortCandidates(filtered)
 
@@ -222,7 +222,7 @@ class ElectionRankingMenu(
                 RankedCandidate(
                     uuid = entry.uuid,
                     displayName = display.mini,
-                    plainName = display.plain,
+                    sortName = display.plain.lowercase(),
                     lastKnownName = entry.lastKnownName,
                     status = entry.status,
                     online = Bukkit.getPlayer(entry.uuid) != null,
@@ -232,7 +232,7 @@ class ElectionRankingMenu(
     }
 
     private fun totalPagesFor(): Int {
-        val count = filterByName(rankedCandidates(), filter) { it.plainName }.size
+        val count = filterByName(rankedCandidates(), filter) { it.sortName }.size
         val pageSize = borderedContentSlots(rows).size
         return menuPageCount(count, pageSize)
     }
@@ -246,13 +246,13 @@ class ElectionRankingMenu(
     private fun sortCandidates(candidates: List<RankedCandidate>): List<RankedCandidate> = when (sortMode) {
         SortMode.VOTES_DESC -> candidates.sortedWith(
             compareByDescending<RankedCandidate> { it.votes }
-                .thenBy { it.plainName.lowercase() }
+                .thenBy { it.sortName }
         )
         SortMode.VOTES_ASC -> candidates.sortedWith(
             compareBy<RankedCandidate> { it.votes }
-                .thenBy { it.plainName.lowercase() }
+                .thenBy { it.sortName }
         )
-        SortMode.ALPHABETICAL -> candidates.sortedBy { it.plainName.lowercase() }
+        SortMode.ALPHABETICAL -> candidates.sortedBy { it.sortName }
     }
 
     private fun sortLabel(mode: SortMode): String = when (mode) {

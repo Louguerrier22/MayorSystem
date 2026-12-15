@@ -44,6 +44,5 @@ class VoteAccessService(private val plugin: MayorPlugin) {
             .map { it.lastKnownName }
 
     fun activeCandidate(term: Int, candidateId: UUID): CandidateEntry? =
-        plugin.store.candidates(term, includeRemoved = false)
-            .firstOrNull { it.uuid == candidateId && it.status == CandidateStatus.ACTIVE }
+        plugin.store.candidateEntry(term, candidateId)?.takeIf { it.uuid == candidateId && it.status == CandidateStatus.ACTIVE }
 }
