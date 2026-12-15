@@ -8,9 +8,9 @@ import org.bukkit.entity.Player
 import org.bukkit.inventory.Inventory
 import java.time.Instant
 
-class CandidatePerkCatalogMenu(plugin: MayorPlugin) : Menu(plugin) {
+class CandidatePerkCatalogMenu(plugin: MayorPlugin) : Menu(plugin, "candidate_perk_catalog") {
 
-    override val title: Component = gc("menus.candidate_perk_catalog.title")
+    override val title: Component get() = gc("menus.candidate_perk_catalog.title")
     override val rows: Int = 6
 
     override fun draw(player: Player, inv: Inventory) {

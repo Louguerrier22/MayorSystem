@@ -22,15 +22,15 @@ class AdminApplyBanTypeMenu(
     private val targetName: String,
     private val currentBan: ApplyBan? = null,
     private val banLoaded: Boolean = false
-) : Menu(plugin) {
+) : Menu(plugin, "admin_apply_ban_type") {
 
-    override val title: Component = mm.deserialize("<gold>🚫 Apply Ban</gold>")
+    override val title: Component get() = gc("menus.admin_apply_ban_type.title")
     override val rows: Int = 3
 
     override fun draw(player: Player, inv: Inventory) {
         border(inv)
         if (!banLoaded) {
-            inv.setItem(4, icon(Material.CLOCK, "<yellow>Loading ban state...</yellow>"))
+            inv.setItem(4, icon(Material.CLOCK, g("menus.admin_apply_ban_type.loading_ban_state")))
             plugin.scope.launch(plugin.mainDispatcher) {
                 val ban = withContext(Dispatchers.IO) {
                     plugin.store.activeApplyBan(targetUuid)
@@ -48,8 +48,8 @@ class AdminApplyBanTypeMenu(
                 targetUuid,
                 "<yellow>$targetName</yellow>",
                 listOf(
-                    "<gray>Ban this player from applying to elections.</gray>",
-                    "<dark_gray>UUID:</dark_gray> <gray>${targetUuid}</gray>"
+                    g("menus.admin_apply_ban_type.ban_this_player_from_applying_to_elections"),
+                    g("menus.admin_apply_ban_type.uuid", mapOf("target_uuid" to targetUuid.toString()))
                 )
             )
         )
@@ -59,10 +59,10 @@ class AdminApplyBanTypeMenu(
             11,
             icon(
                 Material.BARRIER,
-                "<red>Permanent Ban</red>",
+                g("menus.admin_apply_ban_type.permanent_ban"),
                 listOf(
-                    "<gray>Blocks applying forever.</gray>",
-                    "<dark_gray>Can be removed later.</dark_gray>"
+                    g("menus.admin_apply_ban_type.blocks_applying_forever"),
+                    g("menus.admin_apply_ban_type.can_be_removed_later")
                 )
             )
         )
@@ -79,9 +79,9 @@ class AdminApplyBanTypeMenu(
             15,
             icon(
                 Material.CLOCK,
-                "<gold>Temporary Ban</gold>",
+                g("menus.admin_apply_ban_type.temporary_ban"),
                 listOf(
-                    "<gray>Choose a duration.</gray>"
+                    g("menus.admin_apply_ban_type.choose_a_duration")
                 )
             )
         )
@@ -95,9 +95,9 @@ class AdminApplyBanTypeMenu(
             22,
             icon(
                 Material.MILK_BUCKET,
-                "<green>Unban</green>",
+                g("menus.admin_apply_ban_type.unban"),
                 listOf(
-                    "<gray>Remove any apply ban.</gray>"
+                    g("menus.admin_apply_ban_type.remove_any_apply_ban")
                 )
             )
         )
@@ -115,20 +115,20 @@ class AdminApplyBanTypeMenu(
             4,
             icon(
                 if (ban == null) Material.LIME_DYE else Material.RED_DYE,
-                if (ban == null) "<green>Not banned</green>" else "<red>Banned</red>",
-                if (ban == null) listOf("<gray>This player can apply normally.</gray>") else {
+                if (ban == null) g("menus.admin_apply_ban_type.not_banned") else g("menus.admin_apply_ban_type.banned"),
+                if (ban == null) listOf(g("menus.admin_apply_ban_type.this_player_can_apply_normally")) else {
                     val until = ban.until
                     val lines = mutableListOf<String>()
-                    if (ban.permanent) lines.add("<red>Permanent</red>")
-                    else if (until != null) lines.add("<gold>Until:</gold> <white>${BAN_TIME_FMT.format(until)}</white>")
-                    else lines.add("<gray>Unknown duration.</gray>")
+                    if (ban.permanent) lines.add(g("menus.admin_apply_ban_type.permanent"))
+                    else if (until != null) lines.add(g("menus.admin_apply_ban_type.until", mapOf("value" to BAN_TIME_FMT.format(until))))
+                    else lines.add(g("menus.admin_apply_ban_type.unknown_duration"))
                     lines
                 }
             )
         )
 
         // Back
-        inv.setItem(18, icon(Material.ARROW, "<gray>⬅ Back</gray>"))
+        inv.setItem(18, icon(Material.ARROW, g("menus.common.back.name")))
         set(18, inv.getItem(18)!!) { admin ->
             plugin.gui.open(admin, AdminApplyBanSearchMenu(plugin))
         }

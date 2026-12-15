@@ -18,9 +18,9 @@ import kotlinx.coroutines.launch
  * - Custom perk request title length
  * - Custom perk request description length
  */
-class AdminSettingsChatPromptsMenu(plugin: MayorPlugin) : Menu(plugin) {
+class AdminSettingsChatPromptsMenu(plugin: MayorPlugin) : Menu(plugin, "admin_settings_chat_prompts") {
 
-    override val title: Component = mm.deserialize("<gradient:#ff0000:#ff7a00>Settings: Chat Prompts</gradient>")
+    override val title: Component get() = gc("menus.admin_settings_chat_prompts.title")
     override val rows: Int = 3
 
     override fun draw(player: Player, inv: Inventory) {
@@ -29,15 +29,15 @@ class AdminSettingsChatPromptsMenu(plugin: MayorPlugin) : Menu(plugin) {
         val s = plugin.settings
 
         val help = listOf(
-            "<gray>Left/right:</gray> <white>+/-5</white>",
-            "<gray>Shift:</gray> <white>+/-25</white>",
-            "<dark_gray>Min 1, max 500.</dark_gray>"
+            g("menus.admin_settings_chat_prompts.left_right_5"),
+            g("menus.admin_settings_chat_prompts.shift_25"),
+            g("menus.admin_settings_chat_prompts.min_1_max_500")
         )
 
         val bio = icon(
             Material.NAME_TAG,
-            "<yellow>Bio max length:</yellow> <white>${s.chatPromptMaxBioChars}</white>",
-            help + listOf("", "<gray>Used for candidate bio editing.</gray>")
+            g("menus.admin_settings_chat_prompts.bio_max_length", mapOf("value" to s.chatPromptMaxBioChars.toString())),
+            help + listOf("", g("menus.admin_settings_chat_prompts.used_for_candidate_bio_editing"))
         )
         inv.setItem(11, bio)
         setConfirm(11, bio) { p, click ->
@@ -63,8 +63,8 @@ class AdminSettingsChatPromptsMenu(plugin: MayorPlugin) : Menu(plugin) {
 
         val title = icon(
             Material.OAK_SIGN,
-            "<yellow>Request title max length:</yellow> <white>${s.chatPromptMaxTitleChars}</white>",
-            help + listOf("", "<gray>Used for custom perk request titles.</gray>")
+            g("menus.admin_settings_chat_prompts.request_title_max_length", mapOf("value" to s.chatPromptMaxTitleChars.toString())),
+            help + listOf("", g("menus.admin_settings_chat_prompts.used_for_custom_perk_request_titles"))
         )
         inv.setItem(13, title)
         setConfirm(13, title) { p, click ->
@@ -90,8 +90,8 @@ class AdminSettingsChatPromptsMenu(plugin: MayorPlugin) : Menu(plugin) {
 
         val desc = icon(
             Material.BOOK,
-            "<yellow>Request description max length:</yellow> <white>${s.chatPromptMaxDescChars}</white>",
-            help + listOf("", "<gray>Used for custom perk request descriptions.</gray>")
+            g("menus.admin_settings_chat_prompts.request_description_max_length", mapOf("value" to s.chatPromptMaxDescChars.toString())),
+            help + listOf("", g("menus.admin_settings_chat_prompts.used_for_custom_perk_request_descriptions"))
         )
         inv.setItem(15, desc)
         setConfirm(15, desc) { p, click ->
@@ -115,7 +115,7 @@ class AdminSettingsChatPromptsMenu(plugin: MayorPlugin) : Menu(plugin) {
             }
         }
 
-        val back = icon(Material.ARROW, "<gray><- Back</gray>")
+        val back = icon(Material.ARROW, g("menus.admin_settings_chat_prompts.back"))
         inv.setItem(18, back)
         set(18, back) { p -> plugin.gui.open(p, AdminSettingsMenu(plugin)) }
     }

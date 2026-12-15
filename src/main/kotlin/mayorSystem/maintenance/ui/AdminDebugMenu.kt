@@ -11,9 +11,9 @@ import org.bukkit.entity.Player
 import org.bukkit.inventory.Inventory
 import org.bukkit.inventory.ItemStack
 
-class AdminDebugMenu(plugin: MayorPlugin) : Menu(plugin) {
+class AdminDebugMenu(plugin: MayorPlugin) : Menu(plugin, "admin_debug") {
 
-    override val title: Component = mm.deserialize("<gradient:#00c6ff:#0072ff>Maintenance</gradient>")
+    override val title: Component get() = gc("menus.admin_debug.title")
     override val rows: Int = 3
 
     override fun draw(player: Player, inv: Inventory) {
@@ -28,11 +28,11 @@ class AdminDebugMenu(plugin: MayorPlugin) : Menu(plugin) {
                 13,
                 icon(
                     Material.BARRIER,
-                    "<red>No permission</red>",
-                    listOf("<gray>You do not have access to maintenance tools.</gray>")
+                    g("menus.admin_debug.no_permission"),
+                    listOf(g("menus.admin_debug.you_do_not_have_access_to_maintenance"))
                 )
             )
-            val back = icon(Material.ARROW, "<gray><- Back</gray>")
+            val back = icon(Material.ARROW, g("menus.admin_debug.back"))
             inv.setItem(BACK_SLOT, back)
             set(BACK_SLOT, back) { p -> plugin.gui.open(p, AdminMenu(plugin)) }
             return
@@ -43,8 +43,8 @@ class AdminDebugMenu(plugin: MayorPlugin) : Menu(plugin) {
         if (canReload) {
             val item = icon(
                 Material.NETHER_STAR,
-                "<yellow>Reload</yellow>",
-                listOf("<gray>Reload config and data store.</gray>")
+                g("menus.admin_debug.reload"),
+                listOf(g("menus.admin_debug.reload_config_and_data_store"))
             )
             tools += MenuAction(item, confirm = true) { p ->
                 plugin.scope.launch(plugin.mainDispatcher) {
@@ -57,8 +57,8 @@ class AdminDebugMenu(plugin: MayorPlugin) : Menu(plugin) {
         if (canDebug) {
             val item = icon(
                 Material.COMPASS,
-                "<yellow>Refresh Offline Cache</yellow>",
-                listOf("<gray>Rebuilds cached offline players.</gray>")
+                g("menus.admin_debug.refresh_offline_cache"),
+                listOf(g("menus.admin_debug.rebuilds_cached_offline_players"))
             )
             tools += MenuAction(item) { p ->
                 plugin.offlinePlayers.refreshAsync()
@@ -70,10 +70,10 @@ class AdminDebugMenu(plugin: MayorPlugin) : Menu(plugin) {
         if (canDebug) {
             val item = icon(
                 Material.BARRIER,
-                "<red>Reset Elections</red>",
+                g("menus.admin_debug.reset_elections"),
                 listOf(
-                    "<gray>Wipes term data and mayor.</gray>",
-                    "<dark_gray>Requires confirmation.</dark_gray>"
+                    g("menus.admin_debug.wipes_term_data_and_mayor"),
+                    g("menus.admin_debug.requires_confirmation")
                 )
             )
             tools += MenuAction(item) { p -> plugin.gui.open(p, AdminResetElectionConfirmMenu(plugin)) }
@@ -89,7 +89,7 @@ class AdminDebugMenu(plugin: MayorPlugin) : Menu(plugin) {
             }
         }
 
-        val back = icon(Material.ARROW, "<gray><- Back</gray>")
+        val back = icon(Material.ARROW, g("menus.admin_debug.back"))
         inv.setItem(BACK_SLOT, back)
         set(BACK_SLOT, back) { p -> plugin.gui.open(p, AdminMenu(plugin)) }
     }

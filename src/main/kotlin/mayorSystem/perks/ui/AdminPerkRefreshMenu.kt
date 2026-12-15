@@ -21,9 +21,9 @@ import kotlinx.coroutines.launch
 class AdminPerkRefreshMenu(
     plugin: MayorPlugin,
     private val page: Int = 0
-) : Menu(plugin) {
+) : Menu(plugin, "admin_perk_refresh") {
 
-    override val title: Component = mm.deserialize("<gradient:#00ff88:#00b3ff>✨ Refresh Perk Effects</gradient>")
+    override val title: Component get() = gc("menus.admin_perk_refresh.title")
     override val rows: Int = 6
 
     override fun draw(player: Player, inv: Inventory) {
@@ -35,11 +35,11 @@ class AdminPerkRefreshMenu(
                 22,
                 icon(
                     Material.BARRIER,
-                    "<red>No permission</red>",
-                    listOf("<gray>You do not have permission to refresh perk effects.</gray>")
+                    g("menus.admin_perk_refresh.no_permission"),
+                    listOf(g("menus.admin_perk_refresh.you_do_not_have_permission_to_refresh"))
                 )
             )
-            val back = icon(Material.ARROW, "<gray>⬅ Back</gray>")
+            val back = icon(Material.ARROW, g("menus.common.back.name"))
             inv.setItem(45, back)
             set(45, back) { p -> plugin.gui.open(p, AdminPerksMenu(plugin)) }
             return
@@ -52,9 +52,9 @@ class AdminPerkRefreshMenu(
         val p = page.coerceIn(0, maxPage)
 
         // Header / info
-        inv.setItem(4, icon(Material.NETHER_STAR, "<green>Perk Refresh</green>", listOf(
-            "<gray>Click a player head to refresh their perk potion effects.</gray>",
-            "<dark_gray>Only affects what MayorSystem applied.</dark_gray>"
+        inv.setItem(4, icon(Material.NETHER_STAR, g("menus.admin_perk_refresh.perk_refresh"), listOf(
+            g("menus.admin_perk_refresh.click_a_player_head_to_refresh_their"),
+            g("menus.admin_perk_refresh.only_affects_what_mayorsystem_applied")
         )))
 
         // Player entries
@@ -68,7 +68,7 @@ class AdminPerkRefreshMenu(
                 target,
                 "<white>${target.name}</white>",
                 listOf(
-                    "<gray>Click:</gray> <white>refresh perk effects</white>"
+                    g("menus.admin_perk_refresh.click_refresh_perk_effects")
                 )
             )
             inv.setItem(slot, head)
@@ -81,9 +81,9 @@ class AdminPerkRefreshMenu(
         }
 
         // Controls
-        val refreshAll = icon(Material.BEACON, "<green>Refresh All Online</green>", listOf(
-            "<gray>Re-applies active perk potion effects</gray>",
-            "<gray>for every online player.</gray>"
+        val refreshAll = icon(Material.BEACON, g("menus.admin_perk_refresh.refresh_all_online"), listOf(
+            g("menus.admin_perk_refresh.re_applies_active_perk_potion_effects"),
+            g("menus.admin_perk_refresh.for_every_online_player")
         ))
         inv.setItem(48, refreshAll)
         setConfirm(48, refreshAll) { who ->
@@ -93,15 +93,15 @@ class AdminPerkRefreshMenu(
             }
         }
 
-        val search = icon(Material.ANVIL, "<aqua>Search Player</aqua>", listOf(
-            "<gray>Type a player name to refresh.</gray>",
-            "<dark_gray>(Player must be online.)</dark_gray>"
+        val search = icon(Material.ANVIL, g("menus.admin_perk_refresh.search_player"), listOf(
+            g("menus.admin_perk_refresh.type_a_player_name_to_refresh"),
+            g("menus.admin_perk_refresh.player_must_be_online")
         ))
         inv.setItem(49, search)
         set(49, search) { who ->
             plugin.gui.openAnvilPrompt(
                 who,
-                mm.deserialize("<aqua>Refresh perks for player</aqua>"),
+                mm.deserialize(g("menus.admin_perk_refresh.refresh_perks_for_player")),
                 "") { actor, text ->
                 if (text.isNullOrBlank()) {
                     plugin.gui.open(actor, AdminPerkRefreshMenu(plugin, p))
@@ -128,18 +128,18 @@ class AdminPerkRefreshMenu(
             }
         }
 
-        val back = icon(Material.ARROW, "<gray>⬅ Back</gray>")
+        val back = icon(Material.ARROW, g("menus.common.back.name"))
         inv.setItem(45, back)
         set(45, back) { who -> plugin.gui.open(who, AdminPerksMenu(plugin)) }
 
         // Paging
-        val pageInfo = icon(Material.PAPER, "<gray>Page</gray>", listOf(
+        val pageInfo = icon(Material.PAPER, g("menus.admin_perk_refresh.page"), listOf(
             "<white>${p + 1}</white><gray>/</gray><white>${maxPage + 1}</white>",
-            "<dark_gray>${online.size} online</dark_gray>"
+            g("menus.admin_perk_refresh.online", mapOf("value" to online.size.toString()))
         ))
         inv.setItem(51, pageInfo)
 
-        val prev = icon(Material.ARROW, "<yellow>⬅ Prev</yellow>")
+        val prev = icon(Material.ARROW, g("menus.admin_perk_refresh.prev"))
         inv.setItem(46, prev)
         set(46, prev) { who ->
             if (p <= 0) {
@@ -149,7 +149,7 @@ class AdminPerkRefreshMenu(
             }
         }
 
-        val next = icon(Material.ARROW, "<yellow>Next ➡</yellow>")
+        val next = icon(Material.ARROW, g("menus.admin_perk_refresh.next"))
         inv.setItem(53, next)
         set(53, next) { who ->
             if (p >= maxPage) {
@@ -161,7 +161,7 @@ class AdminPerkRefreshMenu(
 
         // Empty state hint
         if (online.isEmpty()) {
-            inv.setItem(22, icon(Material.BARRIER, "<red>No online players</red>", listOf("<gray>Nothing to refresh right now.</gray>")))
+            inv.setItem(22, icon(Material.BARRIER, g("menus.admin_perk_refresh.no_online_players"), listOf(g("menus.admin_perk_refresh.nothing_to_refresh_right_now"))))
         }
     }
 

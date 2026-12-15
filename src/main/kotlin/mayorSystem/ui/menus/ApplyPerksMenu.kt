@@ -16,9 +16,9 @@ import java.time.Instant
 class ApplyPerksMenu(
     plugin: MayorPlugin,
     private val sectionId: String
-) : Menu(plugin) {
+) : Menu(plugin, "apply_perks") {
 
-    override val title: Component = gc("menus.apply_perks.title")
+    override val title: Component get() = gc("menus.apply_perks.title")
     override val rows: Int = 6
 
     override fun draw(player: Player, inv: Inventory) {

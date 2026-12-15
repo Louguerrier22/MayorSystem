@@ -16,21 +16,21 @@ class AdminApplyBanDurationMenu(
     private val targetUuid: UUID,
     private val targetName: String,
     private val back: Menu
-) : Menu(plugin) {
+) : Menu(plugin, "admin_apply_ban_duration") {
 
-    override val title: Component = mm.deserialize("<red>Temp Ban Duration</red>")
+    override val title: Component get() = gc("menus.admin_apply_ban_duration.title")
     override val rows: Int = 3
 
     override fun draw(player: Player, inv: Inventory) {
         border(inv)
 
         val presets = listOf(
-            1L to "1 day",
-            3L to "3 days",
-            7L to "7 days",
-            14L to "14 days",
-            30L to "30 days",
-            90L to "90 days"
+            1L to g("menus.admin_apply_ban_duration.days_1"),
+            3L to g("menus.admin_apply_ban_duration.days_3"),
+            7L to g("menus.admin_apply_ban_duration.days_7"),
+            14L to g("menus.admin_apply_ban_duration.days_14"),
+            30L to g("menus.admin_apply_ban_duration.days_30"),
+            90L to g("menus.admin_apply_ban_duration.days_90")
         )
 
         var slot = 10
@@ -39,10 +39,10 @@ class AdminApplyBanDurationMenu(
                 Material.CLOCK,
                 "<gold>$label</gold>",
                 listOf(
-                    "<gray>Ban:</gray> <white>$targetName</white>",
-                    "<gray>Blocks applying for:</gray> <white>$label</white>",
+                    g("menus.admin_apply_ban_duration.ban", mapOf("target_name" to targetName)),
+                    g("menus.admin_apply_ban_duration.blocks_applying_for", mapOf("label" to label)),
                     "",
-                    "<yellow>Click to apply</yellow>"
+                    g("menus.admin_apply_ban_duration.click_to_apply")
                 )
             )
             inv.setItem(slot, item)
@@ -58,7 +58,7 @@ class AdminApplyBanDurationMenu(
             if (slot == 17) slot = 19
         }
 
-        inv.setItem(18, icon(Material.ARROW, "<gray>Back</gray>"))
+        inv.setItem(18, icon(Material.ARROW, g("menus.admin_apply_ban_duration.back")))
         set(18, inv.getItem(18)!!) { admin, _ -> plugin.gui.open(admin, back) }
     }
 }

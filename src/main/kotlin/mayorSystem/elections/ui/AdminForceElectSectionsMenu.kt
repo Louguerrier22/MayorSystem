@@ -16,9 +16,9 @@ class AdminForceElectSectionsMenu(
     plugin: MayorPlugin,
     private val approvedCustomLoaded: Boolean = false,
     private val approvedCustomAvailable: Boolean = false
-) : Menu(plugin) {
+) : Menu(plugin, "admin_force_elect_sections") {
 
-    override val title: Component = mm.deserialize("<gradient:#ff512f:#f09819>Force Elect</gradient> <gray>Sections</gray>")
+    override val title: Component get() = gc("menus.admin_force_elect_sections.title")
     override val rows: Int = 6
 
     override fun draw(player: Player, inv: Inventory) {
@@ -33,7 +33,7 @@ class AdminForceElectSectionsMenu(
         val term = session.termIndex
         val allowed = plugin.settings.perksAllowed(term)
         val chosen = session.chosenPerks
-        val modeLabel = if (session.mode == AdminForceElectFlow.Mode.SET_FORCED) "SET FORCED" else "ELECT NOW"
+        val modeLabel = if (session.mode == AdminForceElectFlow.Mode.SET_FORCED) g("menus.admin_force_elect_sections.set_forced") else g("menus.admin_force_elect_sections.elect_now")
         if (!approvedCustomLoaded) {
             plugin.scope.launch(plugin.mainDispatcher) {
                 val approved = withContext(Dispatchers.IO) {
@@ -50,13 +50,13 @@ class AdminForceElectSectionsMenu(
             4,
             icon(
                 Material.NETHER_STAR,
-                "<gold>Pick perks for ${session.targetName}</gold>",
+                g("menus.admin_force_elect_sections.pick_perks_for", mapOf("target" to session.targetName)),
                 listOf(
-                    "<gray>Term:</gray> <white>#${term + 1}</white>",
-                    "<gray>Mode:</gray> <white>$modeLabel</white>",
-                    "<gray>Selected:</gray> <white>${chosen.size}/$allowed</white>",
+                    g("menus.admin_force_elect_sections.term", mapOf("term" to (term + 1).toString())),
+                    g("menus.admin_force_elect_sections.mode", mapOf("mode_label" to modeLabel)),
+                    g("menus.admin_force_elect_sections.selected", mapOf("selected" to chosen.size.toString(), "allowed" to allowed.toString())),
                     "",
-                    "<dark_gray>Admin force-elect flow.</dark_gray>"
+                    g("menus.admin_force_elect_sections.admin_force_elect_flow")
                 )
             )
         )
@@ -82,8 +82,8 @@ class AdminForceElectSectionsMenu(
                     iconMat,
                     display,
                     listOf(
-                        "<gray>Click to browse perks.</gray>",
-                        "<dark_gray>Section:</dark_gray> <white>$sectionId</white>"
+                        g("menus.admin_force_elect_sections.click_to_browse_perks"),
+                        g("menus.admin_force_elect_sections.section", mapOf("section_id" to sectionId.toString()))
                     )
                 )
                 inv.setItem(slot, item)
@@ -96,17 +96,17 @@ class AdminForceElectSectionsMenu(
             if (!approvedCustomLoaded) {
                 val item = icon(
                     Material.CLOCK,
-                    "<gray>Custom Perks</gray>",
-                    listOf("<yellow>Loading approved custom perks...</yellow>")
+                    g("menus.admin_force_elect_sections.custom_perks"),
+                    listOf(g("menus.admin_force_elect_sections.loading_approved_custom_perks"))
                 )
                 inv.setItem(slot, item)
             } else if (approvedCustomAvailable) {
                 val item = icon(
                     Material.ANVIL,
-                    "<gradient:#f7971e:#ffd200>Custom Perks</gradient>",
+                    g("menus.admin_force_elect_sections.custom_perks_2"),
                     listOf(
-                        "<gray>Approved custom perks.</gray>",
-                        "<dark_gray>(Admins must approve first.)</dark_gray>"
+                        g("menus.admin_force_elect_sections.approved_custom_perks"),
+                        g("menus.admin_force_elect_sections.admins_must_approve_first")
                     )
                 )
                 inv.setItem(slot, item)
@@ -114,10 +114,10 @@ class AdminForceElectSectionsMenu(
             } else {
                 val item = icon(
                     Material.GRAY_DYE,
-                    "<gray>Custom Perks</gray>",
+                    g("menus.admin_force_elect_sections.custom_perks"),
                     listOf(
-                        "<dark_gray>No approved custom perks.</dark_gray>",
-                        "<gray>Request from:</gray> <white>Candidate -> Custom Perks</white>"
+                        g("menus.admin_force_elect_sections.no_approved_custom_perks"),
+                        g("menus.admin_force_elect_sections.request_from_candidate_custom_perks")
                     )
                 )
                 inv.setItem(slot, item)
@@ -126,10 +126,10 @@ class AdminForceElectSectionsMenu(
 
         val next = icon(
             Material.LIME_WOOL,
-            "<green>Next</green>",
+            g("menus.admin_force_elect_sections.next"),
             listOf(
-                "<gray>Selected:</gray> <white>${chosen.size}/$allowed</white>",
-                "<dark_gray>Confirm force-elect on next page.</dark_gray>"
+                g("menus.admin_force_elect_sections.selected", mapOf("selected" to chosen.size.toString(), "allowed" to allowed.toString())),
+                g("menus.admin_force_elect_sections.confirm_force_elect_on_next_page")
             )
         )
         inv.setItem(53, next)
@@ -147,11 +147,11 @@ class AdminForceElectSectionsMenu(
             plugin.gui.open(p, AdminForceElectConfirmMenu(plugin))
         }
 
-        val back = icon(Material.ARROW, "<gray><- Back</gray>", listOf("<dark_gray>Return to player list.</dark_gray>"))
+        val back = icon(Material.ARROW, g("menus.admin_force_elect_sections.back"), listOf(g("menus.admin_force_elect_sections.return_to_player_list")))
         inv.setItem(45, back)
         set(45, back) { p -> plugin.gui.open(p, AdminForceElectMenu(plugin)) }
 
-        val cancel = icon(Material.RED_DYE, "<red>Cancel</red>", listOf("<gray>Discard changes.</gray>"))
+        val cancel = icon(Material.RED_DYE, g("menus.common.cancel.name"), listOf(g("menus.admin_force_elect_sections.discard_changes")))
         inv.setItem(49, cancel)
         setDeny(49, cancel) { p, _ ->
             AdminForceElectFlow.clear(p.uniqueId)

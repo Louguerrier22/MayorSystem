@@ -10,9 +10,9 @@ import org.bukkit.entity.Player
 import org.bukkit.inventory.Inventory
 import org.bukkit.inventory.ItemStack
 
-class AdminPerksMenu(plugin: MayorPlugin) : Menu(plugin) {
+class AdminPerksMenu(plugin: MayorPlugin) : Menu(plugin, "admin_perks") {
 
-    override val title: Component = mm.deserialize("<gradient:#f7971e:#ffd200>Perks Management</gradient>")
+    override val title: Component get() = gc("menus.admin_perks.title")
     override val rows: Int = 3
 
     override fun draw(player: Player, inv: Inventory) {
@@ -27,11 +27,11 @@ class AdminPerksMenu(plugin: MayorPlugin) : Menu(plugin) {
                 13,
                 icon(
                     Material.BARRIER,
-                    "<red>No permission</red>",
-                    listOf("<gray>You do not have access to perks tools.</gray>")
+                    g("menus.admin_perks.no_permission"),
+                    listOf(g("menus.admin_perks.you_do_not_have_access_to_perks"))
                 )
             )
-            val back = icon(Material.ARROW, "<gray><- Back</gray>")
+            val back = icon(Material.ARROW, g("menus.admin_perks.back"))
             inv.setItem(BACK_SLOT, back)
             set(BACK_SLOT, back) { p -> plugin.gui.open(p, AdminMenu(plugin)) }
             return
@@ -41,8 +41,8 @@ class AdminPerksMenu(plugin: MayorPlugin) : Menu(plugin) {
         if (canCatalog) {
             val catalog = icon(
                 Material.CHEST,
-                "<gold>Perk Catalog</gold>",
-                listOf("<gray>Enable/disable sections and perks.</gray>")
+                g("menus.admin_perks.perk_catalog"),
+                listOf(g("menus.admin_perks.enable_disable_sections_and_perks"))
             )
             tools += MenuAction(catalog) { p -> plugin.gui.open(p, AdminPerkCatalogMenu(plugin)) }
         }
@@ -50,8 +50,8 @@ class AdminPerksMenu(plugin: MayorPlugin) : Menu(plugin) {
         if (canRequests) {
             val requests = icon(
                 Material.BOOK,
-                "<yellow>Custom Requests</yellow>",
-                listOf("<gray>Approve/deny custom perk requests.</gray>")
+                g("menus.admin_perks.custom_requests"),
+                listOf(g("menus.admin_perks.approve_deny_custom_perk_requests"))
             )
             tools += MenuAction(requests) { p -> plugin.gui.open(p, AdminPerkRequestsMenu(plugin)) }
         }
@@ -59,8 +59,8 @@ class AdminPerksMenu(plugin: MayorPlugin) : Menu(plugin) {
         if (canRefresh) {
             val refresh = icon(
                 Material.NETHER_STAR,
-                "<green>Refresh Perks</green>",
-                listOf("<gray>Re-apply active perk effects.</gray>")
+                g("menus.admin_perks.refresh_perks"),
+                listOf(g("menus.admin_perks.re_apply_active_perk_effects"))
             )
             tools += MenuAction(refresh) { p -> plugin.gui.open(p, AdminPerkRefreshMenu(plugin)) }
         }
@@ -71,7 +71,7 @@ class AdminPerksMenu(plugin: MayorPlugin) : Menu(plugin) {
             set(slot, action.item, action.onClick)
         }
 
-        val back = icon(Material.ARROW, "<gray><- Back</gray>")
+        val back = icon(Material.ARROW, g("menus.admin_perks.back"))
         inv.setItem(BACK_SLOT, back)
         set(BACK_SLOT, back) { p -> plugin.gui.open(p, AdminMenu(plugin)) }
     }

@@ -20,9 +20,9 @@ class AdminForceElectPerksMenu(
     plugin: MayorPlugin,
     private val sectionId: String,
     private val customRequests: List<CustomPerkRequest>? = null
-) : Menu(plugin) {
+) : Menu(plugin, "admin_force_elect_perks") {
 
-    override val title: Component = mm.deserialize("<gradient:#ff512f:#f09819>Force Elect</gradient> <gray>Perks</gray>")
+    override val title: Component get() = gc("menus.admin_force_elect_perks.title")
     override val rows: Int = 6
 
     override fun draw(player: Player, inv: Inventory) {
@@ -39,7 +39,7 @@ class AdminForceElectPerksMenu(
         val chosen = session.chosenPerks
         val sectionLimit = plugin.perks.sectionPickLimit(sectionId)
         val sectionSelected = plugin.perks.countSelectedInSection(chosen, sectionId)
-        val modeLabel = if (session.mode == AdminForceElectFlow.Mode.SET_FORCED) "SET FORCED" else "ELECT NOW"
+        val modeLabel = if (session.mode == AdminForceElectFlow.Mode.SET_FORCED) g("menus.admin_force_elect_perks.set_forced") else g("menus.admin_force_elect_perks.elect_now")
         if (sectionId == ApplyPerksMenu.CUSTOM_SECTION_ID && customRequests == null) {
             plugin.scope.launch(plugin.mainDispatcher) {
                 val approved = withContext(Dispatchers.IO) {
@@ -57,13 +57,13 @@ class AdminForceElectPerksMenu(
             4,
             icon(
                 Material.DIAMOND,
-                "<light_purple>Selected:</light_purple> <white>${chosen.size}/$allowed</white>",
+                g("menus.admin_force_elect_perks.selected", mapOf("selected" to chosen.size.toString(), "allowed" to allowed.toString())),
                 buildList {
-                    add("<dark_gray>Target:</dark_gray> <white>${session.targetName}</white>")
-                    add("<dark_gray>Mode:</dark_gray> <white>$modeLabel</white>")
-                    add("<dark_gray>Section:</dark_gray> <white>$sectionId</white>")
+                    add(g("menus.admin_force_elect_perks.target", mapOf("target" to session.targetName)))
+                    add(g("menus.admin_force_elect_perks.mode", mapOf("mode_label" to modeLabel)))
+                    add(g("menus.admin_force_elect_perks.section", mapOf("section_id" to sectionId)))
                     if (sectionLimit != null) {
-                        add("<dark_gray>Section limit:</dark_gray> <white>$sectionSelected/$sectionLimit</white>")
+                        add(g("menus.admin_force_elect_perks.section_limit", mapOf("section_selected" to sectionSelected.toString(), "section_limit" to sectionLimit.toString())))
                     }
                 }
             )
@@ -79,7 +79,7 @@ class AdminForceElectPerksMenu(
                     val safeDesc = mmSafe(req.description)
                     val name = "<gold>$safeTitle</gold>"
                     val lore = buildList {
-                        add("<gray>Custom perk request</gray> <yellow>#${req.id}</yellow>")
+                        add(g("menus.admin_force_elect_perks.custom_perk_request", mapOf("id" to req.id.toString())))
                         if (safeDesc.isNotBlank()) {
                             add("")
                             add("<dark_gray>$safeDesc</dark_gray>")
@@ -120,8 +120,8 @@ class AdminForceElectPerksMenu(
                 22,
                 icon(
                     Material.BARRIER,
-                    "<red>No perks found</red>",
-                    listOf("<gray>This section has no enabled perks.</gray>")
+                    g("menus.admin_force_elect_perks.no_perks_found"),
+                    listOf(g("menus.admin_force_elect_perks.this_section_has_no_enabled_perks"))
                 )
             )
         } else {
@@ -135,11 +135,11 @@ class AdminForceElectPerksMenu(
                 val item = perkIcon(
                     fallback,
                     perkId,
-                    (if (selected) "<green>[x]</green> " else "<gray>[ ]</gray> ") + name,
+                    (if (selected) g("menus.admin_force_elect_perks.x") else "<gray>[ ]</gray> ") + name,
                     lore + listOf(
                         "",
-                        "<gray>Click to ${if (selected) "remove" else "select"}.</gray>",
-                        "<dark_gray>Selected:</dark_gray> <white>${chosen.size}/$allowed</white>"
+                        g("menus.admin_force_elect_perks.click_to", mapOf("state" to (if (selected) g("menus.admin_force_elect_perks.remove") else g("menus.admin_force_elect_perks.select")))),
+                        g("menus.admin_force_elect_perks.selected_2", mapOf("selected" to chosen.size.toString(), "allowed" to allowed.toString()))
                     )
                 )
                 if (selected) glow(item)
@@ -168,16 +168,16 @@ class AdminForceElectPerksMenu(
             }
         }
 
-        val back = icon(Material.ARROW, "<gray><- Back</gray>", listOf("<dark_gray>Return to section list.</dark_gray>"))
+        val back = icon(Material.ARROW, g("menus.admin_force_elect_perks.back"), listOf(g("menus.admin_force_elect_perks.return_to_section_list")))
         inv.setItem(45, back)
         set(45, back) { p -> plugin.gui.open(p, AdminForceElectSectionsMenu(plugin)) }
 
         val next = icon(
             Material.LIME_WOOL,
-            "<green>Next</green>",
+            g("menus.admin_force_elect_perks.next"),
             listOf(
-                "<gray>Go to confirmation.</gray>",
-                "<dark_gray>Force-elect on the next page.</dark_gray>"
+                g("menus.admin_force_elect_perks.go_to_confirmation"),
+                g("menus.admin_force_elect_perks.force_elect_on_the_next_page")
             )
         )
         inv.setItem(53, next)

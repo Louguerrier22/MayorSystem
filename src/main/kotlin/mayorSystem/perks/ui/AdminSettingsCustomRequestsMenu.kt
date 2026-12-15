@@ -11,9 +11,9 @@ import org.bukkit.event.inventory.ClickType
 import org.bukkit.inventory.Inventory
 import kotlinx.coroutines.launch
 
-class AdminSettingsCustomRequestsMenu(plugin: MayorPlugin) : Menu(plugin) {
+class AdminSettingsCustomRequestsMenu(plugin: MayorPlugin) : Menu(plugin, "admin_settings_custom_requests") {
 
-    override val title: Component = mm.deserialize("<gradient:#ff0000:#ff7a00>Settings: Custom Requests</gradient>")
+    override val title: Component get() = gc("menus.admin_settings_custom_requests.title")
     override val rows: Int = 3
 
     override fun draw(player: Player, inv: Inventory) {
@@ -24,22 +24,22 @@ class AdminSettingsCustomRequestsMenu(plugin: MayorPlugin) : Menu(plugin) {
         val reqLimit = s.customRequestsLimitPerTerm
 
         val condReadable = when (condition) {
-            CustomRequestCondition.DISABLED -> "<red>DISABLED</red> <gray>(requests blocked)</gray>"
-            CustomRequestCondition.NONE -> "<green>NONE</green> <gray>(any candidate)</gray>"
-            CustomRequestCondition.ELECTED_ONCE -> "<gold>ELECTED_ONCE</gold> <gray>(must have been mayor once)</gray>"
-            CustomRequestCondition.APPLY_REQUIREMENTS -> "<aqua>APPLY_REQUIREMENTS</aqua> <gray>(must meet apply requirements)</gray>"
+            CustomRequestCondition.DISABLED -> g("menus.admin_settings_custom_requests.disabled_requests_blocked")
+            CustomRequestCondition.NONE -> g("menus.admin_settings_custom_requests.none_any_candidate")
+            CustomRequestCondition.ELECTED_ONCE -> g("menus.admin_settings_custom_requests.elected_once_must_have_been_mayor_once")
+            CustomRequestCondition.APPLY_REQUIREMENTS -> g("menus.admin_settings_custom_requests.apply_requirements_must_meet_apply_requirements")
         }
 
         val customReqItem = icon(
             Material.COMPARATOR,
-            "<yellow>Custom Perk Requests</yellow>",
+            g("menus.admin_settings_custom_requests.custom_perk_requests"),
             listOf(
-                "<gray>Condition:</gray> $condReadable",
-                "<gray>Limit per term:</gray> <white>$reqLimit</white>",
+                g("menus.admin_settings_custom_requests.condition", mapOf("cond_readable" to condReadable)),
+                g("menus.admin_settings_custom_requests.limit_per_term", mapOf("req_limit" to reqLimit.toString())),
                 "",
-                "<gray>Left click:</gray> <white>Next condition</white>",
-                "<gray>Right click:</gray> <white>Previous condition</white>",
-                "<gray>Shift-left/right:</gray> <white>Adjust limit</white>"
+                g("menus.admin_settings_custom_requests.left_click_next_condition"),
+                g("menus.admin_settings_custom_requests.right_click_previous_condition"),
+                g("menus.admin_settings_custom_requests.shift_left_right_adjust_limit")
             )
         )
         inv.setItem(13, customReqItem)
@@ -99,7 +99,7 @@ class AdminSettingsCustomRequestsMenu(plugin: MayorPlugin) : Menu(plugin) {
             }
         }
 
-        val back = icon(Material.ARROW, "<gray><- Back</gray>")
+        val back = icon(Material.ARROW, g("menus.admin_settings_custom_requests.back"))
         inv.setItem(18, back)
         set(18, back) { p -> plugin.gui.open(p, AdminSettingsMenu(plugin)) }
     }

@@ -12,10 +12,10 @@ import org.bukkit.event.inventory.ClickType
 import org.bukkit.inventory.Inventory
 import kotlinx.coroutines.launch
 
-class AdminPerkSectionMenu(plugin: MayorPlugin, private val sectionId: String) : Menu(plugin) {
+class AdminPerkSectionMenu(plugin: MayorPlugin, private val sectionId: String) : Menu(plugin, "admin_perk_section") {
 
-    override val title: Component =
-        mm.deserialize("<gold>📂 Section:</gold> <white>${mm.escapeTags(sectionId)}</white>")
+    override val title: Component get() =
+        gc("menus.admin_perk_section.title", mapOf("section" to mm.escapeTags(sectionId)))
     override val rows: Int = 6
 
     override fun draw(player: Player, inv: Inventory) {
@@ -27,11 +27,11 @@ class AdminPerkSectionMenu(plugin: MayorPlugin, private val sectionId: String) :
                 22,
                 icon(
                     Material.BARRIER,
-                    "<red>No permission</red>",
-                    listOf("<gray>You do not have permission to manage the perk catalog.</gray>")
+                    g("menus.admin_perk_section.no_permission"),
+                    listOf(g("menus.admin_perk_section.you_do_not_have_permission_to_manage"))
                 )
             )
-            val back = icon(Material.ARROW, "<gray>⬅ Back</gray>")
+            val back = icon(Material.ARROW, g("menus.common.back.name"))
             inv.setItem(45, back)
             set(45, back) { p -> plugin.gui.open(p, AdminPerksMenu(plugin)) }
             return
@@ -43,11 +43,11 @@ class AdminPerkSectionMenu(plugin: MayorPlugin, private val sectionId: String) :
                 22,
                 icon(
                     Material.BARRIER,
-                    "<red>Section unavailable</red>",
-                    listOf("<gray>${mm.escapeTags(blockReason)}</gray>", "<gray>Install the addon to enable.</gray>")
+                    g("menus.admin_perk_section.section_unavailable"),
+                    listOf("<gray>${mm.escapeTags(blockReason)}</gray>", g("menus.admin_perk_section.install_the_addon_to_enable"))
                 )
             )
-            val back = icon(Material.ARROW, "<gray>⬅ Back</gray>")
+            val back = icon(Material.ARROW, g("menus.common.back.name"))
             inv.setItem(45, back)
             set(45, back) { p -> plugin.gui.open(p, AdminPerkCatalogMenu(plugin)) }
             return
@@ -58,8 +58,8 @@ class AdminPerkSectionMenu(plugin: MayorPlugin, private val sectionId: String) :
 
         val toggleSection = icon(
             if (enabled) Material.LIME_DYE else Material.RED_DYE,
-            "<yellow>Section Enabled:</yellow> <white>$enabled</white>",
-            listOf("<gray>Toggle this entire section.</gray>")
+            g("menus.admin_perk_section.section_enabled", mapOf("enabled" to booleanLabel(enabled))),
+            listOf(g("menus.admin_perk_section.toggle_this_entire_section"))
         )
         inv.setItem(4, toggleSection)
         setConfirm(4, toggleSection) { p ->
@@ -70,17 +70,17 @@ class AdminPerkSectionMenu(plugin: MayorPlugin, private val sectionId: String) :
         }
 
         val limitRaw = plugin.config.getInt("$base.pick_limit", 0)
-        val limitLabel = if (limitRaw <= 0) "Unlimited" else limitRaw.toString()
+        val limitLabel = if (limitRaw <= 0) g("menus.common.unlimited") else limitRaw.toString()
         val limitItem = icon(
             Material.COMPARATOR,
-            "<yellow>Perk limit:</yellow> <white>$limitLabel</white>",
+            g("menus.admin_perk_section.perk_limit", mapOf("limit_label" to limitLabel)),
             listOf(
-                "<gray>Max perks selectable from this section.</gray>",
+                g("menus.admin_perk_section.max_perks_selectable_from_this_section"),
                 "",
-                "<gray>Left:</gray> <white>+1</white>",
-                "<gray>Right:</gray> <white>-1</white>",
-                "<gray>Shift-Left:</gray> <white>+5</white>",
-                "<gray>Shift-Right:</gray> <white>Unlimited</white>"
+                g("menus.admin_perk_section.left_1"),
+                g("menus.admin_perk_section.right_1"),
+                g("menus.admin_perk_section.shift_left_5"),
+                g("menus.admin_perk_section.shift_right_unlimited")
             )
         )
         inv.setItem(6, limitItem)
@@ -121,10 +121,10 @@ class AdminPerkSectionMenu(plugin: MayorPlugin, private val sectionId: String) :
 
                 val item = icon(
                     if (perkEnabled) Material.LIME_DYE else Material.RED_DYE,
-                    "$name <gray>(${if (perkEnabled) "ON" else "OFF"})</gray>",
+                    g("menus.admin_perk_section.value", mapOf("name" to name, "state" to (if (perkEnabled) g("menus.common.on") else g("menus.common.off")))),
                     combinedLore + buildList {
                         add("")
-                        add("<gray>Click to toggle this perk.</gray>")
+                        add(g("menus.admin_perk_section.click_to_toggle_this_perk"))
                     }
                 )
                 inv.setItem(slot, item)
@@ -138,18 +138,18 @@ class AdminPerkSectionMenu(plugin: MayorPlugin, private val sectionId: String) :
             }
         } else {
             val reason = plugin.perks.sectionEmptyReason(sectionId)
-                ?: "No perks configured for this section."
+                ?: g("menus.admin_perk_section.empty_reason")
             inv.setItem(
                 22,
                 icon(
                     Material.BARRIER,
-                    "<red>No perks found</red>",
+                    g("menus.admin_perk_section.no_perks_found"),
                     listOf("<gray>${mm.escapeTags(reason)}</gray>")
                 )
             )
         }
 
-        val back = icon(Material.ARROW, "<gray>⬅ Back</gray>")
+        val back = icon(Material.ARROW, g("menus.common.back.name"))
         inv.setItem(45, back)
         set(45, back) { p -> plugin.gui.open(p, AdminPerkCatalogMenu(plugin)) }
     }

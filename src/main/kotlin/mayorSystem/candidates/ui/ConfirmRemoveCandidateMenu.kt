@@ -21,42 +21,42 @@ class ConfirmRemoveCandidateMenu(
     plugin: MayorPlugin,
     private val term: Int,
     private val candidate: UUID
-) : Menu(plugin) {
+) : Menu(plugin, "confirm_remove_candidate") {
 
-    override val title: Component = mm.deserialize("<red>Confirm Removal</red>")
+    override val title: Component get() = gc("menus.confirm_remove_candidate.title")
     override val rows: Int = 3
 
     override fun draw(player: Player, inv: Inventory) {
         border(inv)
 
         val entry = plugin.store.candidateEntry(term, candidate)
-        val name = entry?.lastKnownName ?: "Unknown"
+        val name = entry?.lastKnownName ?: g("menus.confirm_remove_candidate.unknown")
         val displayName = plugin.playerDisplayNames.resolve(candidate, name).mini
 
         inv.setItem(
             13,
             playerHead(
                 candidate,
-                "<red>Remove $displayName?</red>",
+                g("menus.confirm_remove_candidate.remove", mapOf("display_name" to displayName)),
                 listOf(
-                    "<gray>This will:</gray>",
-                    "<white>• Mark them as REMOVED</white>",
-                    "<white>• Refund all votes</white>",
+                    g("menus.confirm_remove_candidate.this_will"),
+                    g("menus.confirm_remove_candidate.mark_them_as_removed"),
+                    g("menus.confirm_remove_candidate.refund_all_votes"),
                     "",
-                    "<dark_gray>You can restore later, but votes won't come back.</dark_gray>"
+                    g("menus.confirm_remove_candidate.you_can_restore_later_but_votes_won")
                 )
             )
         )
 
         // Cancel (left) / Confirm (right) — consistent confirmation layout
-        val cancel = icon(Material.RED_DYE, "<red>Cancel</red>", listOf("<gray>Go back without removing.</gray>"))
+        val cancel = icon(Material.RED_DYE, g("menus.common.cancel.name"), listOf(g("menus.confirm_remove_candidate.go_back_without_removing")))
         inv.setItem(11, cancel)
         setDeny(11, cancel) { admin, _ -> plugin.gui.open(admin, AdminCandidatesMenu(plugin)) }
 
         val confirm = icon(
             Material.LIME_DYE,
-            "<green>Confirm</green>",
-            listOf("<gray>Remove this candidate.</gray>")
+            g("menus.common.confirm.name"),
+            listOf(g("menus.confirm_remove_candidate.remove_this_candidate"))
         )
         inv.setItem(15, confirm)
         setConfirm(15, confirm) { admin, _ ->

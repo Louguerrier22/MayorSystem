@@ -9,9 +9,9 @@ import org.bukkit.entity.Player
 import org.bukkit.inventory.Inventory
 import kotlinx.coroutines.launch
 
-class AdminSettingsGeneralMenu(plugin: MayorPlugin) : Menu(plugin) {
+class AdminSettingsGeneralMenu(plugin: MayorPlugin) : Menu(plugin, "admin_settings_general") {
 
-    override val title: Component = mm.deserialize("<gradient:#ff0000:#ff7a00>System Settings</gradient>")
+    override val title: Component get() = gc("menus.admin_settings_general.title")
     override val rows: Int = 4
 
     override fun draw(player: Player, inv: Inventory) {
@@ -20,12 +20,12 @@ class AdminSettingsGeneralMenu(plugin: MayorPlugin) : Menu(plugin) {
         val s = plugin.settings
         val enabledItem = icon(
             if (s.enabled) Material.LIME_DYE else Material.RED_DYE,
-            "<yellow>Plugin Enabled:</yellow> <white>${s.enabled}</white>",
-            listOf("<gray>Toggle the entire system.</gray>") +
+            g("menus.admin_settings_general.plugin_enabled", mapOf("value" to booleanLabel(s.enabled))),
+            listOf(g("menus.admin_settings_general.toggle_the_entire_system")) +
                 optionsLore(
-                    title = "Disable affects:",
+                    title = g("menus.admin_settings_general.disable_affects"),
                     options = s.enableOptions,
-                    command = "/%title_command% admin settings enable_options <option>"
+                    command = g("menus.admin_settings_general.admin_settings_enable_options")
                 )
         )
         inv.setItem(13, enabledItem)
@@ -50,12 +50,12 @@ class AdminSettingsGeneralMenu(plugin: MayorPlugin) : Menu(plugin) {
 
         val pauseItem = icon(
             if (s.pauseEnabled) Material.YELLOW_DYE else Material.GRAY_DYE,
-            "<yellow>Pause Schedule:</yellow> <white>${s.pauseEnabled}</white>",
-            listOf("<gray>Freeze elections/term timers.</gray>") +
+            g("menus.admin_settings_general.pause_schedule", mapOf("value" to booleanLabel(s.pauseEnabled))),
+            listOf(g("menus.admin_settings_general.freeze_elections_term_timers")) +
                 optionsLore(
-                    title = "Pause affects:",
+                    title = g("menus.admin_settings_general.pause_affects"),
                     options = s.pauseOptions,
-                    command = "/%title_command% admin settings pause_options <option>"
+                    command = g("menus.admin_settings_general.admin_settings_pause_options")
                 )
         )
         inv.setItem(11, pauseItem)
@@ -80,8 +80,8 @@ class AdminSettingsGeneralMenu(plugin: MayorPlugin) : Menu(plugin) {
 
         val publicItem = icon(
             if (s.publicEnabled) Material.LIME_DYE else Material.GRAY_DYE,
-            "<yellow>Public Access:</yellow> <white>${s.publicEnabled}</white>",
-            listOf("<gray>Toggle player access (staff unaffected).</gray>")
+            g("menus.admin_settings_general.public_access", mapOf("value" to booleanLabel(s.publicEnabled))),
+            listOf(g("menus.admin_settings_general.toggle_player_access_staff_unaffected"))
         )
         inv.setItem(15, publicItem)
         setConfirm(15, publicItem) { p, _ ->
@@ -109,12 +109,12 @@ class AdminSettingsGeneralMenu(plugin: MayorPlugin) : Menu(plugin) {
 
         val pauseOptionsItem = icon(
             Material.COMPARATOR,
-            "<yellow>Pause Options</yellow>",
-            listOf("<gray>Configure what pause affects.</gray>") +
+            g("menus.admin_settings_general.pause_options"),
+            listOf(g("menus.admin_settings_general.configure_what_pause_affects")) +
                 optionsLore(
-                    title = "Current:",
+                    title = g("menus.admin_settings_general.current"),
                     options = s.pauseOptions,
-                    command = "Click to edit"
+                    command = g("menus.admin_settings_general.click_to_edit")
                 )
         )
         inv.setItem(20, pauseOptionsItem)
@@ -125,12 +125,12 @@ class AdminSettingsGeneralMenu(plugin: MayorPlugin) : Menu(plugin) {
 
         val enableOptionsItem = icon(
             Material.COMPARATOR,
-            "<yellow>Enable Options</yellow>",
-            listOf("<gray>Configure what disable affects.</gray>") +
+            g("menus.admin_settings_general.enable_options"),
+            listOf(g("menus.admin_settings_general.configure_what_disable_affects")) +
                 optionsLore(
-                    title = "Current:",
+                    title = g("menus.admin_settings_general.current"),
                     options = s.enableOptions,
-                    command = "Click to edit"
+                    command = g("menus.admin_settings_general.click_to_edit")
                 )
         )
         inv.setItem(22, enableOptionsItem)
@@ -139,7 +139,7 @@ class AdminSettingsGeneralMenu(plugin: MayorPlugin) : Menu(plugin) {
             plugin.gui.open(p, AdminSettingsEnableOptionsMenu(plugin))
         }
 
-        val back = icon(Material.ARROW, "<gray><- Back</gray>")
+        val back = icon(Material.ARROW, g("menus.admin_settings_general.back"))
         inv.setItem(27, back)
         set(27, back) { p -> plugin.gui.open(p, AdminSettingsMenu(plugin)) }
     }
@@ -153,10 +153,10 @@ class AdminSettingsGeneralMenu(plugin: MayorPlugin) : Menu(plugin) {
         lines += ""
         lines += "<gray>$title</gray>"
         if (options.isEmpty()) {
-            lines += "<dark_gray>(none)</dark_gray>"
+            lines += g("menus.admin_settings_general.label_none")
         } else {
             options.sortedBy { it.name }.forEach { opt ->
-                lines += "<dark_gray>-</dark_gray> <white>${opt.name}</white> <gray>${opt.description}</gray>"
+                lines += "<dark_gray>-</dark_gray> <white>${opt.name}</white> <gray>${g("menus.common.options.${opt.name.lowercase()}.description")}</gray>"
             }
         }
         lines += "<dark_gray>$command</dark_gray>"

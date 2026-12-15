@@ -11,9 +11,9 @@ import org.bukkit.entity.Player
 import org.bukkit.inventory.Inventory
 import java.time.Instant
 
-class MainMenu(plugin: MayorPlugin) : Menu(plugin) {
+class MainMenu(plugin: MayorPlugin) : Menu(plugin, "main") {
 
-    override val title: Component = gc("menus.main.title")
+    override val title: Component get() = gc("menus.main.title")
     override val rows: Int = 5
 
     override fun draw(player: Player, inv: Inventory) {
@@ -32,9 +32,9 @@ class MainMenu(plugin: MayorPlugin) : Menu(plugin) {
                         plugin.store.winnerName(currentTerm) ?: plugin.playerIdentities.displayName(uuid)
                     ).mini
                 }
-                ?: "None"
+                ?: g("menus.common.none")
         } else {
-            "None"
+            g("menus.common.none")
         }
 
         val currentTermLine = if (currentTerm >= 0) {

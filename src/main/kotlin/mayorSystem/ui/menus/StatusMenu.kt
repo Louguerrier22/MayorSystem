@@ -10,9 +10,9 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
-class StatusMenu(plugin: MayorPlugin) : Menu(plugin) {
+class StatusMenu(plugin: MayorPlugin) : Menu(plugin, "status") {
 
-    override val title: Component = gc("menus.status.title")
+    override val title: Component get() = gc("menus.status.title")
     override val rows: Int = 4
 
     override fun draw(player: Player, inv: Inventory) {

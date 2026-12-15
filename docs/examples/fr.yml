@@ -1,0 +1,16 @@
+menus:
+  main:
+    title: "<gold>Accueil</gold>"
+    vote:
+      name: "<aqua>Voter</aqua>"
+      lore:
+        closed: "<red>Le vote est fermé.</red>"
+        open: "<green>Le vote est ouvert.</green>"
+        pick: "<gray>Choisissez un candidat.</gray>"
+    apply:
+      name: "<yellow>Se présenter</yellow>"
+      lore: "<gray>Présentez-vous pour le prochain mandat.</gray>"
+  admin:
+    title: "<gold>Administration</gold>"
+    settings: "<yellow>Paramètres</yellow>"
+    elections: "<yellow>Élections</yellow>"

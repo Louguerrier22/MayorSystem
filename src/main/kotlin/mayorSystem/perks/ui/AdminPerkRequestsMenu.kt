@@ -14,9 +14,9 @@ import org.bukkit.inventory.Inventory
 import java.time.Instant
 import kotlinx.coroutines.launch
 
-class AdminPerkRequestsMenu(plugin: MayorPlugin) : Menu(plugin) {
+class AdminPerkRequestsMenu(plugin: MayorPlugin) : Menu(plugin, "admin_perk_requests") {
 
-    override val title: Component = mm.deserialize("<gold>📚 Perk Requests</gold>")
+    override val title: Component get() = gc("menus.admin_perk_requests.title")
     override val rows: Int = 6
     private var page: Int = 0
 
@@ -29,11 +29,11 @@ class AdminPerkRequestsMenu(plugin: MayorPlugin) : Menu(plugin) {
                 22,
                 icon(
                     Material.BARRIER,
-                    "<red>No permission</red>",
-                    listOf("<gray>You do not have permission to review perk requests.</gray>")
+                    g("menus.admin_perk_requests.no_permission"),
+                    listOf(g("menus.admin_perk_requests.you_do_not_have_permission_to_review"))
                 )
             )
-            val back = icon(Material.ARROW, "<gray>⬅ Back</gray>")
+            val back = icon(Material.ARROW, g("menus.common.back.name"))
             inv.setItem(45, back)
             set(45, back) { p -> plugin.gui.open(p, AdminPerksMenu(plugin)) }
             return
@@ -46,11 +46,11 @@ class AdminPerkRequestsMenu(plugin: MayorPlugin) : Menu(plugin) {
         page = page.coerceIn(0, totalPages - 1)
         val shown = pending.drop(page * slots.size).take(slots.size)
 
-        inv.setItem(4, icon(Material.KNOWLEDGE_BOOK, "<gold>How this works</gold>", listOf(
-            "<gray>Left click:</gray> <green>Approve</green>",
-            "<gray>Right click:</gray> <red>Deny</red>",
-            "<dark_gray>Commands:</dark_gray> <gray>/%title_command% admin perks requests approve|deny (id)</gray>",
-            "<gray>Page:</gray> <white>${page + 1}/${totalPages}</white>"
+        inv.setItem(4, icon(Material.KNOWLEDGE_BOOK, g("menus.admin_perk_requests.how_this_works"), listOf(
+            g("menus.admin_perk_requests.left_click_approve"),
+            g("menus.admin_perk_requests.right_click_deny"),
+            g("menus.admin_perk_requests.commands_admin_perks_requests_approve_deny_id"),
+            g("menus.admin_perk_requests.page", mapOf("page" to (page + 1).toString(), "total_pages" to totalPages.toString()))
         )))
 
         shown.forEachIndexed { index, req ->
@@ -62,11 +62,11 @@ class AdminPerkRequestsMenu(plugin: MayorPlugin) : Menu(plugin) {
                 Material.WRITABLE_BOOK,
                 "<yellow>#${req.id}</yellow> <white>$safeTitle</white>",
                 listOf(
-                    "<gray>By:</gray> <white>$candName</white>",
+                    g("menus.admin_perk_requests.by", mapOf("cand_name" to candName)),
                     "<gray>$safeDesc</gray>",
                     "",
-                    "<green>Left-click:</green> approve",
-                    "<red>Right-click:</red> deny"
+                    g("menus.admin_perk_requests.left_click_approve_2"),
+                    g("menus.admin_perk_requests.right_click_deny_2")
                 )
             )
 
@@ -89,11 +89,11 @@ class AdminPerkRequestsMenu(plugin: MayorPlugin) : Menu(plugin) {
 
         }
 
-        val back = icon(Material.ARROW, "<gray>⬅ Back</gray>")
+        val back = icon(Material.ARROW, g("menus.common.back.name"))
         inv.setItem(45, back)
         set(45, back) { p -> plugin.gui.open(p, AdminPerksMenu(plugin)) }
 
-        val prev = icon(Material.ARROW, "<gray>Prev</gray>")
+        val prev = icon(Material.ARROW, g("menus.admin_perk_requests.prev"))
         inv.setItem(46, prev)
         set(46, prev) { p ->
             if (page <= 0) {
@@ -104,7 +104,7 @@ class AdminPerkRequestsMenu(plugin: MayorPlugin) : Menu(plugin) {
             }
         }
 
-        val next = icon(Material.ARROW, "<gray>Next</gray>")
+        val next = icon(Material.ARROW, g("menus.admin_perk_requests.next"))
         inv.setItem(53, next)
         set(53, next) { p ->
             if (page >= totalPages - 1) {

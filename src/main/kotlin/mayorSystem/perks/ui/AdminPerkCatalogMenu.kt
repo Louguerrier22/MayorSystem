@@ -12,8 +12,8 @@ import org.bukkit.event.inventory.ClickType
 import org.bukkit.inventory.Inventory
 import kotlinx.coroutines.launch
 
-class AdminPerkCatalogMenu(plugin: MayorPlugin) : Menu(plugin) {
-    override val title: Component = mm.deserialize("<gold>📦 Perk Catalog</gold>")
+class AdminPerkCatalogMenu(plugin: MayorPlugin) : Menu(plugin, "admin_perk_catalog") {
+    override val title: Component get() = gc("menus.admin_perk_catalog.title")
     override val rows: Int = 6
     private var page: Int = 0
 
@@ -26,11 +26,11 @@ class AdminPerkCatalogMenu(plugin: MayorPlugin) : Menu(plugin) {
                 22,
                 icon(
                     Material.BARRIER,
-                    "<red>No permission</red>",
-                    listOf("<gray>You do not have permission to manage the perk catalog.</gray>")
+                    g("menus.admin_perk_catalog.no_permission"),
+                    listOf(g("menus.admin_perk_catalog.you_do_not_have_permission_to_manage"))
                 )
             )
-            val back = icon(Material.ARROW, "<gray>⬅ Back</gray>")
+            val back = icon(Material.ARROW, g("menus.common.back.name"))
             inv.setItem(45, back)
             set(45, back) { p -> plugin.gui.open(p, AdminPerksMenu(plugin)) }
             return
@@ -38,11 +38,11 @@ class AdminPerkCatalogMenu(plugin: MayorPlugin) : Menu(plugin) {
 
         val header = icon(
             Material.BOOK,
-            "<gold>Perk Catalog</gold>",
+            g("menus.admin_perk_catalog.perk_catalog"),
             listOf(
-                "<gray>Manage perk sections and perks.</gray>",
-                "<dark_gray>Left click: toggle section</dark_gray>",
-                "<dark_gray>Right click: manage perks</dark_gray>"
+                g("menus.admin_perk_catalog.manage_perk_sections_and_perks"),
+                g("menus.admin_perk_catalog.left_click_toggle_section"),
+                g("menus.admin_perk_catalog.right_click_manage_perks")
             )
         )
         inv.setItem(4, header)
@@ -53,8 +53,8 @@ class AdminPerkCatalogMenu(plugin: MayorPlugin) : Menu(plugin) {
                 22,
                 icon(
                     Material.BARRIER,
-                    "<red>No perk sections configured</red>",
-                    listOf("<gray>Configure perks.sections in config.yml.</gray>")
+                    g("menus.admin_perk_catalog.no_perk_sections_configured"),
+                    listOf(g("menus.admin_perk_catalog.configure_perks_sections_in_config_yml"))
                 )
             )
         } else {
@@ -74,14 +74,14 @@ class AdminPerkCatalogMenu(plugin: MayorPlugin) : Menu(plugin) {
 
                 val item = icon(
                     if (available) iconMat else Material.BARRIER,
-                    if (available) "$name <gray>(${if (enabled) "ON" else "OFF"})</gray>" else "$name <red>(LOCKED)</red>",
+                    if (available) g("menus.admin_perk_catalog.value", mapOf("name" to name, "state" to (if (enabled) g("menus.common.on") else g("menus.common.off")))) else g("menus.admin_perk_catalog.locked", mapOf("name" to name)),
                     buildList {
                         if (available) {
-                            add("<gray>Left click:</gray> <white>toggle section</white>")
-                            add("<gray>Right click:</gray> <white>manage perks</white>")
+                            add(g("menus.admin_perk_catalog.left_click_toggle_section_2"))
+                            add(g("menus.admin_perk_catalog.right_click_manage_perks_2"))
                         } else {
                             add("<red>$blockReason</red>")
-                            add("<gray>Install the addon to enable.</gray>")
+                            add(g("menus.admin_perk_catalog.install_the_addon_to_enable"))
                         }
                     }
                 )
@@ -115,7 +115,7 @@ class AdminPerkCatalogMenu(plugin: MayorPlugin) : Menu(plugin) {
 
             }
 
-            val prev = icon(Material.ARROW, "<gray>Prev</gray>")
+            val prev = icon(Material.ARROW, g("menus.admin_perk_catalog.prev"))
             inv.setItem(46, prev)
             set(46, prev) { p ->
                 if (page <= 0) {
@@ -126,7 +126,7 @@ class AdminPerkCatalogMenu(plugin: MayorPlugin) : Menu(plugin) {
                 }
             }
 
-            val next = icon(Material.ARROW, "<gray>Next</gray>")
+            val next = icon(Material.ARROW, g("menus.admin_perk_catalog.next"))
             inv.setItem(53, next)
             set(53, next) { p ->
                 if (page >= totalPages - 1) {
@@ -138,7 +138,7 @@ class AdminPerkCatalogMenu(plugin: MayorPlugin) : Menu(plugin) {
             }
         }
 
-        val back = icon(Material.ARROW, "<gray>⬅ Back</gray>")
+        val back = icon(Material.ARROW, g("menus.common.back.name"))
         inv.setItem(45, back)
         set(45, back) { p -> plugin.gui.open(p, AdminPerksMenu(plugin)) }
     }

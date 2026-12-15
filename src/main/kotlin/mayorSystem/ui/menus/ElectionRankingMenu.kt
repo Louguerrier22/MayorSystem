@@ -17,9 +17,9 @@ class ElectionRankingMenu(
     private val sortMode: SortMode = SortMode.VOTES_DESC,
     private val filter: String = "",
     private val page: Int = 0
-) : Menu(plugin) {
+) : Menu(plugin, "election_ranking") {
 
-    override val title: Component = gc("menus.election_ranking.title")
+    override val title: Component get() = gc("menus.election_ranking.title")
     override val rows: Int = 6
 
     override fun titleFor(player: Player): Component {

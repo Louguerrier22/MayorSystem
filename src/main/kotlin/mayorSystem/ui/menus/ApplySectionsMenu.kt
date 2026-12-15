@@ -11,9 +11,9 @@ import org.bukkit.entity.Player
 import org.bukkit.inventory.Inventory
 import java.time.Instant
 
-class ApplySectionsMenu(plugin: MayorPlugin) : Menu(plugin) {
+class ApplySectionsMenu(plugin: MayorPlugin) : Menu(plugin, "apply_sections") {
 
-    override val title: Component = gc("menus.apply_sections.title")
+    override val title: Component get() = gc("menus.apply_sections.title")
     override val rows: Int = 6
 
     override fun draw(player: Player, inv: Inventory) {

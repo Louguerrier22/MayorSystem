@@ -18,7 +18,7 @@ import mayorSystem.service.OfflinePlayerCache
 class AdminApplyBanSearchMenu(
     plugin: MayorPlugin,
     private val state: State = State()
-) : Menu(plugin) {
+) : Menu(plugin, "admin_apply_ban_search") {
 
     data class State(
         val includeOffline: Boolean = true,
@@ -27,7 +27,7 @@ class AdminApplyBanSearchMenu(
         val page: Int = 0
     )
 
-    override val title: Component = mm.deserialize("<gradient:#ff512f:#dd2476>🧷 Apply Bans</gradient>")
+    override val title: Component get() = gc("menus.admin_apply_ban_search.title")
     override val rows: Int = 6
 
     override fun draw(player: Player, inv: Inventory) {
@@ -44,8 +44,8 @@ class AdminApplyBanSearchMenu(
             46,
             icon(
                 Material.ENDER_EYE,
-                "<gold>Include offline</gold>",
-                listOf("<gray>Status:</gray> <white>${if (state.includeOffline) "ON" else "OFF"}</white>")
+                g("menus.admin_apply_ban_search.include_offline"),
+                listOf(g("menus.admin_apply_ban_search.status", mapOf("state" to (if (state.includeOffline) g("menus.common.on") else g("menus.common.off")))))
             )
         )
         set(46, inv.getItem(46)!!) { p, _ ->
@@ -56,11 +56,11 @@ class AdminApplyBanSearchMenu(
             47,
             icon(
                 Material.PAPER,
-                "<aqua>Starts with</aqua>",
+                g("menus.admin_apply_ban_search.starts_with"),
                 listOf(
-                    "<gray>Filter:</gray> <white>${state.startsWith?.toString() ?: "(any)"}</white>",
-                    "<gray>Left/Right click to change.</gray>",
-                    "<dark_gray>Shift-click to clear.</dark_gray>"
+                    g("menus.admin_apply_ban_search.filter", mapOf("value" to (state.startsWith?.toString() ?: g("menus.admin_apply_ban_search.any")))),
+                    g("menus.admin_apply_ban_search.left_right_click_to_change"),
+                    g("menus.admin_apply_ban_search.shift_click_to_clear")
                 )
             )
         )
@@ -82,8 +82,8 @@ class AdminApplyBanSearchMenu(
             53,
             icon(
                 Material.NAME_TAG,
-                "<light_purple>Show only banned</light_purple>",
-                listOf("<gray>Status:</gray> <white>${if (state.showOnlyBanned) "ON" else "OFF"}</white>")
+                g("menus.admin_apply_ban_search.show_only_banned"),
+                listOf(g("menus.admin_apply_ban_search.status", mapOf("state" to (if (state.showOnlyBanned) g("menus.common.on") else g("menus.common.off")))))
             )
         )
         set(53, inv.getItem(53)!!) { p, _ ->
@@ -91,7 +91,7 @@ class AdminApplyBanSearchMenu(
         }
 
         // Back
-        inv.setItem(45, icon(Material.ARROW, "<gray>⬅ Back</gray>"))
+        inv.setItem(45, icon(Material.ARROW, g("menus.common.back.name")))
         set(45, inv.getItem(45)!!) { p, _ -> plugin.gui.open(p, AdminCandidatesMenu(plugin)) }
 
         if (loadingOffline) {
@@ -99,8 +99,8 @@ class AdminApplyBanSearchMenu(
                 4,
                 icon(
                     Material.CLOCK,
-                    "<yellow>Loading offline players...</yellow>",
-                    listOf("<gray>Try again in a moment.</gray>")
+                    g("menus.admin_apply_ban_search.loading_offline_players"),
+                    listOf(g("menus.admin_apply_ban_search.try_again_in_a_moment"))
                 )
             )
         }
@@ -120,23 +120,23 @@ class AdminApplyBanSearchMenu(
 
             val lore = mutableListOf<String>()
             if (ban == null) {
-                lore += "<gray>Apply ban:</gray> <green>NONE</green>"
+                lore += g("menus.admin_apply_ban_search.apply_ban_none")
             } else if (ban.permanent) {
-                lore += "<gray>Apply ban:</gray> <red>PERMANENT</red>"
+                lore += g("menus.admin_apply_ban_search.apply_ban_permanent")
             } else {
                 val until = ban.until
-                lore += "<gray>Apply ban:</gray> <gold>TEMP</gold>"
-                if (until != null) lore += "<gray>Until:</gray> <white>${until.toLocalDateTime()}</white>"
+                lore += g("menus.admin_apply_ban_search.apply_ban_temp")
+                if (until != null) lore += g("menus.admin_apply_ban_search.until", mapOf("value" to (until.toLocalDateTime()).toString()))
             }
             lore += ""
-            lore += "<gray>Click to manage ban.</gray>"
+            lore += g("menus.admin_apply_ban_search.click_to_manage_ban")
 
             val item = playerHead(uuid, "<yellow>$name</yellow>", lore)
             inv.setItem(slot, item)
             set(slot, item) { p, _ -> plugin.gui.open(p, AdminApplyBanTypeMenu(plugin, uuid, name)) }
         }
 
-        val prev = icon(Material.ARROW, "<gray>Prev</gray>")
+        val prev = icon(Material.ARROW, g("menus.admin_apply_ban_search.prev"))
         inv.setItem(48, prev)
         set(48, prev) { p, _ ->
             if (page <= 0) {
@@ -146,7 +146,7 @@ class AdminApplyBanSearchMenu(
             }
         }
 
-        val next = icon(Material.ARROW, "<gray>Next</gray>")
+        val next = icon(Material.ARROW, g("menus.admin_apply_ban_search.next"))
         inv.setItem(52, next)
         set(52, next) { p, _ ->
             if (page >= totalPages - 1) {

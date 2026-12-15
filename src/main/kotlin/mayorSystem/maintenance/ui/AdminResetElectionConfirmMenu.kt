@@ -9,9 +9,9 @@ import org.bukkit.entity.Player
 import org.bukkit.inventory.Inventory
 import kotlinx.coroutines.launch
 
-class AdminResetElectionConfirmMenu(plugin: MayorPlugin) : Menu(plugin) {
+class AdminResetElectionConfirmMenu(plugin: MayorPlugin) : Menu(plugin, "admin_reset_election_confirm") {
 
-    override val title: Component = mm.deserialize("<red>Confirm Reset</red>")
+    override val title: Component get() = gc("menus.admin_reset_election_confirm.title")
     override val rows: Int = 3
 
     override fun draw(player: Player, inv: Inventory) {
@@ -23,11 +23,11 @@ class AdminResetElectionConfirmMenu(plugin: MayorPlugin) : Menu(plugin) {
                 13,
                 icon(
                     Material.BARRIER,
-                    "<red>No permission</red>",
-                    listOf("<gray>You do not have permission to reset elections.</gray>")
+                    g("menus.admin_reset_election_confirm.no_permission"),
+                    listOf(g("menus.admin_reset_election_confirm.you_do_not_have_permission_to_reset"))
                 )
             )
-            val back = icon(Material.ARROW, "<gray><- Back</gray>")
+            val back = icon(Material.ARROW, g("menus.admin_reset_election_confirm.back"))
             inv.setItem(18, back)
             set(18, back) { p, _ -> plugin.gui.open(p, AdminDebugMenu(plugin)) }
             return
@@ -35,16 +35,16 @@ class AdminResetElectionConfirmMenu(plugin: MayorPlugin) : Menu(plugin) {
 
         val info = icon(
             Material.BARRIER,
-            "<red>Reset Elections</red>",
+            g("menus.admin_reset_election_confirm.reset_elections"),
             listOf(
-                "<gray>This will wipe all term data.</gray>",
-                "<gray>No mayor will be active.</gray>"
+                g("menus.admin_reset_election_confirm.this_will_wipe_all_term_data"),
+                g("menus.admin_reset_election_confirm.no_mayor_will_be_active")
             )
         )
         inv.setItem(13, info)
 
         // Cancel (left) / Confirm (right) — consistent confirmation layout
-        val cancel = icon(Material.GRAY_DYE, "<gray>Cancel</gray>", listOf("<dark_gray>Go back.</dark_gray>"))
+        val cancel = icon(Material.GRAY_DYE, g("menus.admin_reset_election_confirm.cancel"), listOf(g("menus.admin_reset_election_confirm.go_back")))
         inv.setItem(11, cancel)
         setDeny(11, cancel) { p, _ ->
             plugin.gui.open(p, AdminDebugMenu(plugin))
@@ -52,8 +52,8 @@ class AdminResetElectionConfirmMenu(plugin: MayorPlugin) : Menu(plugin) {
 
         val confirm = icon(
             Material.LIME_DYE,
-            "<green>Confirm</green>",
-            listOf("<gray>Reset term data now.</gray>")
+            g("menus.common.confirm.name"),
+            listOf(g("menus.admin_reset_election_confirm.reset_term_data_now"))
         )
         inv.setItem(15, confirm)
         setConfirm(15, confirm) { p, _ ->

@@ -22,9 +22,9 @@ import java.time.Instant
  * - PROCESS candidates are shown, keep their votes, but are not electable / votable.
  * - REMOVED candidates have their votes refunded (handled in MayorStore).
  */
-class AdminCandidatesMenu(plugin: MayorPlugin) : Menu(plugin) {
+class AdminCandidatesMenu(plugin: MayorPlugin) : Menu(plugin, "admin_candidates") {
 
-    override val title: Component = mm.deserialize("<gradient:#ff512f:#dd2476>🛠 Candidates</gradient>")
+    override val title: Component get() = gc("menus.admin_candidates.title")
     override val rows: Int = 6
     private var page: Int = 0
 
@@ -46,12 +46,12 @@ class AdminCandidatesMenu(plugin: MayorPlugin) : Menu(plugin) {
             4,
             icon(
                 Material.PAPER,
-                "<white>Election term:</white> <gold>#${term + 1}</gold>",
+                g("menus.admin_candidates.election_term", mapOf("term" to (term + 1).toString())),
                 listOf(
-                    "<gray>Left click:</gray> <white>ACTIVE ↔ PROCESS</white>",
-                    "<gray>Right click:</gray> <white>REMOVE (needs PROCESS)</white>",
-                    "<dark_gray>PROCESS keeps votes, but cannot win.</dark_gray>",
-                    "<gray>Page:</gray> <white>${page + 1}/${totalPages}</white>"
+                    g("menus.admin_candidates.left_click_active_process"),
+                    g("menus.admin_candidates.right_click_remove_needs_process"),
+                    g("menus.admin_candidates.process_keeps_votes_but_cannot_win"),
+                    g("menus.admin_candidates.page", mapOf("page" to (page + 1).toString(), "total_pages" to totalPages.toString()))
                 )
             )
         )
@@ -62,16 +62,16 @@ class AdminCandidatesMenu(plugin: MayorPlugin) : Menu(plugin) {
             val count = votes[cand.uuid] ?: 0
             val displayName = plugin.playerDisplayNames.resolve(cand.uuid, cand.lastKnownName).mini
             val statusLabel = when (cand.status) {
-                CandidateStatus.ACTIVE -> "<green>ACTIVE</green>"
-                CandidateStatus.PROCESS -> "<gold>PROCESS</gold>"
-                CandidateStatus.REMOVED -> "<red>REMOVED</red>"
+                CandidateStatus.ACTIVE -> g("menus.admin_candidates.active")
+                CandidateStatus.PROCESS -> g("menus.admin_candidates.process")
+                CandidateStatus.REMOVED -> g("menus.admin_candidates.removed")
             }
 
             val ban = plugin.store.activeApplyBan(cand.uuid)
             val banLine = when {
-                ban == null -> "<gray>Apply ban:</gray> <green>None</green>"
-                ban.permanent -> "<gray>Apply ban:</gray> <red>PERMA</red>"
-                else -> "<gray>Apply ban:</gray> <gold>TEMP</gold>"
+                ban == null -> g("menus.admin_candidates.apply_ban_none")
+                ban.permanent -> g("menus.admin_candidates.apply_ban_perma")
+                else -> g("menus.admin_candidates.apply_ban_temp")
             }
             val badge = when (cand.status) {
                 CandidateStatus.ACTIVE -> "<green>●</green>"
@@ -80,20 +80,20 @@ class AdminCandidatesMenu(plugin: MayorPlugin) : Menu(plugin) {
             }
 
             val hint = when (cand.status) {
-                CandidateStatus.ACTIVE -> "<dark_gray>Left:</dark_gray> <gray>mark PROCESS</gray>"
-                CandidateStatus.PROCESS -> "<dark_gray>Left:</dark_gray> <gray>mark ACTIVE</gray> <dark_gray>•</dark_gray> <dark_gray>Right:</dark_gray> <gray>remove</gray>"
-                CandidateStatus.REMOVED -> "<dark_gray>Left:</dark_gray> <gray>restore</gray>"
+                CandidateStatus.ACTIVE -> g("menus.admin_candidates.left_mark_process")
+                CandidateStatus.PROCESS -> g("menus.admin_candidates.left_mark_active_right_remove")
+                CandidateStatus.REMOVED -> g("menus.admin_candidates.left_restore")
             }
 
             val head = playerHead(
                 cand.uuid,
                 "$badge <white><bold>$displayName</bold></white>",
                 listOf(
-                    "<gray>Status:</gray> $statusLabel <dark_gray>•</dark_gray> <gray>Votes:</gray> <white>$count</white>",
+                    g("menus.admin_candidates.status_votes", mapOf("status_label" to statusLabel, "count" to count.toString())),
                     banLine,
                     "",
                     hint,
-                    *(if (cand.status == CandidateStatus.REMOVED) listOf("<dark_gray>Votes were refunded.</dark_gray>") else emptyList()).toTypedArray()
+                    *(if (cand.status == CandidateStatus.REMOVED) listOf(g("menus.admin_candidates.votes_were_refunded")) else emptyList()).toTypedArray()
                 )
             )
 
@@ -169,10 +169,10 @@ class AdminCandidatesMenu(plugin: MayorPlugin) : Menu(plugin) {
         if (canApplyBan) {
             val banButton = icon(
                 Material.BARRIER,
-                "<red>Ban player from applying</red>",
+                g("menus.admin_candidates.ban_player_from_applying"),
                 listOf(
-                    "<gray>Opens a search menu.</gray>",
-                    "<dark_gray>Temp or perma ban.</dark_gray>"
+                    g("menus.admin_candidates.opens_a_search_menu"),
+                    g("menus.admin_candidates.temp_or_perma_ban")
                 )
             )
             inv.setItem(49, banButton)
@@ -187,14 +187,14 @@ class AdminCandidatesMenu(plugin: MayorPlugin) : Menu(plugin) {
         }
 
         // Back
-        inv.setItem(45, icon(Material.ARROW, "<gray>⬅ Back</gray>"))
+        inv.setItem(45, icon(Material.ARROW, g("menus.common.back.name")))
         set(45, inv.getItem(45)!!) { p, _ -> plugin.gui.open(p, AdminMenu(plugin)) }
 
         // Reload view
-        inv.setItem(53, icon(Material.SPYGLASS, "<gray>Refresh</gray>"))
+        inv.setItem(53, icon(Material.SPYGLASS, g("menus.admin_candidates.refresh")))
         set(53, inv.getItem(53)!!) { p, _ -> plugin.gui.open(p, AdminCandidatesMenu(plugin)) }
 
-        val prev = icon(Material.ARROW, "<gray>Prev</gray>")
+        val prev = icon(Material.ARROW, g("menus.admin_candidates.prev"))
         inv.setItem(46, prev)
         set(46, prev) { p, _ ->
             if (page <= 0) {
@@ -205,7 +205,7 @@ class AdminCandidatesMenu(plugin: MayorPlugin) : Menu(plugin) {
             }
         }
 
-        val next = icon(Material.ARROW, "<gray>Next</gray>")
+        val next = icon(Material.ARROW, g("menus.admin_candidates.next"))
         inv.setItem(52, next)
         set(52, next) { p, _ ->
             if (page >= totalPages - 1) {

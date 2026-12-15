@@ -14,9 +14,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-class ApplyConfirmMenu(plugin: MayorPlugin) : Menu(plugin) {
+class ApplyConfirmMenu(plugin: MayorPlugin) : Menu(plugin, "apply_confirm") {
 
-    override val title: Component = gc("menus.apply_confirm.title")
+    override val title: Component get() = gc("menus.apply_confirm.title")
     override val rows: Int = 3
 
     override fun draw(player: Player, inv: Inventory) {

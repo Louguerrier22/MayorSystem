@@ -12,9 +12,9 @@ import org.bukkit.event.inventory.ClickType
 import org.bukkit.inventory.Inventory
 import kotlinx.coroutines.launch
 
-class GovernanceSettingsMenu(plugin: MayorPlugin) : Menu(plugin) {
+class GovernanceSettingsMenu(plugin: MayorPlugin) : Menu(plugin, "governance_settings") {
 
-    override val title: Component = mm.deserialize("<gradient:#ff0000:#ff7a00>Governance</gradient>")
+    override val title: Component get() = gc("menus.governance_settings.title")
     override val rows: Int = 3
 
     override fun draw(player: Player, inv: Inventory) {
@@ -24,32 +24,32 @@ class GovernanceSettingsMenu(plugin: MayorPlugin) : Menu(plugin) {
 
         val bonus = icon(
             Material.NETHER_STAR,
-            "<yellow>Bonus Terms</yellow>",
+            g("menus.governance_settings.bonus_terms"),
             listOf(
-                "<gray>Configure bonus term cadence</gray>",
-                "<gray>and extra perks.</gray>"
+                g("menus.governance_settings.configure_bonus_term_cadence"),
+                g("menus.governance_settings.and_extra_perks")
             )
         )
         inv.setItem(11, bonus)
         set(11, bonus) { p -> plugin.gui.open(p, AdminBonusTermMenu(plugin)) }
 
         val mayorStepdownLabel = when (s.mayorStepdownPolicy) {
-            MayorStepdownPolicy.OFF -> "Off"
-            MayorStepdownPolicy.NO_MAYOR -> "No Mayor"
-            MayorStepdownPolicy.KEEP_MAYOR -> "Keep Mayor"
+            MayorStepdownPolicy.OFF -> g("menus.governance_settings.label_off")
+            MayorStepdownPolicy.NO_MAYOR -> g("menus.governance_settings.no_mayor")
+            MayorStepdownPolicy.KEEP_MAYOR -> g("menus.governance_settings.keep_mayor")
         }
         val mayorStepdownItem = icon(
             Material.BELL,
-            "<yellow>Mayor step down:</yellow> <white>$mayorStepdownLabel</white>",
+            g("menus.governance_settings.mayor_step_down", mapOf("mayor_stepdown_label" to mayorStepdownLabel)),
             listOf(
-                "<gray>Allows the current mayor to step down</gray>",
-                "<gray>and immediately open elections.</gray>",
+                g("menus.governance_settings.allows_the_current_mayor_to_step_down"),
+                g("menus.governance_settings.and_immediately_open_elections"),
                 "",
-                "<gray>OFF:</gray> <dark_gray>disabled</dark_gray>",
-                "<gray>NO_MAYOR:</gray> <dark_gray>clear mayor & perks</dark_gray>",
-                "<gray>KEEP_MAYOR:</gray> <dark_gray>keep until new term</dark_gray>",
+                g("menus.governance_settings.off_disabled"),
+                g("menus.governance_settings.no_mayor_clear_mayor_perks"),
+                g("menus.governance_settings.keep_mayor_keep_until_new_term"),
                 "",
-                "<dark_gray>Click to cycle.</dark_gray>"
+                g("menus.governance_settings.click_to_cycle")
             )
         )
         inv.setItem(13, mayorStepdownItem)
@@ -76,17 +76,17 @@ class GovernanceSettingsMenu(plugin: MayorPlugin) : Menu(plugin) {
         }
 
         val policyLore = listOf(
-            "<gray>Left:</gray> <white>next</white>",
-            "<gray>Right:</gray> <white>previous</white>",
+            g("menus.governance_settings.left_next"),
+            g("menus.governance_settings.right_previous"),
             "",
-            "<gray>SEEDED_RANDOM:</gray> stable random",
-            "<gray>INCUMBENT:</gray> if tied, incumbent wins",
-            "<gray>EARLIEST_APPLICATION:</gray> earliest apply wins",
-            "<gray>ALPHABETICAL:</gray> A-Z"
+            g("menus.governance_settings.seeded_random_stable_random"),
+            g("menus.governance_settings.incumbent_if_tied_incumbent_wins"),
+            g("menus.governance_settings.earliest_application_earliest_apply_wins"),
+            g("menus.governance_settings.alphabetical_a_z")
         )
         val policyItem = icon(
             Material.TARGET,
-            "<yellow>Tie policy:</yellow> <white>${s.tiePolicy.name}</white>",
+            g("menus.governance_settings.tie_policy", mapOf("value" to s.tiePolicy.name)),
             policyLore
         )
         inv.setItem(15, policyItem)
@@ -115,7 +115,7 @@ class GovernanceSettingsMenu(plugin: MayorPlugin) : Menu(plugin) {
             }
         }
 
-        val back = icon(Material.ARROW, "<gray><- Back</gray>")
+        val back = icon(Material.ARROW, g("menus.governance_settings.back"))
         inv.setItem(18, back)
         set(18, back) { p -> plugin.gui.open(p, AdminSettingsMenu(plugin)) }
     }

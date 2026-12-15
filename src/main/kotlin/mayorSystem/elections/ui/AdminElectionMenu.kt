@@ -11,9 +11,9 @@ import org.bukkit.inventory.Inventory
 import java.time.Instant
 import kotlinx.coroutines.launch
 
-class AdminElectionMenu(plugin: MayorPlugin) : Menu(plugin) {
+class AdminElectionMenu(plugin: MayorPlugin) : Menu(plugin, "admin_election") {
 
-    override val title: Component = mm.deserialize("<gradient:#ff512f:#f09819>Admin Elections</gradient>")
+    override val title: Component get() = gc("menus.admin_election.title")
     override val rows: Int = 5
 
     override fun draw(player: Player, inv: Inventory) {
@@ -36,38 +36,41 @@ class AdminElectionMenu(plugin: MayorPlugin) : Menu(plugin) {
             4,
             icon(
                 Material.PAPER,
-                "<gold>Election Timeline</gold>",
+                g("menus.admin_election.election_timeline"),
                 listOf(
-                    "<gray>Current term:</gray> <white>${if (currentTerm < 0) "Not started" else "#${currentTerm + 1}"}</white>",
-                    "<gray>Election for term:</gray> <white>#${electionTerm + 1}</white>",
+                    g("menus.admin_election.current_term", mapOf("term" to (if (currentTerm < 0) g("menus.admin_election.not_started") else "#${currentTerm + 1}"))),
+                    g("menus.admin_election.election_for_term", mapOf("term" to (electionTerm + 1).toString())),
                     "",
-                    "<gray>Election opens:</gray> <white>${timeFmt(times.electionOpen)}</white>",
-                    "<gray>Election closes:</gray> <white>${timeFmt(times.electionClose)}</white>",
-                    "<gray>Term starts:</gray> <white>${timeFmt(times.termStart)}</white>",
-                    "<gray>Term ends:</gray> <white>${timeFmt(times.termEnd)}</white>",
+                    g("menus.admin_election.election_opens", mapOf("value" to timeFmt(times.electionOpen))),
+                    g("menus.admin_election.election_closes", mapOf("value" to timeFmt(times.electionClose))),
+                    g("menus.admin_election.term_starts", mapOf("value" to timeFmt(times.termStart))),
+                    g("menus.admin_election.term_ends", mapOf("value" to timeFmt(times.termEnd))),
                     "",
-                    "<gray>Status:</gray> " + if (isOpen) "<green>OPEN</green>" else "<red>CLOSED</red>"
+                    g(
+                        "menus.admin_election.status",
+                        mapOf("state" to if (isOpen) g("menus.admin_election.open") else g("menus.admin_election.closed"))
+                    )
                 )
             )
         )
 
         if ((isOpen && canEnd) || (!isOpen && canStart)) {
             val toggleMaterial = if (isOpen) Material.REDSTONE_TORCH else Material.LEVER
-            val toggleName = if (isOpen) "<red>End Votes Now</red>" else "<green>Start Votes Now</green>"
+            val toggleName = if (isOpen) g("menus.admin_election.end_votes_now") else g("menus.admin_election.start_votes_now")
             val toggleLore = if (isOpen) {
                 listOf(
-                    "<gray>Ends the voting period immediately</gray>",
-                    "<gray>and starts the new term right away.</gray>",
+                    g("menus.admin_election.ends_the_voting_period_immediately"),
+                    g("menus.admin_election.and_starts_the_new_term_right_away"),
                     "",
-                    "<dark_gray>Also shifts the term schedule earlier.</dark_gray>"
+                    g("menus.admin_election.also_shifts_the_term_schedule_earlier")
                 )
             } else {
                 listOf(
-                    "<gray>Opens the voting period immediately.</gray>",
-                    "<gray>Election will last for vote_window,</gray>",
-                    "<gray>then the new term starts.</gray>",
+                    g("menus.admin_election.opens_the_voting_period_immediately"),
+                    g("menus.admin_election.election_will_last_for_vote_window"),
+                    g("menus.admin_election.then_the_new_term_starts"),
                     "",
-                    "<dark_gray>Also shifts the term schedule earlier.</dark_gray>"
+                    g("menus.admin_election.also_shifts_the_term_schedule_earlier")
                 )
             }
 
@@ -110,12 +113,12 @@ class AdminElectionMenu(plugin: MayorPlugin) : Menu(plugin) {
                 22,
                 selfHead(
                     player,
-                    "<gold>Force-Elect a Mayor</gold>",
+                    g("menus.admin_election.force_elect_a_mayor"),
                     listOf(
-                        "<gray>Pick a player to instantly</gray>",
-                        "<gray>start the next term with them.</gray>",
+                        g("menus.admin_election.pick_a_player_to_instantly"),
+                        g("menus.admin_election.start_the_next_term_with_them"),
                         "",
-                        "<dark_gray>Includes search + filters.</dark_gray>"
+                        g("menus.admin_election.includes_search_filters")
                     )
                 )
             )
@@ -139,12 +142,12 @@ class AdminElectionMenu(plugin: MayorPlugin) : Menu(plugin) {
                 24,
                 icon(
                     Material.MILK_BUCKET,
-                    "<gray>Clear Overrides</gray>",
+                    g("menus.admin_election.clear_overrides"),
                     listOf(
-                        "<gray>Clears forced mayor and</gray>",
-                        "<gray>hard open/close override for this election.</gray>",
+                        g("menus.admin_election.clears_forced_mayor_and"),
+                        g("menus.admin_election.hard_open_close_override_for_this_election"),
                         "",
-                        "<dark_gray>Also clears schedule overrides.</dark_gray>"
+                        g("menus.admin_election.also_clears_schedule_overrides")
                     )
                 )
             )
@@ -177,12 +180,12 @@ class AdminElectionMenu(plugin: MayorPlugin) : Menu(plugin) {
         if (canFakeVotes) {
             val item = icon(
                 Material.LECTERN,
-                "<gold>Fake Votes</gold>",
+                g("menus.admin_election.fake_votes"),
                 listOf(
-                    "<gray>Adjust fake vote totals layered</gray>",
-                    "<gray>on top of real votes.</gray>",
+                    g("menus.admin_election.adjust_fake_vote_totals_layered"),
+                    g("menus.admin_election.on_top_of_real_votes"),
                     "",
-                    "<dark_gray>Click to manage candidate totals.</dark_gray>"
+                    g("menus.admin_election.click_to_manage_candidate_totals")
                 )
             )
             inv.setItem(40, item)
@@ -196,7 +199,7 @@ class AdminElectionMenu(plugin: MayorPlugin) : Menu(plugin) {
             }
         }
 
-        inv.setItem(36, icon(Material.ARROW, "<gray><- Back</gray>"))
+        inv.setItem(36, icon(Material.ARROW, g("menus.admin_election.back")))
         set(36, inv.getItem(36)!!) { p -> plugin.gui.open(p, AdminMenu(plugin)) }
     }
 }

@@ -10,9 +10,9 @@ import org.bukkit.Material
 import org.bukkit.entity.Player
 import org.bukkit.inventory.Inventory
 
-class AdminHealthMenu(plugin: MayorPlugin) : Menu(plugin) {
+class AdminHealthMenu(plugin: MayorPlugin) : Menu(plugin, "admin_health") {
 
-    override val title: Component = mm.deserialize("<gradient:#1db954:#52d681>🩺 Health Check</gradient>")
+    override val title: Component get() = gc("menus.admin_health.title")
     override val rows: Int = 6
 
     override fun draw(player: Player, inv: Inventory) {
@@ -22,23 +22,23 @@ class AdminHealthMenu(plugin: MayorPlugin) : Menu(plugin) {
         val counts = checks.groupingBy { it.severity }.eachCount()
         val economyProvider = plugin.economy.providerName()
         val economyLine = if (plugin.economy.isAvailable()) {
-            "<gray>Economy:</gray> <white>${mmSafe(economyProvider ?: "<unknown>")}</white>"
+            g("menus.admin_health.economy", mapOf("value" to mmSafe(economyProvider ?: "<unknown>")))
         } else {
-            "<gray>Economy:</gray> <red>Unavailable</red>"
+            g("menus.admin_health.economy_unavailable")
         }
 
         inv.setItem(
             4,
             icon(
                 Material.SPYGLASS,
-                "<white>System health</white>",
+                g("menus.admin_health.system_health"),
                 listOf(
-                    "<gray>OK:</gray> <green>${counts[HealthSeverity.OK] ?: 0}</green>",
-                    "<gray>Warn:</gray> <yellow>${counts[HealthSeverity.WARN] ?: 0}</yellow>",
-                    "<gray>Error:</gray> <red>${counts[HealthSeverity.ERROR] ?: 0}</red>",
+                    g("menus.admin_health.ok", mapOf("value" to (counts[HealthSeverity.OK] ?: 0).toString())),
+                    g("menus.admin_health.warn", mapOf("value" to (counts[HealthSeverity.WARN] ?: 0).toString())),
+                    g("menus.admin_health.error", mapOf("value" to (counts[HealthSeverity.ERROR] ?: 0).toString())),
                     economyLine,
                     "",
-                    "<dark_gray>Click entries for details.</dark_gray>"
+                    g("menus.admin_health.click_entries_for_details")
                 )
             )
         )
@@ -57,9 +57,9 @@ class AdminHealthMenu(plugin: MayorPlugin) : Menu(plugin) {
             }
 
             val name = when (check.severity) {
-                HealthSeverity.OK -> "<green>OK</green> <white>${mmSafe(check.title)}</white>"
-                HealthSeverity.WARN -> "<yellow>WARN</yellow> <white>${mmSafe(check.title)}</white>"
-                HealthSeverity.ERROR -> "<red>ERROR</red> <white>${mmSafe(check.title)}</white>"
+                HealthSeverity.OK -> g("menus.admin_health.ok_2", mapOf("check" to mmSafe(check.title)))
+                HealthSeverity.WARN -> g("menus.admin_health.warn_2", mapOf("check" to mmSafe(check.title)))
+                HealthSeverity.ERROR -> g("menus.admin_health.error_2", mapOf("check" to mmSafe(check.title)))
             }
 
             val lore = mutableListOf<String>()
@@ -71,11 +71,11 @@ class AdminHealthMenu(plugin: MayorPlugin) : Menu(plugin) {
 	            val suggestion = check.suggestion
 	            if (!suggestion.isNullOrBlank()) {
                 lore += ""
-                lore += "<white>Fix:</white>"
+                lore += g("menus.admin_health.fix")
 	                lore += wrapLore(suggestion, 34).map { "<gray>${mmSafe(it)}</gray>" }
             }
             lore += ""
-            lore += "<gray>Click:</gray> <white>print full to console</white>"
+            lore += g("menus.admin_health.click_print_full_to_console")
 
             val item = icon(mat, name, lore)
             inv.setItem(slot, item)
@@ -88,7 +88,7 @@ class AdminHealthMenu(plugin: MayorPlugin) : Menu(plugin) {
         }
 
         // Buttons
-        val copy = icon(Material.PAPER, "<white>Copy report</white>", listOf("<gray>Prints full report to console.</gray>"))
+        val copy = icon(Material.PAPER, g("menus.admin_health.copy_report"), listOf(g("menus.admin_health.prints_full_report_to_console")))
         inv.setItem(49, copy)
         setConfirm(49, copy) { p, _ ->
             val report = buildReport(checks)
@@ -96,11 +96,11 @@ class AdminHealthMenu(plugin: MayorPlugin) : Menu(plugin) {
             plugin.messages.msg(p, "admin.monitoring.health_printed")
         }
 
-        val back = icon(Material.ARROW, "<gray>⬅ Back</gray>")
+        val back = icon(Material.ARROW, g("menus.common.back.name"))
         inv.setItem(45, back)
         set(45, back) { p, _ -> plugin.gui.open(p, AdminMonitoringMenu(plugin)) }
 
-        val refresh = icon(Material.SPYGLASS, "<gray>Refresh</gray>")
+        val refresh = icon(Material.SPYGLASS, g("menus.admin_health.refresh"))
         inv.setItem(53, refresh)
         set(53, refresh) { p, _ -> plugin.gui.open(p, AdminHealthMenu(plugin)) }
     }

@@ -10,9 +10,9 @@ import org.bukkit.event.inventory.ClickType
 import org.bukkit.inventory.Inventory
 import kotlinx.coroutines.launch
 
-class AdminSettingsApplyMenu(plugin: MayorPlugin) : Menu(plugin) {
+class AdminSettingsApplyMenu(plugin: MayorPlugin) : Menu(plugin, "admin_settings_apply") {
 
-    override val title: Component = mm.deserialize("<gradient:#ff0000:#ff7a00>Settings: Apply Requirements</gradient>")
+    override val title: Component get() = gc("menus.admin_settings_apply.title")
     override val rows: Int = 3
 
     override fun draw(player: Player, inv: Inventory) {
@@ -22,8 +22,8 @@ class AdminSettingsApplyMenu(plugin: MayorPlugin) : Menu(plugin) {
 
         val playtimeItem = icon(
             Material.CLOCK,
-            "<yellow>Min Playtime (minutes):</yellow> <white>${s.applyPlaytimeMinutes}</white>",
-            listOf("<gray>Left/right: +/-60</gray>", "<gray>Shift: +/-300</gray>")
+            g("menus.admin_settings_apply.min_playtime_minutes", mapOf("value" to s.applyPlaytimeMinutes.toString())),
+            listOf(g("menus.admin_settings_apply.left_right_60"), g("menus.admin_settings_apply.shift_300"))
         )
         inv.setItem(11, playtimeItem)
         setConfirm(11, playtimeItem) { p, click ->
@@ -51,8 +51,8 @@ class AdminSettingsApplyMenu(plugin: MayorPlugin) : Menu(plugin) {
 
         val costItem = icon(
             Material.EMERALD,
-            "<yellow>Apply Cost:</yellow> <white>${s.applyCost}</white>",
-            listOf("<gray>Left/right: +/-100</gray>", "<gray>Shift: +/-1000</gray>")
+            g("menus.admin_settings_apply.apply_cost", mapOf("value" to s.applyCost.toString())),
+            listOf(g("menus.admin_settings_apply.left_right_100"), g("menus.admin_settings_apply.shift_1000"))
         )
         inv.setItem(15, costItem)
         setConfirm(15, costItem) { p, click ->
@@ -78,7 +78,7 @@ class AdminSettingsApplyMenu(plugin: MayorPlugin) : Menu(plugin) {
             }
         }
 
-        val back = icon(Material.ARROW, "<gray><- Back</gray>")
+        val back = icon(Material.ARROW, g("menus.admin_settings_apply.back"))
         inv.setItem(18, back)
         set(18, back) { p -> plugin.gui.open(p, AdminSettingsMenu(plugin)) }
     }

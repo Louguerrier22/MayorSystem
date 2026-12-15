@@ -184,7 +184,11 @@ class MayorRuntime(private val plugin: MayorPlugin) {
         MayorBroadcasts.setTitleName(services.settings.titleName)
         MayorBroadcasts.setCommandRoot(plugin, services.settings.titleCommand, services.settings.titleCommandAliasEnabled)
         services.messages = Messages(plugin)
-        services.guiTexts = GuiTexts(plugin)
+        if (services.hasGuiTexts()) {
+            services.guiTexts.reload()
+        } else {
+            services.guiTexts = GuiTexts(plugin)
+        }
 
         if (services.hasStore()) {
             services.store.shutdown()

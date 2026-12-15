@@ -9,9 +9,9 @@ import org.bukkit.inventory.Inventory
 import java.time.Instant
 import kotlinx.coroutines.launch
 
-class AdminForceElectConfirmMenu(plugin: MayorPlugin) : Menu(plugin) {
+class AdminForceElectConfirmMenu(plugin: MayorPlugin) : Menu(plugin, "admin_force_elect_confirm") {
 
-    override val title: Component = mm.deserialize("<gradient:#ff512f:#f09819>Force Elect</gradient> <gray>Confirm</gray>")
+    override val title: Component get() = gc("menus.admin_force_elect_confirm.title")
     override val rows: Int = 3
 
     override fun draw(player: Player, inv: Inventory) {
@@ -26,40 +26,40 @@ class AdminForceElectConfirmMenu(plugin: MayorPlugin) : Menu(plugin) {
         val term = session.termIndex
         val allowed = plugin.settings.perksAllowed(term)
         val chosen = session.chosenPerks
-        val modeLabel = if (session.mode == AdminForceElectFlow.Mode.SET_FORCED) "SET FORCED" else "ELECT NOW"
+        val modeLabel = if (session.mode == AdminForceElectFlow.Mode.SET_FORCED) g("menus.admin_force_elect_confirm.set_forced") else g("menus.admin_force_elect_confirm.elect_now")
 
         val perkNames = chosen.map { plugin.perks.displayNameFor(term, it, player) }
 
         val summaryLore = buildList {
-            add("<gray>Target:</gray> <white>${session.targetName}</white>")
-            add("<gray>Term:</gray> <white>#${term + 1}</white>")
-            add("<gray>Mode:</gray> <white>$modeLabel</white>")
-            add("<gray>Selected:</gray> <white>${chosen.size}/$allowed</white>")
+            add(g("menus.admin_force_elect_confirm.target", mapOf("target" to session.targetName)))
+            add(g("menus.admin_force_elect_confirm.term", mapOf("term" to (term + 1).toString())))
+            add(g("menus.admin_force_elect_confirm.mode", mapOf("mode_label" to modeLabel)))
+            add(g("menus.admin_force_elect_confirm.selected", mapOf("selected" to chosen.size.toString(), "allowed" to allowed.toString())))
             add("")
             if (perkNames.isEmpty()) {
-                add("<red>No perks selected yet.</red>")
-                add("<gray>Go back and pick perks.</gray>")
+                add(g("menus.admin_force_elect_confirm.no_perks_selected_yet"))
+                add(g("menus.admin_force_elect_confirm.go_back_and_pick_perks"))
             } else {
-                add("<gray>Perks:</gray>")
+                add(g("menus.admin_force_elect_confirm.perks"))
                 perkNames.take(10).forEach { n -> add("<gray>•</gray> $n") }
-                if (perkNames.size > 10) add("<dark_gray>+${perkNames.size - 10} more...</dark_gray>")
+                if (perkNames.size > 10) add(g("menus.admin_force_elect_confirm.more", mapOf("value" to (perkNames.size - 10).toString())))
             }
             add("")
-            add("<dark_gray>Force-elect ignores apply requirements and cost.</dark_gray>")
+            add(g("menus.admin_force_elect_confirm.force_elect_ignores_apply_requirements_and_cost"))
             if (session.mode == AdminForceElectFlow.Mode.SET_FORCED) {
-                add("<dark_gray>Forced mayor won't start the term yet.</dark_gray>")
+                add(g("menus.admin_force_elect_confirm.forced_mayor_won_t_start_the_term"))
             }
         }
 
-        inv.setItem(13, icon(Material.BOOK, "<gold>Review force-elect</gold>", summaryLore))
+        inv.setItem(13, icon(Material.BOOK, g("menus.admin_force_elect_confirm.review_force_elect"), summaryLore))
 
         // Back to sections (navigation click)
-        val back = icon(Material.ARROW, "<gray>⬅ Back</gray>", listOf("<gray>Adjust perks.</gray>"))
+        val back = icon(Material.ARROW, g("menus.common.back.name"), listOf(g("menus.admin_force_elect_confirm.adjust_perks")))
         inv.setItem(18, back)
         set(18, back) { p, _ -> plugin.gui.open(p, AdminForceElectSectionsMenu(plugin)) }
 
         // Cancel (left) / Confirm (right) — consistent confirmation layout
-        val cancel = icon(Material.RED_DYE, "<red>Cancel</red>", listOf("<gray>Discard changes.</gray>"))
+        val cancel = icon(Material.RED_DYE, g("menus.common.cancel.name"), listOf(g("menus.admin_force_elect_confirm.discard_changes")))
         inv.setItem(11, cancel)
         setDeny(11, cancel) { p, _ ->
             AdminForceElectFlow.clear(p.uniqueId)
@@ -68,25 +68,25 @@ class AdminForceElectConfirmMenu(plugin: MayorPlugin) : Menu(plugin) {
 
         val confirmLore = if (session.mode == AdminForceElectFlow.Mode.SET_FORCED) {
             listOf(
-                "<gray>This will:</gray>",
-                "<gray>-</gray> <white>Set perks</white>",
-                "<gray>-</gray> <white>Set forced mayor</white>",
-                "<gray>-</gray> <white>Apply when term starts</white>",
+                g("menus.admin_force_elect_confirm.this_will"),
+                g("menus.admin_force_elect_confirm.set_perks"),
+                g("menus.admin_force_elect_confirm.set_forced_mayor"),
+                g("menus.admin_force_elect_confirm.apply_when_term_starts"),
                 "",
-                "<yellow>Double-check the perks above.</yellow>"
+                g("menus.admin_force_elect_confirm.double_check_the_perks_above")
             )
         } else {
             listOf(
-                "<gray>This will:</gray>",
-                "<gray>-</gray> <white>Set perks</white>",
-                "<gray>-</gray> <white>Elect immediately</white>",
+                g("menus.admin_force_elect_confirm.this_will"),
+                g("menus.admin_force_elect_confirm.set_perks"),
+                g("menus.admin_force_elect_confirm.elect_immediately"),
                 "",
-                "<yellow>Double-check the perks above.</yellow>"
+                g("menus.admin_force_elect_confirm.double_check_the_perks_above")
             )
         }
         val confirm = icon(
             Material.LIME_DYE,
-            "<green>Confirm</green>",
+            g("menus.common.confirm.name"),
             confirmLore
         )
         inv.setItem(15, confirm)

@@ -23,9 +23,9 @@ import kotlinx.coroutines.withContext
  * - Optional OFFLINE search is available, but clearly labeled.
  * - Filters are simple + UI-only (no chat prompts).
  */
-class AdminForceElectMenu(plugin: MayorPlugin) : Menu(plugin) {
+class AdminForceElectMenu(plugin: MayorPlugin) : Menu(plugin, "admin_force_elect") {
 
-    override val title: Component = mm.deserialize("<gradient:#ff512f:#f09819>👑 Force Elect</gradient>")
+    override val title: Component get() = gc("menus.admin_force_elect.title")
     override val rows: Int = 6
 
     data class State(
@@ -68,8 +68,8 @@ class AdminForceElectMenu(plugin: MayorPlugin) : Menu(plugin) {
         // Controls header
         // ---------------------------------------------------------------------
 
-        val filterLabel = st.startsWith?.toString() ?: "ALL"
-        val modeLabel = if (st.includeOffline) "ONLINE + OFFLINE" else "ONLINE"
+        val filterLabel = st.startsWith?.toString() ?: g("menus.admin_force_elect.all")
+        val modeLabel = if (st.includeOffline) g("menus.admin_force_elect.online_offline") else g("menus.admin_force_elect.online")
         val offlineSnapshot = if (st.includeOffline) plugin.offlinePlayers.snapshot(forceRefresh = false) else null
         val loadingOffline = st.includeOffline &&
             offlineSnapshot != null &&
@@ -77,27 +77,27 @@ class AdminForceElectMenu(plugin: MayorPlugin) : Menu(plugin) {
             offlineSnapshot.refreshing
 
         val headerLore = buildList {
-            add("<gray>Target term:</gray> <white>#${electionTerm + 1}</white>")
-            add("<gray>Mode:</gray> <white>$modeLabel</white>")
-            add("<gray>Filter:</gray> <white>$filterLabel</white>")
+            add(g("menus.admin_force_elect.target_term", mapOf("term" to (electionTerm + 1).toString())))
+            add(g("menus.admin_force_elect.mode", mapOf("mode_label" to modeLabel)))
+            add(g("menus.admin_force_elect.filter", mapOf("filter_label" to filterLabel)))
             if (loadingOffline) {
                 add("")
-                add("<yellow>Loading offline players...</yellow>")
+                add(g("menus.admin_force_elect.loading_offline_players"))
             }
             add("")
-            add("<gray>Left-click a head:</gray> <white>Select perks & elect now</white>")
-            add("<gray>Right-click a head:</gray> <white>Select perks & set forced mayor</white>")
-            add("<dark_gray>(forced mayor won't start term yet)</dark_gray>")
+            add(g("menus.admin_force_elect.left_click_a_head_select_perks_elect"))
+            add(g("menus.admin_force_elect.right_click_a_head_select_perks_set"))
+            add(g("menus.admin_force_elect.forced_mayor_won_t_start_term_yet"))
         }
-        inv.setItem(4, icon(Material.PAPER, "<gold>Pick a player</gold>", headerLore))
+        inv.setItem(4, icon(Material.PAPER, g("menus.admin_force_elect.pick_a_player"), headerLore))
 
         // Toggle online/offline
         val modeItem = icon(
             if (st.includeOffline) Material.ENDER_EYE else Material.ENDER_PEARL,
-            "<light_purple>Mode: $modeLabel</light_purple>",
+            g("menus.admin_force_elect.mode_2", mapOf("mode_label" to modeLabel)),
             listOf(
-                "<gray>Click to toggle offline listing.</gray>",
-                "<dark_gray>Offline mode may be heavy on very big servers.</dark_gray>"
+                g("menus.admin_force_elect.click_to_toggle_offline_listing"),
+                g("menus.admin_force_elect.offline_mode_may_be_heavy_on_very")
             )
         )
         inv.setItem(49, modeItem)
@@ -112,11 +112,11 @@ class AdminForceElectMenu(plugin: MayorPlugin) : Menu(plugin) {
         // Letter filter
         val filterItem = icon(
             Material.NAME_TAG,
-            "<aqua>Filter: $filterLabel</aqua>",
+            g("menus.admin_force_elect.filter_2", mapOf("filter_label" to filterLabel)),
             listOf(
-                "<gray>Left click:</gray> <white>Next letter</white>",
-                "<gray>Right click:</gray> <white>Previous letter</white>",
-                "<dark_gray>(ALL = no filter)</dark_gray>"
+                g("menus.admin_force_elect.left_click_next_letter"),
+                g("menus.admin_force_elect.right_click_previous_letter"),
+                g("menus.admin_force_elect.all_no_filter")
             )
         )
         inv.setItem(47, filterItem)
@@ -135,8 +135,8 @@ class AdminForceElectMenu(plugin: MayorPlugin) : Menu(plugin) {
         // Clear forced mayor for this term
         val clearForced = icon(
             Material.MILK_BUCKET,
-            "<gray>Clear forced mayor</gray>",
-            listOf("<gray>Clears forced mayor for term</gray> <white>#${electionTerm + 1}</white>")
+            g("menus.admin_force_elect.clear_forced_mayor"),
+            listOf(g("menus.admin_force_elect.clears_forced_mayor_for_term", mapOf("term" to (electionTerm + 1).toString())))
         )
         inv.setItem(48, clearForced)
         setConfirm(48, clearForced) { p, _ ->
@@ -177,9 +177,9 @@ class AdminForceElectMenu(plugin: MayorPlugin) : Menu(plugin) {
         slice.forEachIndexed { idx, (uuid, name) ->
             val offline = plugin.playerIdentities.offlinePlayerForProfile(uuid)
             val head = playerHead(offline, "<white>$name</white>", listOf(
-                "<gray>Left-click:</gray> <white>Select perks & elect now</white>",
-                "<gray>Right-click:</gray> <white>Select perks & set forced mayor</white>",
-                if (offline.isOnline) "<green>Online</green>" else "<gray>Offline</gray>"
+                g("menus.admin_force_elect.left_click_select_perks_elect_now"),
+                g("menus.admin_force_elect.right_click_select_perks_set_forced_mayor"),
+                if (offline.isOnline) g("menus.admin_force_elect.online_2") else g("menus.admin_force_elect.offline")
             ))
             val slot = GRID_SLOTS[idx]
             inv.setItem(slot, head)
@@ -200,8 +200,8 @@ class AdminForceElectMenu(plugin: MayorPlugin) : Menu(plugin) {
                 22,
                 icon(
                     Material.BARRIER,
-                    "<red>No players found</red>",
-                    listOf("<gray>Change the mode or letter filter.</gray>")
+                    g("menus.admin_force_elect.no_players_found"),
+                    listOf(g("menus.admin_force_elect.change_the_mode_or_letter_filter"))
                 )
             )
         }
@@ -210,8 +210,8 @@ class AdminForceElectMenu(plugin: MayorPlugin) : Menu(plugin) {
         // Paging + back
         // ---------------------------------------------------------------------
 
-        inv.setItem(45, icon(Material.ARROW, "<gray>⬅ Back</gray>"))
-        val prev = icon(Material.ARROW, "<gray>Prev</gray>")
+        inv.setItem(45, icon(Material.ARROW, g("menus.common.back.name")))
+        val prev = icon(Material.ARROW, g("menus.admin_force_elect.prev"))
         inv.setItem(46, prev)
         set(46, prev) { p, _ ->
             if (st.page <= 0) {
@@ -223,7 +223,7 @@ class AdminForceElectMenu(plugin: MayorPlugin) : Menu(plugin) {
             }
         }
 
-        val next = icon(Material.ARROW, "<gray>Next</gray>")
+        val next = icon(Material.ARROW, g("menus.admin_force_elect.next"))
         inv.setItem(53, next)
         set(53, next) { p, _ ->
             if (st.page >= pages - 1) {

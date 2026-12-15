@@ -10,9 +10,9 @@ import org.bukkit.entity.Player
 import org.bukkit.inventory.Inventory
 import kotlinx.coroutines.launch
 
-class AdminSettingsEnableOptionsMenu(plugin: MayorPlugin) : Menu(plugin) {
+class AdminSettingsEnableOptionsMenu(plugin: MayorPlugin) : Menu(plugin, "admin_settings_enable_options") {
 
-    override val title: Component = mm.deserialize("<gradient:#ff0000:#ff7a00>Settings: Enable Options</gradient>")
+    override val title: Component get() = gc("menus.admin_settings_enable_options.title")
     override val rows: Int = 4
 
     override fun draw(player: Player, inv: Inventory) {
@@ -22,8 +22,8 @@ class AdminSettingsEnableOptionsMenu(plugin: MayorPlugin) : Menu(plugin) {
             4,
             icon(
                 Material.LEVER,
-                "<gold>Enable Options</gold>",
-                listOf("<gray>Choose what the disable toggle affects.</gray>")
+                g("menus.admin_settings_enable_options.enable_options"),
+                listOf(g("menus.admin_settings_enable_options.choose_what_the_disable_toggle_affects"))
             )
         )
 
@@ -33,15 +33,16 @@ class AdminSettingsEnableOptionsMenu(plugin: MayorPlugin) : Menu(plugin) {
             if (i >= slots.size) break
             val opt = options[i]
             val enabled = plugin.settings.enableOptions.contains(opt)
-            val status = if (enabled) "<green>Included</green>" else "<gray>Excluded</gray>"
+            val label = g("menus.common.options.${opt.name.lowercase()}.label")
+            val status = if (enabled) g("menus.admin_settings_enable_options.included") else g("menus.admin_settings_enable_options.excluded")
             val item = icon(
                 materialFor(opt, enabled),
-                if (enabled) "<green>${opt.label}</green>" else "<gray>${opt.label}</gray>",
+                if (enabled) "<green>$label</green>" else "<gray>$label</gray>",
                 listOf(
-                    "<gray>${opt.description}</gray>",
+                    "<gray>${g("menus.common.options.${opt.name.lowercase()}.description")}</gray>",
                     "",
-                    "<gray>When disabled:</gray> $status",
-                    "<dark_gray>Click to toggle.</dark_gray>"
+                    g("menus.admin_settings_enable_options.when_disabled", mapOf("status" to status)),
+                    g("menus.admin_settings_enable_options.click_to_toggle")
                 )
             )
             inv.setItem(slots[i], item)
@@ -67,7 +68,7 @@ class AdminSettingsEnableOptionsMenu(plugin: MayorPlugin) : Menu(plugin) {
             }
         }
 
-        val back = icon(Material.ARROW, "<gray><- Back</gray>")
+        val back = icon(Material.ARROW, g("menus.admin_settings_enable_options.back"))
         inv.setItem(27, back)
         set(27, back) { p -> plugin.gui.open(p, AdminSettingsGeneralMenu(plugin)) }
     }

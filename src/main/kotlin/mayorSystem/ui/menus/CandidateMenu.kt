@@ -10,9 +10,9 @@ import org.bukkit.entity.Player
 import org.bukkit.inventory.Inventory
 import java.time.Instant
 
-class CandidateMenu(plugin: MayorPlugin) : Menu(plugin) {
+class CandidateMenu(plugin: MayorPlugin) : Menu(plugin, "candidate") {
 
-    override val title: Component = gc("menus.candidate.title")
+    override val title: Component get() = gc("menus.candidate.title")
     override val rows: Int = 4
 
     override fun draw(player: Player, inv: Inventory) {

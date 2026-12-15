@@ -22,9 +22,9 @@ class AdminFakeVoteAdjustMenu(
     private val candidate: UUID,
     private val candidateName: String,
     private val backToList: () -> Menu
-) : Menu(plugin) {
+) : Menu(plugin, "admin_fake_vote_adjust") {
 
-    override val title: Component = gc("menus.admin_fake_vote_adjust.title", mapOf("name" to candidateName))
+    override val title: Component get() = gc("menus.admin_fake_vote_adjust.title", mapOf("name" to candidateName))
     override val rows: Int = 5
 
     override fun draw(player: Player, inv: Inventory) {

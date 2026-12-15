@@ -19,9 +19,9 @@ class MayorProfileMenu(
     private val mayor: UUID,
     private val mayorName: String? = null,
     private val backTo: () -> Menu
-) : Menu(plugin) {
+) : Menu(plugin, "mayor_profile") {
 
-    override val title: Component = gc("menus.mayor_profile.title", mapOf("name" to g("menus.mayor_profile.default_name")))
+    override val title: Component get() = gc("menus.mayor_profile.title", mapOf("name" to g("menus.mayor_profile.default_name")))
     override val rows: Int = 4
 
     private var perkPage: Int = 0

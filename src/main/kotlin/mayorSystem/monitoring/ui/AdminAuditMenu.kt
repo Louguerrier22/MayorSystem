@@ -17,9 +17,9 @@ class AdminAuditMenu(
     private val termFilter: Int? = null,
     private val actorFilter: String? = null,
     private val actionFilter: String? = null
-) : Menu(plugin) {
+) : Menu(plugin, "admin_audit") {
 
-    override val title: Component = mm.deserialize("<gradient:#7f00ff:#e100ff>📜 Audit Log</gradient>")
+    override val title: Component get() = gc("menus.admin_audit.title")
     override val rows: Int = 6
 
     override fun draw(player: Player, inv: Inventory) {
@@ -36,13 +36,13 @@ class AdminAuditMenu(
             4,
             icon(
                 Material.PAPER,
-                "<white>Events:</white> <gold>${filtered.size}</gold>",
+                g("menus.admin_audit.events", mapOf("value" to filtered.size.toString())),
                 listOf(
-                    "<gray>Term filter:</gray> <white>${termFilter?.let { "#${it + 1}" } ?: "<none>"}</white>",
-                    "<gray>Actor filter:</gray> <white>${mmSafe(actorFilter ?: "<none>")}</white>",
-                    "<gray>Action filter:</gray> <white>${mmSafe(actionFilter ?: "<none>")}</white>",
+                    g("menus.admin_audit.term_filter", mapOf("value" to (termFilter?.let { "#${it + 1}" } ?: "<none>"))),
+                    g("menus.admin_audit.actor_filter", mapOf("value" to mmSafe(actorFilter ?: "<none>"))),
+                    g("menus.admin_audit.action_filter", mapOf("value" to mmSafe(actionFilter ?: "<none>"))),
                     "",
-                    "<dark_gray>Newest at bottom (scroll by pages).</dark_gray>"
+                    g("menus.admin_audit.newest_at_bottom_scroll_by_pages")
                 )
             )
         )
@@ -73,7 +73,7 @@ class AdminAuditMenu(
         }
 
         // Paging + filter controls
-        val prev = icon(Material.ARROW, "<gray>⬅ Prev</gray>")
+        val prev = icon(Material.ARROW, g("menus.admin_audit.prev"))
         inv.setItem(46, prev)
         set(46, prev) { p, _ ->
             if (safePage >= totalPages - 1) {
@@ -83,7 +83,7 @@ class AdminAuditMenu(
             }
         }
 
-        val next = icon(Material.ARROW, "<gray>Next ➡</gray>")
+        val next = icon(Material.ARROW, g("menus.admin_audit.next"))
         inv.setItem(53, next)
         set(53, next) { p, _ ->
             if (safePage <= 0) {
@@ -93,12 +93,12 @@ class AdminAuditMenu(
             }
         }
 
-        val filterTerm = icon(Material.CLOCK, "<white>Filter term</white>", listOf("<gray>Click to set/clear term filter.</gray>"))
+        val filterTerm = icon(Material.CLOCK, g("menus.admin_audit.filter_term"), listOf(g("menus.admin_audit.click_to_set_clear_term_filter")))
         inv.setItem(47, filterTerm)
         set(47, filterTerm) { p, _ ->
             plugin.gui.openAnvilPrompt(
                 p,
-                mm.deserialize("<white>Filter term (number)</white>"),
+                mm.deserialize(g("menus.admin_audit.filter_term_number")),
                 termFilter?.let { (it + 1).toString() } ?: "") { who, text ->
                 val parsed = text?.trim()?.takeIf { it.isNotBlank() }?.toIntOrNull()?.let { it - 1 }
                 val nextPage = if (text == null) safePage else 0
@@ -106,12 +106,12 @@ class AdminAuditMenu(
             }
         }
 
-        val filterActor = icon(Material.PLAYER_HEAD, "<white>Filter actor</white>", listOf("<gray>Partial name match.</gray>"))
+        val filterActor = icon(Material.PLAYER_HEAD, g("menus.admin_audit.filter_actor"), listOf(g("menus.admin_audit.partial_name_match")))
         inv.setItem(48, filterActor)
         set(48, filterActor) { p, _ ->
             plugin.gui.openAnvilPrompt(
                 p,
-                mm.deserialize("<white>Filter actor</white>"),
+                mm.deserialize(g("menus.admin_audit.filter_actor")),
                 actorFilter ?: "") { who, text ->
                 val nextVal = text?.trim()?.takeIf { it.isNotBlank() }
                 val nextPage = if (text == null) safePage else 0
@@ -119,12 +119,12 @@ class AdminAuditMenu(
             }
         }
 
-        val filterAction = icon(Material.NAME_TAG, "<white>Filter action</white>", listOf("<gray>Partial match (ex: REQUEST, CONFIG).</gray>"))
+        val filterAction = icon(Material.NAME_TAG, g("menus.admin_audit.filter_action"), listOf(g("menus.admin_audit.partial_match_ex_request_config")))
         inv.setItem(49, filterAction)
         set(49, filterAction) { p, _ ->
             plugin.gui.openAnvilPrompt(
                 p,
-                mm.deserialize("<white>Filter action</white>"),
+                mm.deserialize(g("menus.admin_audit.filter_action")),
                 actionFilter ?: "") { who, text ->
                 val nextVal = text?.trim()?.takeIf { it.isNotBlank() }
                 val nextPage = if (text == null) safePage else 0
@@ -132,22 +132,22 @@ class AdminAuditMenu(
             }
         }
 
-        val clear = icon(Material.BARRIER, "<red>Clear filters</red>")
+        val clear = icon(Material.BARRIER, g("menus.admin_audit.clear_filters"))
         inv.setItem(50, clear)
         set(50, clear) { p, _ -> plugin.gui.open(p, AdminAuditMenu(plugin, 0, null, null, null)) }
 
-        val export = icon(Material.WRITABLE_BOOK, "<gold>Export</gold>", listOf("<gray>Writes a JSONL export file.</gray>"))
+        val export = icon(Material.WRITABLE_BOOK, g("menus.admin_audit.export"), listOf(g("menus.admin_audit.writes_a_jsonl_export_file")))
         inv.setItem(51, export)
         setConfirm(51, export) { p, _ ->
             val f = plugin.audit.export(filtered)
             plugin.messages.msg(p, "admin.monitoring.exported", mapOf("file" to mmSafe(f.name)))
         }
 
-        val back = icon(Material.ARROW, "<gray>⬅ Back</gray>")
+        val back = icon(Material.ARROW, g("menus.common.back.name"))
         inv.setItem(45, back)
         set(45, back) { p, _ -> plugin.gui.open(p, AdminMonitoringMenu(plugin)) }
 
-        val refresh = icon(Material.SPYGLASS, "<gray>Refresh</gray>")
+        val refresh = icon(Material.SPYGLASS, g("menus.admin_audit.refresh"))
         inv.setItem(52, refresh)
         set(52, refresh) { p, _ -> plugin.gui.open(p, AdminAuditMenu(plugin, safePage, termFilter, actorFilter, actionFilter)) }
     }
@@ -176,33 +176,33 @@ class AdminAuditMenu(
         val ts = TS_FMT.format(e.timestamp)
         val name = "<white>${mmSafe(e.action)}</white>"
         val lore = mutableListOf<String>()
-        lore += "<gray>Time:</gray> <white>$ts</white>"
-        lore += "<gray>Actor:</gray> <white>${mmSafe(e.actorName)}</white>"
-        if (e.term != null) lore += "<gray>Term:</gray> <white>#${e.term + 1}</white>"
-        if (!e.target.isNullOrBlank()) lore += "<gray>Target:</gray> <white>${mmSafe(e.target)}</white>"
+        lore += g("menus.admin_audit.time", mapOf("ts" to ts.toString()))
+        lore += g("menus.admin_audit.actor", mapOf("actor" to mmSafe(e.actorName)))
+        if (e.term != null) lore += g("menus.admin_audit.term", mapOf("term" to (e.term + 1).toString()))
+        if (!e.target.isNullOrBlank()) lore += g("menus.admin_audit.target", mapOf("value" to mmSafe(e.target)))
         if (e.details.isNotEmpty()) {
             lore += ""
             for ((k, v) in e.details.entries.take(6)) {
                 lore += "<dark_gray>$k:</dark_gray> <gray>${mmSafe(v)}</gray>"
             }
-            if (e.details.size > 6) lore += "<dark_gray>... +${e.details.size - 6} more</dark_gray>"
+            if (e.details.size > 6) lore += g("menus.admin_audit.more", mapOf("value" to (e.details.size - 6).toString()))
         }
         lore += ""
-        lore += "<gray>Click:</gray> <white>details in chat</white>"
+        lore += g("menus.admin_audit.click_details_in_chat")
 
         return icon(mat, name, lore)
     }
 
     private fun describeEvent(e: AuditEvent): List<String> {
         val lines = mutableListOf<String>()
-        lines += "<gray>Time:</gray> <white>${TS_FMT.format(e.timestamp)}</white>"
-        lines += "<gray>Actor:</gray> <white>${mmSafe(e.actorName)}</white>"
-        if (e.actorUuid != null) lines += "<gray>Actor UUID:</gray> <white>${e.actorUuid}</white>"
-        if (e.term != null) lines += "<gray>Term:</gray> <white>#${e.term + 1}</white>"
-        if (!e.target.isNullOrBlank()) lines += "<gray>Target:</gray> <white>${mmSafe(e.target)}</white>"
+        lines += g("menus.admin_audit.time_2", mapOf("value" to (TS_FMT.format(e.timestamp)).toString()))
+        lines += g("menus.admin_audit.actor", mapOf("actor" to mmSafe(e.actorName)))
+        if (e.actorUuid != null) lines += g("menus.admin_audit.actor_uuid", mapOf("value" to e.actorUuid))
+        if (e.term != null) lines += g("menus.admin_audit.term", mapOf("term" to (e.term + 1).toString()))
+        if (!e.target.isNullOrBlank()) lines += g("menus.admin_audit.target", mapOf("value" to mmSafe(e.target)))
 
         if (e.details.isNotEmpty()) {
-            lines += "<gray>Details:</gray>"
+            lines += g("menus.admin_audit.details")
             for ((k, v) in e.details) {
                 lines += "<dark_gray>-</dark_gray> <white>${mmSafe(k)}</white><dark_gray>:</dark_gray> <gray>${mmSafe(v)}</gray>"
             }

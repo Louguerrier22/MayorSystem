@@ -4,6 +4,8 @@ MayorSystem writes `config.yml`, `messages.yml`, and `gui.yml` on first startup.
 
 Most common settings can be changed from `/mayor admin`, including election settings, perk toggles, display settings, reloads, health checks, and maintenance tools. Edit config files when you need exact values, text/layout customization, storage settings, or advanced integration options.
 
+See [Menus](menus.md#change-button-positions) for button positions, translations and the language fallback order.
+
 ## Core Settings
 - `enabled`: master plugin switch.
 - `public_enabled`: disables public player access while keeping admin access.

@@ -12,9 +12,9 @@ import java.time.Duration
 import java.time.Instant
 import kotlinx.coroutines.launch
 
-class AdminSettingsTermMenu(plugin: MayorPlugin) : Menu(plugin) {
+class AdminSettingsTermMenu(plugin: MayorPlugin) : Menu(plugin, "admin_settings_term") {
 
-    override val title: Component = mm.deserialize("<gradient:#ff0000:#ff7a00>Settings: Term & Schedule</gradient>")
+    override val title: Component get() = gc("menus.admin_settings_term.title")
     override val rows: Int = 4
 
     override fun draw(player: Player, inv: Inventory) {
@@ -26,8 +26,8 @@ class AdminSettingsTermMenu(plugin: MayorPlugin) : Menu(plugin) {
 
         val termItem = icon(
             Material.CLOCK,
-            "<yellow>Term Length:</yellow> <white>${s.termLength}</white>",
-            scheduleLore(scheduleLocked, currentTerm, "<gray>Left/right: +/-1 day</gray>", "<gray>Shift: +/-7 days</gray>")
+            g("menus.admin_settings_term.term_length", mapOf("value" to s.termLength.toString())),
+            scheduleLore(scheduleLocked, currentTerm, g("menus.admin_settings_term.left_right_1_day"), g("menus.admin_settings_term.shift_7_days"))
         )
         inv.setItem(11, termItem)
         setConfirm(11, termItem) { p, click ->
@@ -59,8 +59,8 @@ class AdminSettingsTermMenu(plugin: MayorPlugin) : Menu(plugin) {
 
         val voteItem = icon(
             Material.PAPER,
-            "<yellow>Vote Window:</yellow> <white>${s.voteWindow}</white>",
-            scheduleLore(scheduleLocked, currentTerm, "<gray>Left/right: +/-6 hours</gray>", "<gray>Shift: +/-1 day</gray>")
+            g("menus.admin_settings_term.vote_window", mapOf("value" to s.voteWindow.toString())),
+            scheduleLore(scheduleLocked, currentTerm, g("menus.admin_settings_term.left_right_6_hours"), g("menus.admin_settings_term.shift_1_day"))
         )
         inv.setItem(13, voteItem)
         setConfirm(13, voteItem) { p, click ->
@@ -92,15 +92,15 @@ class AdminSettingsTermMenu(plugin: MayorPlugin) : Menu(plugin) {
 
         val startItem = icon(
             Material.COMPASS,
-            "<yellow>First Term Start:</yellow>",
+            g("menus.admin_settings_term.first_term_start"),
             buildList {
                 add("<white>${s.firstTermStart}</white>")
                 if (scheduleLocked) {
-                    add("<red>Locked after the schedule has started.</red>")
-                    add("<dark_gray>Current term: #${currentTerm + 1}</dark_gray>")
+                    add(g("menus.admin_settings_term.locked_after_the_schedule_has_started"))
+                    add(g("menus.admin_settings_term.current_term", mapOf("term" to (currentTerm + 1).toString())))
                 } else {
-                    add("<gray>Left/right: +/-1 hour</gray>")
-                    add("<gray>Shift: +/-1 day</gray>")
+                    add(g("menus.admin_settings_term.left_right_1_hour"))
+                    add(g("menus.admin_settings_term.shift_1_day"))
                 }
             }
         )
@@ -134,8 +134,8 @@ class AdminSettingsTermMenu(plugin: MayorPlugin) : Menu(plugin) {
 
         val perksItem = icon(
             Material.DIAMOND,
-            "<yellow>Perks per Term:</yellow> <white>${s.perksPerTerm}</white>",
-            listOf("<gray>Left/right: +/-1</gray>", "<gray>Shift: +/-5</gray>")
+            g("menus.admin_settings_term.perks_per_term", mapOf("value" to s.perksPerTerm.toString())),
+            listOf(g("menus.admin_settings_term.left_right_1"), g("menus.admin_settings_term.shift_5"))
         )
         inv.setItem(22, perksItem)
         setConfirm(22, perksItem) { p, click ->
@@ -161,15 +161,15 @@ class AdminSettingsTermMenu(plugin: MayorPlugin) : Menu(plugin) {
             }
         }
 
-        val timingLabel = if (s.electionAfterTermEnd) "AFTER TERM ENDS" else "WHILE TERM"
+        val timingLabel = if (s.electionAfterTermEnd) g("menus.admin_settings_term.after_term_ends") else g("menus.admin_settings_term.while_term")
         val timingItem = icon(
             Material.REPEATER,
-            "<yellow>Election Timing:</yellow> <white>$timingLabel</white>",
+            g("menus.admin_settings_term.election_timing", mapOf("timing_label" to timingLabel)),
             listOf(
-                "<gray>While term:</gray> vote window before next term starts.",
-                "<gray>After term:</gray> vote window after term ends.",
+                g("menus.admin_settings_term.while_term_vote_window_before_next_term"),
+                g("menus.admin_settings_term.after_term_vote_window_after_term_ends"),
                 "",
-                if (scheduleLocked) "<red>Locked after the schedule has started.</red>" else "<dark_gray>Click to toggle.</dark_gray>"
+                if (scheduleLocked) g("menus.admin_settings_term.locked_after_the_schedule_has_started") else g("menus.admin_settings_term.click_to_toggle")
             )
         )
         inv.setItem(20, timingItem)
@@ -196,7 +196,7 @@ class AdminSettingsTermMenu(plugin: MayorPlugin) : Menu(plugin) {
             }
         }
 
-        val back = icon(Material.ARROW, "<gray><- Back</gray>")
+        val back = icon(Material.ARROW, g("menus.admin_settings_term.back"))
         inv.setItem(27, back)
         set(27, back) { p -> plugin.gui.open(p, AdminSettingsMenu(plugin)) }
     }
@@ -220,8 +220,8 @@ class AdminSettingsTermMenu(plugin: MayorPlugin) : Menu(plugin) {
     private fun scheduleLore(locked: Boolean, currentTerm: Int, vararg editableLines: String): List<String> =
         if (locked) {
             listOf(
-                "<red>Locked after the schedule has started.</red>",
-                "<dark_gray>Current term: #${currentTerm + 1}</dark_gray>"
+                g("menus.admin_settings_term.locked_after_the_schedule_has_started"),
+                g("menus.admin_settings_term.current_term", mapOf("term" to (currentTerm + 1).toString()))
             )
         } else {
             editableLines.toList()

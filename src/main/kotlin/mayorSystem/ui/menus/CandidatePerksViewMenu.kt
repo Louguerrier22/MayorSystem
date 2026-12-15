@@ -21,9 +21,9 @@ class CandidatePerksViewMenu(
     private val candidateName: String? = null,
     private val backToConfirm: (() -> Menu)? = null,
     private val backToList: () -> Menu
-) : Menu(plugin) {
+) : Menu(plugin, "candidate_perks_view") {
 
-    override val title: Component = gc(
+    override val title: Component get() = gc(
         "menus.candidate_perks_view.title",
         mapOf("candidate" to (candidateName ?: g("menus.candidate_perks_view.default_candidate")))
     )

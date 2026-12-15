@@ -11,9 +11,9 @@ import org.bukkit.entity.Player
 import org.bukkit.inventory.Inventory
 import kotlinx.coroutines.launch
 
-class AdminDisplayMenu(plugin: MayorPlugin) : Menu(plugin) {
+class AdminDisplayMenu(plugin: MayorPlugin) : Menu(plugin, "admin_display") {
 
-    override val title: Component = mm.deserialize("<gradient:#00c6ff:#3a7bd5>Display Controls</gradient>")
+    override val title: Component get() = gc("menus.admin_display.title")
     override val rows: Int = 4
 
     override fun draw(player: Player, inv: Inventory) {
@@ -27,23 +27,23 @@ class AdminDisplayMenu(plugin: MayorPlugin) : Menu(plugin) {
         val electionOpen = plugin.showcase.electionOpenNow()
         val desiredTarget = plugin.showcase.desiredTarget(electionOpen)
         val activeTarget = plugin.showcase.activeTarget()
-        val modeLore = mutableListOf("<gray>Current:</gray> <white>${mode.name}</white>")
+        val modeLore = mutableListOf(g("menus.admin_display.current", mapOf("value" to mode.name)))
         if (mode == ShowcaseMode.SWITCHING) {
-            val state = if (electionOpen) "Election open" else "Election closed"
-            modeLore += "<gray>Target:</gray> <white>${desiredTarget.name}</white> <dark_gray>($state)</dark_gray>"
+            val state = if (electionOpen) g("menus.admin_display.election_open") else g("menus.admin_display.election_closed")
+            modeLore += g("menus.admin_display.target", mapOf("value" to desiredTarget.name, "state" to state))
             if (activeTarget != null && activeTarget != desiredTarget) {
-                modeLore += "<gray>Active:</gray> <white>${activeTarget.name}</white> <dark_gray>(fallback)</dark_gray>"
+                modeLore += g("menus.admin_display.active_fallback", mapOf("value" to activeTarget.name))
             }
         }
         modeLore += ""
-        modeLore += "<gray>SWITCHING:</gray> auto swap by election state."
-        modeLore += "<gray>INDIVIDUAL:</gray> show both (if enabled)."
+        modeLore += g("menus.admin_display.switching_auto_swap_by_election_state")
+        modeLore += g("menus.admin_display.individual_show_both_if_enabled")
         modeLore += ""
-        modeLore += if (canMode) "<dark_gray>Click to toggle.</dark_gray>" else "<dark_gray>Requires settings permission.</dark_gray>"
+        modeLore += if (canMode) g("menus.admin_display.click_to_toggle") else g("menus.admin_display.requires_settings_permission")
 
         val modeItem = icon(
             Material.DAYLIGHT_DETECTOR,
-            "<yellow>Display Mode</yellow>",
+            g("menus.admin_display.display_mode"),
             modeLore
         )
         inv.setItem(13, modeItem)
@@ -103,7 +103,7 @@ class AdminDisplayMenu(plugin: MayorPlugin) : Menu(plugin) {
             )
         }
 
-        val back = icon(Material.ARROW, "<gray><- Back</gray>")
+        val back = icon(Material.ARROW, g("menus.admin_display.back"))
         inv.setItem(27, back)
         set(27, back) { p -> plugin.gui.open(p, AdminSettingsMenu(plugin)) }
     }
@@ -116,23 +116,23 @@ class AdminDisplayMenu(plugin: MayorPlugin) : Menu(plugin) {
     ) {
         val npcSpawn = icon(
             Material.ARMOR_STAND,
-            "<yellow>Spawn/Move NPC</yellow>",
+            g("menus.admin_display.spawn_move_npc"),
             listOf(
-                "<gray>Enabled:</gray> <white>$enabled</white>",
-                "<gray>Backend:</gray> <white>$backend</white>",
+                g("menus.admin_display.enabled", mapOf("enabled" to booleanLabel(enabled))),
+                g("menus.admin_display.backend", mapOf("backend" to backend)),
                 "",
-                "<dark_gray>Spawn or move the Mayor NPC here.</dark_gray>"
+                g("menus.admin_display.spawn_or_move_the_mayor_npc_here")
             )
         )
         val npcUpdate = icon(
             Material.NAME_TAG,
-            "<yellow>Update NPC</yellow>",
-            listOf("<dark_gray>Refresh the NPC skin/name.</dark_gray>")
+            g("menus.admin_display.update_npc"),
+            listOf(g("menus.admin_display.refresh_the_npc_skin_name"))
         )
         val npcRemove = icon(
             Material.BARRIER,
-            "<red>Remove NPC</red>",
-            listOf("<dark_gray>Despawn the Mayor NPC.</dark_gray>")
+            g("menus.admin_display.remove_npc"),
+            listOf(g("menus.admin_display.despawn_the_mayor_npc"))
         )
 
         inv.setItem(slots[0], npcSpawn)
@@ -165,23 +165,23 @@ class AdminDisplayMenu(plugin: MayorPlugin) : Menu(plugin) {
     ) {
         val holoSpawn = icon(
             Material.END_CRYSTAL,
-            "<yellow>Spawn/Move Hologram</yellow>",
+            g("menus.admin_display.spawn_move_hologram"),
             listOf(
-                "<gray>Enabled:</gray> <white>$enabled</white>",
-                "<gray>Name:</gray> <white>$name</white>",
+                g("menus.admin_display.enabled", mapOf("enabled" to booleanLabel(enabled))),
+                g("menus.admin_display.name", mapOf("name" to name)),
                 "",
-                "<dark_gray>Spawn or move the leaderboard hologram here.</dark_gray>"
+                g("menus.admin_display.spawn_or_move_the_leaderboard_hologram_here")
             )
         )
         val holoUpdate = icon(
             Material.PAPER,
-            "<yellow>Update Hologram</yellow>",
-            listOf("<dark_gray>Refresh hologram lines now.</dark_gray>")
+            g("menus.admin_display.update_hologram"),
+            listOf(g("menus.admin_display.refresh_hologram_lines_now"))
         )
         val holoRemove = icon(
             Material.BARRIER,
-            "<red>Remove Hologram</red>",
-            listOf("<dark_gray>Despawn the leaderboard hologram.</dark_gray>")
+            g("menus.admin_display.remove_hologram"),
+            listOf(g("menus.admin_display.despawn_the_leaderboard_hologram"))
         )
 
         inv.setItem(slots[0], holoSpawn)

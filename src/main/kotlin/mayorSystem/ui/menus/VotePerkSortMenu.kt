@@ -10,9 +10,9 @@ import org.bukkit.inventory.Inventory
 class VotePerkSortMenu(
     plugin: MayorPlugin,
     private val parent: VoteMenu
-) : Menu(plugin) {
+) : Menu(plugin, "vote_perk_sort") {
 
-    override val title: Component = gc("menus.vote_perk_sort.title")
+    override val title: Component get() = gc("menus.vote_perk_sort.title")
     override val rows: Int = 6
 
     private var sectionIndex: Int = 0
@@ -116,7 +116,7 @@ class VotePerkSortMenu(
         }
 
         if (totalPages > 1) {
-            val prevPage = icon(Material.ARROW, "<gray>Prev page</gray>")
+            val prevPage = icon(Material.ARROW, g("menus.vote_perk_sort.prev_page"))
             inv.setItem(47, prevPage)
             set(47, prevPage) { p, _ ->
                 if (page <= 0) {
@@ -127,7 +127,7 @@ class VotePerkSortMenu(
                 }
             }
 
-            val nextPage = icon(Material.ARROW, "<gray>Next page</gray>")
+            val nextPage = icon(Material.ARROW, g("menus.vote_perk_sort.next_page"))
             inv.setItem(51, nextPage)
             set(51, nextPage) { p, _ ->
                 if (page >= totalPages - 1) {

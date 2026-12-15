@@ -16,9 +16,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-class CandidateCustomPerksMenu(plugin: MayorPlugin, private val page: Int = 0) : Menu(plugin) {
+class CandidateCustomPerksMenu(plugin: MayorPlugin, private val page: Int = 0) : Menu(plugin, "candidate_custom") {
 
-    override val title: Component = gc("menus.candidate_custom.title")
+    override val title: Component get() = gc("menus.candidate_custom.title")
     override val rows: Int = 6
 
     private fun canRequestCustomPerk(player: Player): Pair<Boolean, String> {
@@ -117,7 +117,7 @@ class CandidateCustomPerksMenu(plugin: MayorPlugin, private val page: Int = 0) :
                         add(g("menus.candidate_custom.header.lore.not_candidate"))
                     }
                     add("")
-                    add("<gray>Page:</gray> <white>${currentPage + 1}/${totalPages}</white>")
+                    add(g("menus.candidate_custom.page", mapOf("page" to (currentPage + 1).toString(), "total_pages" to totalPages.toString())))
                 }
             )
         )
@@ -275,7 +275,7 @@ class CandidateCustomPerksMenu(plugin: MayorPlugin, private val page: Int = 0) :
             }
         }
 
-        val prev = icon(Material.ARROW, "<gray>Prev</gray>")
+        val prev = icon(Material.ARROW, g("menus.candidate_custom.prev"))
         inv.setItem(52, prev)
         set(52, prev) { p, _ ->
             if (currentPage <= 0) {
@@ -285,7 +285,7 @@ class CandidateCustomPerksMenu(plugin: MayorPlugin, private val page: Int = 0) :
             }
         }
 
-        val next = icon(Material.ARROW, "<gray>Next</gray>")
+        val next = icon(Material.ARROW, g("menus.candidate_custom.next"))
         inv.setItem(53, next)
         set(53, next) { p, _ ->
             if (currentPage >= totalPages - 1) {

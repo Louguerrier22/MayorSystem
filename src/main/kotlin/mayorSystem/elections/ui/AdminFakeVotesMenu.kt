@@ -14,9 +14,9 @@ import java.util.UUID
 class AdminFakeVotesMenu(
     plugin: MayorPlugin,
     private val term: Int
-) : Menu(plugin) {
+) : Menu(plugin, "admin_fake_votes") {
 
-    override val title: Component = gc("menus.admin_fake_votes.title")
+    override val title: Component get() = gc("menus.admin_fake_votes.title")
     override val rows: Int = 6
 
     private enum class SortMode {

@@ -9,9 +9,9 @@ import org.bukkit.Material
 import org.bukkit.entity.Player
 import org.bukkit.inventory.Inventory
 
-class AdminMonitoringMenu(plugin: MayorPlugin) : Menu(plugin) {
+class AdminMonitoringMenu(plugin: MayorPlugin) : Menu(plugin, "admin_monitoring") {
 
-    override val title: Component = mm.deserialize("<gradient:#00c6ff:#0072ff>Monitoring</gradient>")
+    override val title: Component get() = gc("menus.admin_monitoring.title")
     override val rows: Int = 3
 
     override fun draw(player: Player, inv: Inventory) {
@@ -25,11 +25,11 @@ class AdminMonitoringMenu(plugin: MayorPlugin) : Menu(plugin) {
                 13,
                 icon(
                     Material.BARRIER,
-                    "<red>No permission</red>",
-                    listOf("<gray>You do not have access to monitoring tools.</gray>")
+                    g("menus.admin_monitoring.no_permission"),
+                    listOf(g("menus.admin_monitoring.you_do_not_have_access_to_monitoring"))
                 )
             )
-            val back = icon(Material.ARROW, "<gray><- Back</gray>")
+            val back = icon(Material.ARROW, g("menus.admin_monitoring.back"))
             inv.setItem(18, back)
             set(18, back) { p -> plugin.gui.open(p, AdminMenu(plugin)) }
             return
@@ -38,8 +38,8 @@ class AdminMonitoringMenu(plugin: MayorPlugin) : Menu(plugin) {
         if (canAudit) {
             val audit = icon(
                 Material.PAPER,
-                "<white>Audit Log</white>",
-                listOf("<gray>Review and export admin actions.</gray>")
+                g("menus.admin_monitoring.audit_log"),
+                listOf(g("menus.admin_monitoring.review_and_export_admin_actions"))
             )
             inv.setItem(11, audit)
             set(11, audit) { p -> plugin.gui.open(p, AdminAuditMenu(plugin)) }
@@ -48,14 +48,14 @@ class AdminMonitoringMenu(plugin: MayorPlugin) : Menu(plugin) {
         if (canHealth) {
             val health = icon(
                 Material.SPYGLASS,
-                "<green>Health Check</green>",
-                listOf("<gray>Run diagnostics and export reports.</gray>")
+                g("menus.admin_monitoring.health_check"),
+                listOf(g("menus.admin_monitoring.run_diagnostics_and_export_reports"))
             )
             inv.setItem(15, health)
             set(15, health) { p -> plugin.gui.open(p, AdminHealthMenu(plugin)) }
         }
 
-        val back = icon(Material.ARROW, "<gray><- Back</gray>")
+        val back = icon(Material.ARROW, g("menus.admin_monitoring.back"))
         inv.setItem(18, back)
         set(18, back) { p -> plugin.gui.open(p, AdminMenu(plugin)) }
     }

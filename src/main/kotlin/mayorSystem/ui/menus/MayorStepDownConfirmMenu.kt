@@ -14,9 +14,9 @@ class MayorStepDownConfirmMenu(
     plugin: MayorPlugin,
     private val term: Int,
     private val policy: MayorStepdownPolicy
-) : Menu(plugin) {
+) : Menu(plugin, "mayor_step_down_confirm") {
 
-    override val title: Component = gc("menus.mayor_step_down_confirm.title")
+    override val title: Component get() = gc("menus.mayor_step_down_confirm.title")
     override val rows: Int = 3
 
     override fun draw(player: Player, inv: Inventory) {

@@ -9,9 +9,9 @@ import org.bukkit.Material
 import org.bukkit.entity.Player
 import org.bukkit.inventory.Inventory
 
-class AdminMessagingMenu(plugin: MayorPlugin) : Menu(plugin) {
+class AdminMessagingMenu(plugin: MayorPlugin) : Menu(plugin, "admin_messaging") {
 
-    override val title: Component = mm.deserialize("<gradient:#00c6ff:#0072ff>Messaging</gradient>")
+    override val title: Component get() = gc("menus.admin_messaging.title")
     override val rows: Int = 3
 
     override fun draw(player: Player, inv: Inventory) {
@@ -25,11 +25,11 @@ class AdminMessagingMenu(plugin: MayorPlugin) : Menu(plugin) {
                 13,
                 icon(
                     Material.BARRIER,
-                    "<red>No permission</red>",
-                    listOf("<gray>You do not have access to messaging settings.</gray>")
+                    g("menus.admin_messaging.no_permission"),
+                    listOf(g("menus.admin_messaging.you_do_not_have_access_to_messaging"))
                 )
             )
-            val back = icon(Material.ARROW, "<gray><- Back</gray>")
+            val back = icon(Material.ARROW, g("menus.admin_messaging.back"))
             inv.setItem(18, back)
             set(18, back) { p -> plugin.gui.open(p, AdminSettingsMenu(plugin)) }
             return
@@ -37,21 +37,21 @@ class AdminMessagingMenu(plugin: MayorPlugin) : Menu(plugin) {
 
         val prompts = icon(
             Material.WRITABLE_BOOK,
-            "<yellow>Chat Prompts</yellow>",
-            listOf("<gray>Max lengths for bio and request fields.</gray>")
+            g("menus.admin_messaging.chat_prompts"),
+            listOf(g("menus.admin_messaging.max_lengths_for_bio_and_request_fields"))
         )
         inv.setItem(11, prompts)
         set(11, prompts) { p -> plugin.gui.open(p, AdminSettingsChatPromptsMenu(plugin)) }
 
         val broadcasts = icon(
             Material.BELL,
-            "<gold>Election Broadcasts</gold>",
-            listOf("<gray>Toggle election announcements.</gray>")
+            g("menus.admin_messaging.election_broadcasts"),
+            listOf(g("menus.admin_messaging.toggle_election_announcements"))
         )
         inv.setItem(15, broadcasts)
         set(15, broadcasts) { p -> plugin.gui.open(p, AdminBroadcastSettingsMenu(plugin)) }
 
-        val back = icon(Material.ARROW, "<gray><- Back</gray>")
+        val back = icon(Material.ARROW, g("menus.admin_messaging.back"))
         inv.setItem(18, back)
         set(18, back) { p -> plugin.gui.open(p, AdminSettingsMenu(plugin)) }
     }

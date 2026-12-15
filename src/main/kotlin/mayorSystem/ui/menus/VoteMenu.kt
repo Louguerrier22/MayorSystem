@@ -13,9 +13,9 @@ import java.time.Duration
 import java.time.Instant
 import java.util.UUID
 
-class VoteMenu(plugin: MayorPlugin) : Menu(plugin) {
+class VoteMenu(plugin: MayorPlugin) : Menu(plugin, "vote") {
 
-    override val title: Component = gc("menus.vote.title")
+    override val title: Component get() = gc("menus.vote.title")
     override val rows: Int = 6
 
     override fun titleFor(player: Player): Component {

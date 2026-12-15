@@ -9,9 +9,9 @@ import org.bukkit.entity.Player
 import org.bukkit.inventory.Inventory
 import kotlinx.coroutines.launch
 
-class AdminElectionSettingsMenu(plugin: MayorPlugin) : Menu(plugin) {
+class AdminElectionSettingsMenu(plugin: MayorPlugin) : Menu(plugin, "admin_election_settings") {
 
-    override val title: Component = mm.deserialize("<gradient:#ff0000:#ff7a00>Election Rules</gradient>")
+    override val title: Component get() = gc("menus.admin_election_settings.title")
     override val rows: Int = 3
 
     override fun draw(player: Player, inv: Inventory) {
@@ -21,12 +21,12 @@ class AdminElectionSettingsMenu(plugin: MayorPlugin) : Menu(plugin) {
 
         val voteChangeItem = icon(
             if (s.allowVoteChange) Material.LIME_DYE else Material.RED_DYE,
-            "<yellow>Allow vote changes:</yellow> <white>${s.allowVoteChange}</white>",
+            g("menus.admin_election_settings.allow_vote_changes", mapOf("value" to booleanLabel(s.allowVoteChange))),
             listOf(
-                "<gray>If enabled, players can change their vote</gray>",
-                "<gray>any time until the election closes.</gray>",
+                g("menus.admin_election_settings.if_enabled_players_can_change_their_vote"),
+                g("menus.admin_election_settings.any_time_until_the_election_closes"),
                 "",
-                "<dark_gray>Click to toggle.</dark_gray>"
+                g("menus.admin_election_settings.click_to_toggle")
             )
         )
         inv.setItem(11, voteChangeItem)
@@ -43,12 +43,12 @@ class AdminElectionSettingsMenu(plugin: MayorPlugin) : Menu(plugin) {
 
         val reapplyItem = icon(
             if (s.stepdownAllowReapply) Material.LIME_DYE else Material.RED_DYE,
-            "<yellow>Re-apply after step down:</yellow> <white>${s.stepdownAllowReapply}</white>",
+            g("menus.admin_election_settings.re_apply_after_step_down", mapOf("value" to booleanLabel(s.stepdownAllowReapply))),
             listOf(
-                "<gray>If enabled, players who step down</gray>",
-                "<gray>can re-apply in the same term.</gray>",
+                g("menus.admin_election_settings.if_enabled_players_who_step_down"),
+                g("menus.admin_election_settings.can_re_apply_in_the_same_term"),
                 "",
-                "<dark_gray>Click to toggle.</dark_gray>"
+                g("menus.admin_election_settings.click_to_toggle")
             )
         )
         inv.setItem(15, reapplyItem)
@@ -63,7 +63,7 @@ class AdminElectionSettingsMenu(plugin: MayorPlugin) : Menu(plugin) {
             }
         }
 
-        val back = icon(Material.ARROW, "<gray><- Back</gray>")
+        val back = icon(Material.ARROW, g("menus.admin_election_settings.back"))
         inv.setItem(18, back)
         set(18, back) { p, _ -> plugin.gui.open(p, AdminSettingsMenu(plugin)) }
     }

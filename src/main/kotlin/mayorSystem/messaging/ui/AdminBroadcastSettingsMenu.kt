@@ -10,9 +10,9 @@ import org.bukkit.event.inventory.ClickType
 import org.bukkit.inventory.Inventory
 import kotlinx.coroutines.launch
 
-class AdminBroadcastSettingsMenu(plugin: MayorPlugin) : Menu(plugin) {
+class AdminBroadcastSettingsMenu(plugin: MayorPlugin) : Menu(plugin, "admin_broadcast_settings") {
 
-    override val title: Component = mm.deserialize("<gradient:#ff512f:#f09819>Election Broadcasts</gradient>")
+    override val title: Component get() = gc("menus.admin_broadcast_settings.title")
     override val rows: Int = 3
 
     override fun draw(player: Player, inv: Inventory) {
@@ -25,14 +25,14 @@ class AdminBroadcastSettingsMenu(plugin: MayorPlugin) : Menu(plugin) {
 
         val lifecycleItem = icon(
             if (bcEnabled) Material.BELL else Material.GRAY_DYE,
-            "<yellow>Election Lifecycle Broadcasts</yellow>",
+            g("menus.admin_broadcast_settings.election_lifecycle_broadcasts"),
             listOf(
-                "<gray>Broadcasts:</gray> <white>Election Open + New Mayor + No Candidates</white>",
-                "<gray>Enabled:</gray> <white>$bcEnabled</white>",
-                "<gray>Mode:</gray> <white>$bcMode</white>",
+                g("menus.admin_broadcast_settings.broadcasts_election_open_new_mayor_no_candidates"),
+                g("menus.admin_broadcast_settings.enabled", mapOf("bc_enabled" to booleanLabel(bcEnabled))),
+                g("menus.admin_broadcast_settings.mode", mapOf("bc_mode" to bcMode)),
                 "",
-                "<gray>Left click:</gray> <white>Toggle</white>",
-                "<gray>Right click:</gray> <white>Switch CHAT/TITLE/BOTH</white>"
+                g("menus.admin_broadcast_settings.left_click_toggle"),
+                g("menus.admin_broadcast_settings.right_click_switch_chat_title_both")
             )
         )
         inv.setItem(11, lifecycleItem)
@@ -70,12 +70,12 @@ class AdminBroadcastSettingsMenu(plugin: MayorPlugin) : Menu(plugin) {
 
         val voteItem = icon(
             Material.PAPER,
-            "<yellow>Vote Activity Broadcast</yellow>",
+            g("menus.admin_broadcast_settings.vote_activity_broadcast"),
             listOf(
-                "<gray>Event:</gray> <white>Player votes</white>",
-                "<gray>Mode:</gray> <white>$voteMode</white>",
+                g("menus.admin_broadcast_settings.event_player_votes"),
+                g("menus.admin_broadcast_settings.mode_2", mapOf("vote_mode" to voteMode)),
                 "",
-                "<gray>Click:</gray> <white>Cycle DISABLED/CHAT/TITLE/BOTH</white>"
+                g("menus.admin_broadcast_settings.click_cycle_disabled_chat_title_both")
             )
         )
         inv.setItem(13, voteItem)
@@ -102,12 +102,12 @@ class AdminBroadcastSettingsMenu(plugin: MayorPlugin) : Menu(plugin) {
 
         val applyItem = icon(
             Material.WRITABLE_BOOK,
-            "<yellow>Apply Activity Broadcast</yellow>",
+            g("menus.admin_broadcast_settings.apply_activity_broadcast"),
             listOf(
-                "<gray>Event:</gray> <white>Player applies</white>",
-                "<gray>Mode:</gray> <white>$applyMode</white>",
+                g("menus.admin_broadcast_settings.event_player_applies"),
+                g("menus.admin_broadcast_settings.mode_3", mapOf("apply_mode" to applyMode)),
                 "",
-                "<gray>Click:</gray> <white>Cycle DISABLED/CHAT/TITLE/BOTH</white>"
+                g("menus.admin_broadcast_settings.click_cycle_disabled_chat_title_both")
             )
         )
         inv.setItem(15, applyItem)
@@ -132,7 +132,7 @@ class AdminBroadcastSettingsMenu(plugin: MayorPlugin) : Menu(plugin) {
             }
         }
 
-        val back = icon(Material.ARROW, "<gray><- Back</gray>")
+        val back = icon(Material.ARROW, g("menus.admin_broadcast_settings.back"))
         inv.setItem(18, back)
         set(18, back) { p -> plugin.gui.open(p, AdminSettingsMenu(plugin)) }
     }

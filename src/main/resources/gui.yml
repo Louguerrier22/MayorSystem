@@ -348,6 +348,8 @@ menus:
       lore: <gray>Go back without voting.</gray>
     unknown_name: Unknown
   vote_perk_sort:
+    prev_page: "<gray>Prev page</gray>"
+    next_page: "<gray>Next page</gray>"
     title: <aqua>Perk Sort</aqua>
     title_section: <aqua>Perk Sort</aqua> <gray>(%section%)</gray>
     header:
@@ -580,6 +582,9 @@ menus:
       name: <red>No permission</red>
       lore: <gray>You do not have permission to access the candidate menu.</gray>
   candidate_custom:
+    page: "<gray>Page:</gray> <white>%page%/%total_pages%</white>"
+    prev: "<gray>Prev</gray>"
+    next: "<gray>Next</gray>"
     title: <gradient:#f7971e:#ffd200>🛠 Custom Perks</gradient>
     header:
       name: <gold>How it works</gold>
@@ -901,6 +906,25 @@ menus:
       lore:
         - <gray>Next page.</gray>
   common:
+    enabled_true: "true"
+    enabled_false: "false"
+    unknown_player: Unknown player
+    options:
+      schedule:
+        label: Schedule
+        description: Term/election timeline + start/end controls
+      actions:
+        label: Player Actions
+        description: Apply/vote/stepdown/custom requests/perk selection/bio edit
+      perks:
+        label: Perk Effects
+        description: Apply/refresh perks
+      mayor_npc:
+        label: Mayor NPC
+        description: Mayor statue updates
+      broadcasts:
+        label: Broadcasts
+        description: Election open/new mayor announcements
     back:
       name: <gray>⬅ Back</gray>
     cancel:
@@ -920,3 +944,687 @@ menus:
     'off': 'OFF'
     none: None
     unlimited: Unlimited
+  admin_apply_ban_duration:
+    days_1: 1 day
+    days_3: 3 days
+    days_7: 7 days
+    days_14: 14 days
+    days_30: 30 days
+    days_90: 90 days
+    title: "<red>Temp Ban Duration</red>"
+    ban: "<gray>Ban:</gray> <white>%target_name%</white>"
+    blocks_applying_for: "<gray>Blocks applying for:</gray> <white>%label%</white>"
+    click_to_apply: "<yellow>Click to apply</yellow>"
+    back: "<gray>Back</gray>"
+  admin_apply_ban_search:
+    title: "<gradient:#ff512f:#dd2476>🧷 Apply Bans</gradient>"
+    include_offline: "<gold>Include offline</gold>"
+    status: "<gray>Status:</gray> <white>%state%</white>"
+    starts_with: "<aqua>Starts with</aqua>"
+    any: "(any)"
+    filter: "<gray>Filter:</gray> <white>%value%</white>"
+    left_right_click_to_change: "<gray>Left/Right click to change.</gray>"
+    shift_click_to_clear: "<dark_gray>Shift-click to clear.</dark_gray>"
+    show_only_banned: "<light_purple>Show only banned</light_purple>"
+    loading_offline_players: "<yellow>Loading offline players...</yellow>"
+    try_again_in_a_moment: "<gray>Try again in a moment.</gray>"
+    apply_ban_none: "<gray>Apply ban:</gray> <green>NONE</green>"
+    apply_ban_permanent: "<gray>Apply ban:</gray> <red>PERMANENT</red>"
+    apply_ban_temp: "<gray>Apply ban:</gray> <gold>TEMP</gold>"
+    until: "<gray>Until:</gray> <white>%value%</white>"
+    click_to_manage_ban: "<gray>Click to manage ban.</gray>"
+    prev: "<gray>Prev</gray>"
+    next: "<gray>Next</gray>"
+  admin_apply_ban_type:
+    title: "<gold>🚫 Apply Ban</gold>"
+    loading_ban_state: "<yellow>Loading ban state...</yellow>"
+    ban_this_player_from_applying_to_elections: "<gray>Ban this player from applying to elections.</gray>"
+    uuid: "<dark_gray>UUID:</dark_gray> <gray>%target_uuid%</gray>"
+    permanent_ban: "<red>Permanent Ban</red>"
+    blocks_applying_forever: "<gray>Blocks applying forever.</gray>"
+    can_be_removed_later: "<dark_gray>Can be removed later.</dark_gray>"
+    temporary_ban: "<gold>Temporary Ban</gold>"
+    choose_a_duration: "<gray>Choose a duration.</gray>"
+    unban: "<green>Unban</green>"
+    remove_any_apply_ban: "<gray>Remove any apply ban.</gray>"
+    not_banned: "<green>Not banned</green>"
+    banned: "<red>Banned</red>"
+    this_player_can_apply_normally: "<gray>This player can apply normally.</gray>"
+    permanent: "<red>Permanent</red>"
+    until: "<gold>Until:</gold> <white>%value%</white>"
+    unknown_duration: "<gray>Unknown duration.</gray>"
+  admin_candidates:
+    title: "<gradient:#ff512f:#dd2476>🛠 Candidates</gradient>"
+    election_term: "<white>Election term:</white> <gold>#%term%</gold>"
+    left_click_active_process: "<gray>Left click:</gray> <white>ACTIVE ↔ PROCESS</white>"
+    right_click_remove_needs_process: "<gray>Right click:</gray> <white>REMOVE (needs PROCESS)</white>"
+    process_keeps_votes_but_cannot_win: "<dark_gray>PROCESS keeps votes, but cannot win.</dark_gray>"
+    page: "<gray>Page:</gray> <white>%page%/%total_pages%</white>"
+    active: "<green>ACTIVE</green>"
+    process: "<gold>PROCESS</gold>"
+    removed: "<red>REMOVED</red>"
+    apply_ban_none: "<gray>Apply ban:</gray> <green>None</green>"
+    apply_ban_perma: "<gray>Apply ban:</gray> <red>PERMA</red>"
+    apply_ban_temp: "<gray>Apply ban:</gray> <gold>TEMP</gold>"
+    left_mark_process: "<dark_gray>Left:</dark_gray> <gray>mark PROCESS</gray>"
+    left_mark_active_right_remove: "<dark_gray>Left:</dark_gray> <gray>mark ACTIVE</gray> <dark_gray>•</dark_gray> <dark_gray>Right:</dark_gray> <gray>remove</gray>"
+    left_restore: "<dark_gray>Left:</dark_gray> <gray>restore</gray>"
+    status_votes: "<gray>Status:</gray> %status_label% <dark_gray>•</dark_gray> <gray>Votes:</gray> <white>%count%</white>"
+    votes_were_refunded: "<dark_gray>Votes were refunded.</dark_gray>"
+    ban_player_from_applying: "<red>Ban player from applying</red>"
+    opens_a_search_menu: "<gray>Opens a search menu.</gray>"
+    temp_or_perma_ban: "<dark_gray>Temp or perma ban.</dark_gray>"
+    refresh: "<gray>Refresh</gray>"
+    prev: "<gray>Prev</gray>"
+    next: "<gray>Next</gray>"
+  admin_settings_apply:
+    title: "<gradient:#ff0000:#ff7a00>Settings: Apply Requirements</gradient>"
+    min_playtime_minutes: "<yellow>Min Playtime (minutes):</yellow> <white>%value%</white>"
+    left_right_60: "<gray>Left/right: +/-60</gray>"
+    shift_300: "<gray>Shift: +/-300</gray>"
+    apply_cost: "<yellow>Apply Cost:</yellow> <white>%value%</white>"
+    left_right_100: "<gray>Left/right: +/-100</gray>"
+    shift_1000: "<gray>Shift: +/-1000</gray>"
+    back: "<gray><- Back</gray>"
+  confirm_remove_candidate:
+    title: "<red>Confirm Removal</red>"
+    unknown: "Unknown"
+    remove: "<red>Remove %display_name%?</red>"
+    this_will: "<gray>This will:</gray>"
+    mark_them_as_removed: "<white>• Mark them as REMOVED</white>"
+    refund_all_votes: "<white>• Refund all votes</white>"
+    you_can_restore_later_but_votes_won: "<dark_gray>You can restore later, but votes won't come back.</dark_gray>"
+    go_back_without_removing: "<gray>Go back without removing.</gray>"
+    remove_this_candidate: "<gray>Remove this candidate.</gray>"
+  admin_election:
+    title: "<gradient:#ff512f:#f09819>Admin Elections</gradient>"
+    election_timeline: "<gold>Election Timeline</gold>"
+    not_started: "Not started"
+    current_term: "<gray>Current term:</gray> <white>%term%</white>"
+    election_for_term: "<gray>Election for term:</gray> <white>#%term%</white>"
+    election_opens: "<gray>Election opens:</gray> <white>%value%</white>"
+    election_closes: "<gray>Election closes:</gray> <white>%value%</white>"
+    term_starts: "<gray>Term starts:</gray> <white>%value%</white>"
+    term_ends: "<gray>Term ends:</gray> <white>%value%</white>"
+    status: "<gray>Status:</gray> %state%"
+    open: "<green>OPEN</green>"
+    closed: "<red>CLOSED</red>"
+    end_votes_now: "<red>End Votes Now</red>"
+    start_votes_now: "<green>Start Votes Now</green>"
+    ends_the_voting_period_immediately: "<gray>Ends the voting period immediately</gray>"
+    and_starts_the_new_term_right_away: "<gray>and starts the new term right away.</gray>"
+    also_shifts_the_term_schedule_earlier: "<dark_gray>Also shifts the term schedule earlier.</dark_gray>"
+    opens_the_voting_period_immediately: "<gray>Opens the voting period immediately.</gray>"
+    election_will_last_for_vote_window: "<gray>Election will last for vote_window,</gray>"
+    then_the_new_term_starts: "<gray>then the new term starts.</gray>"
+    force_elect_a_mayor: "<gold>Force-Elect a Mayor</gold>"
+    pick_a_player_to_instantly: "<gray>Pick a player to instantly</gray>"
+    start_the_next_term_with_them: "<gray>start the next term with them.</gray>"
+    includes_search_filters: "<dark_gray>Includes search + filters.</dark_gray>"
+    clear_overrides: "<gray>Clear Overrides</gray>"
+    clears_forced_mayor_and: "<gray>Clears forced mayor and</gray>"
+    hard_open_close_override_for_this_election: "<gray>hard open/close override for this election.</gray>"
+    also_clears_schedule_overrides: "<dark_gray>Also clears schedule overrides.</dark_gray>"
+    fake_votes: "<gold>Fake Votes</gold>"
+    adjust_fake_vote_totals_layered: "<gray>Adjust fake vote totals layered</gray>"
+    on_top_of_real_votes: "<gray>on top of real votes.</gray>"
+    click_to_manage_candidate_totals: "<dark_gray>Click to manage candidate totals.</dark_gray>"
+    back: "<gray><- Back</gray>"
+  admin_election_settings:
+    title: "<gradient:#ff0000:#ff7a00>Election Rules</gradient>"
+    allow_vote_changes: "<yellow>Allow vote changes:</yellow> <white>%value%</white>"
+    if_enabled_players_can_change_their_vote: "<gray>If enabled, players can change their vote</gray>"
+    any_time_until_the_election_closes: "<gray>any time until the election closes.</gray>"
+    click_to_toggle: "<dark_gray>Click to toggle.</dark_gray>"
+    re_apply_after_step_down: "<yellow>Re-apply after step down:</yellow> <white>%value%</white>"
+    if_enabled_players_who_step_down: "<gray>If enabled, players who step down</gray>"
+    can_re_apply_in_the_same_term: "<gray>can re-apply in the same term.</gray>"
+    back: "<gray><- Back</gray>"
+  admin_force_elect_confirm:
+    title: "<gradient:#ff512f:#f09819>Force Elect</gradient> <gray>Confirm</gray>"
+    set_forced: "SET FORCED"
+    elect_now: "ELECT NOW"
+    target: "<gray>Target:</gray> <white>%target%</white>"
+    term: "<gray>Term:</gray> <white>#%term%</white>"
+    mode: "<gray>Mode:</gray> <white>%mode_label%</white>"
+    selected: "<gray>Selected:</gray> <white>%selected%/%allowed%</white>"
+    no_perks_selected_yet: "<red>No perks selected yet.</red>"
+    go_back_and_pick_perks: "<gray>Go back and pick perks.</gray>"
+    perks: "<gray>Perks:</gray>"
+    more: "<dark_gray>+%value% more...</dark_gray>"
+    force_elect_ignores_apply_requirements_and_cost: "<dark_gray>Force-elect ignores apply requirements and cost.</dark_gray>"
+    forced_mayor_won_t_start_the_term: "<dark_gray>Forced mayor won't start the term yet.</dark_gray>"
+    review_force_elect: "<gold>Review force-elect</gold>"
+    adjust_perks: "<gray>Adjust perks.</gray>"
+    discard_changes: "<gray>Discard changes.</gray>"
+    this_will: "<gray>This will:</gray>"
+    set_perks: "<gray>-</gray> <white>Set perks</white>"
+    set_forced_mayor: "<gray>-</gray> <white>Set forced mayor</white>"
+    apply_when_term_starts: "<gray>-</gray> <white>Apply when term starts</white>"
+    double_check_the_perks_above: "<yellow>Double-check the perks above.</yellow>"
+    elect_immediately: "<gray>-</gray> <white>Elect immediately</white>"
+  admin_force_elect:
+    title: "<gradient:#ff512f:#f09819>👑 Force Elect</gradient>"
+    all: "ALL"
+    online_offline: "ONLINE + OFFLINE"
+    online: "ONLINE"
+    target_term: "<gray>Target term:</gray> <white>#%term%</white>"
+    mode: "<gray>Mode:</gray> <white>%mode_label%</white>"
+    filter: "<gray>Filter:</gray> <white>%filter_label%</white>"
+    loading_offline_players: "<yellow>Loading offline players...</yellow>"
+    left_click_a_head_select_perks_elect: "<gray>Left-click a head:</gray> <white>Select perks & elect now</white>"
+    right_click_a_head_select_perks_set: "<gray>Right-click a head:</gray> <white>Select perks & set forced mayor</white>"
+    forced_mayor_won_t_start_term_yet: "<dark_gray>(forced mayor won't start term yet)</dark_gray>"
+    pick_a_player: "<gold>Pick a player</gold>"
+    mode_2: "<light_purple>Mode: %mode_label%</light_purple>"
+    click_to_toggle_offline_listing: "<gray>Click to toggle offline listing.</gray>"
+    offline_mode_may_be_heavy_on_very: "<dark_gray>Offline mode may be heavy on very big servers.</dark_gray>"
+    filter_2: "<aqua>Filter: %filter_label%</aqua>"
+    left_click_next_letter: "<gray>Left click:</gray> <white>Next letter</white>"
+    right_click_previous_letter: "<gray>Right click:</gray> <white>Previous letter</white>"
+    all_no_filter: "<dark_gray>(ALL = no filter)</dark_gray>"
+    clear_forced_mayor: "<gray>Clear forced mayor</gray>"
+    clears_forced_mayor_for_term: "<gray>Clears forced mayor for term</gray> <white>#%term%</white>"
+    left_click_select_perks_elect_now: "<gray>Left-click:</gray> <white>Select perks & elect now</white>"
+    right_click_select_perks_set_forced_mayor: "<gray>Right-click:</gray> <white>Select perks & set forced mayor</white>"
+    online_2: "<green>Online</green>"
+    offline: "<gray>Offline</gray>"
+    no_players_found: "<red>No players found</red>"
+    change_the_mode_or_letter_filter: "<gray>Change the mode or letter filter.</gray>"
+    prev: "<gray>Prev</gray>"
+    next: "<gray>Next</gray>"
+  admin_force_elect_perks:
+    title: "<gradient:#ff512f:#f09819>Force Elect</gradient> <gray>Perks</gray>"
+    set_forced: "SET FORCED"
+    elect_now: "ELECT NOW"
+    selected: "<light_purple>Selected:</light_purple> <white>%selected%/%allowed%</white>"
+    target: "<dark_gray>Target:</dark_gray> <white>%target%</white>"
+    mode: "<dark_gray>Mode:</dark_gray> <white>%mode_label%</white>"
+    section: "<dark_gray>Section:</dark_gray> <white>%section_id%</white>"
+    section_limit: "<dark_gray>Section limit:</dark_gray> <white>%section_selected%/%section_limit%</white>"
+    custom_perk_request: "<gray>Custom perk request</gray> <yellow>#%id%</yellow>"
+    no_perks_found: "<red>No perks found</red>"
+    this_section_has_no_enabled_perks: "<gray>This section has no enabled perks.</gray>"
+    x: "<green>[x]</green> "
+    remove: "remove"
+    select: "select"
+    click_to: "<gray>Click to %state%.</gray>"
+    selected_2: "<dark_gray>Selected:</dark_gray> <white>%selected%/%allowed%</white>"
+    back: "<gray><- Back</gray>"
+    return_to_section_list: "<dark_gray>Return to section list.</dark_gray>"
+    next: "<green>Next</green>"
+    go_to_confirmation: "<gray>Go to confirmation.</gray>"
+    force_elect_on_the_next_page: "<dark_gray>Force-elect on the next page.</dark_gray>"
+  admin_force_elect_sections:
+    title: "<gradient:#ff512f:#f09819>Force Elect</gradient> <gray>Sections</gray>"
+    set_forced: "SET FORCED"
+    elect_now: "ELECT NOW"
+    pick_perks_for: "<gold>Pick perks for %target%</gold>"
+    term: "<gray>Term:</gray> <white>#%term%</white>"
+    mode: "<gray>Mode:</gray> <white>%mode_label%</white>"
+    selected: "<gray>Selected:</gray> <white>%selected%/%allowed%</white>"
+    admin_force_elect_flow: "<dark_gray>Admin force-elect flow.</dark_gray>"
+    click_to_browse_perks: "<gray>Click to browse perks.</gray>"
+    section: "<dark_gray>Section:</dark_gray> <white>%section_id%</white>"
+    custom_perks: "<gray>Custom Perks</gray>"
+    loading_approved_custom_perks: "<yellow>Loading approved custom perks...</yellow>"
+    custom_perks_2: "<gradient:#f7971e:#ffd200>Custom Perks</gradient>"
+    approved_custom_perks: "<gray>Approved custom perks.</gray>"
+    admins_must_approve_first: "<dark_gray>(Admins must approve first.)</dark_gray>"
+    no_approved_custom_perks: "<dark_gray>No approved custom perks.</dark_gray>"
+    request_from_candidate_custom_perks: "<gray>Request from:</gray> <white>Candidate -> Custom Perks</white>"
+    next: "<green>Next</green>"
+    confirm_force_elect_on_next_page: "<dark_gray>Confirm force-elect on next page.</dark_gray>"
+    back: "<gray><- Back</gray>"
+    return_to_player_list: "<dark_gray>Return to player list.</dark_gray>"
+    discard_changes: "<gray>Discard changes.</gray>"
+  admin_settings_term:
+    title: "<gradient:#ff0000:#ff7a00>Settings: Term & Schedule</gradient>"
+    term_length: "<yellow>Term Length:</yellow> <white>%value%</white>"
+    left_right_1_day: "<gray>Left/right: +/-1 day</gray>"
+    shift_7_days: "<gray>Shift: +/-7 days</gray>"
+    vote_window: "<yellow>Vote Window:</yellow> <white>%value%</white>"
+    left_right_6_hours: "<gray>Left/right: +/-6 hours</gray>"
+    shift_1_day: "<gray>Shift: +/-1 day</gray>"
+    first_term_start: "<yellow>First Term Start:</yellow>"
+    locked_after_the_schedule_has_started: "<red>Locked after the schedule has started.</red>"
+    current_term: "<dark_gray>Current term: #%term%</dark_gray>"
+    left_right_1_hour: "<gray>Left/right: +/-1 hour</gray>"
+    perks_per_term: "<yellow>Perks per Term:</yellow> <white>%value%</white>"
+    left_right_1: "<gray>Left/right: +/-1</gray>"
+    shift_5: "<gray>Shift: +/-5</gray>"
+    after_term_ends: "AFTER TERM ENDS"
+    while_term: "WHILE TERM"
+    election_timing: "<yellow>Election Timing:</yellow> <white>%timing_label%</white>"
+    while_term_vote_window_before_next_term: "<gray>While term:</gray> vote window before next term starts."
+    after_term_vote_window_after_term_ends: "<gray>After term:</gray> vote window after term ends."
+    click_to_toggle: "<dark_gray>Click to toggle.</dark_gray>"
+    back: "<gray><- Back</gray>"
+  admin_bonus_term:
+    title: "<gradient:#56ab2f:#a8e063>Bonus Terms</gradient>"
+    bonus_term_rules: "<gold>Bonus Term Rules</gold>"
+    enabled: "<gray>Enabled:</gray> %state%"
+    label_true: "<green>true</green>"
+    label_false: "<red>false</red>"
+    every_x_terms: "<gray>Every X terms:</gray> <white>%every_x%</white>"
+    perks_on_bonus_term: "<gray>Perks on bonus term:</gray> <white>%perks_per_bonus%</white>"
+    normal_perks: "<gray>Normal perks:</gray> <white>%normal_perks%</white>"
+    click_the_buttons_below_to_change_values: "<dark_gray>Click the buttons below to change values.</dark_gray>"
+    toggle_bonus_terms: "<yellow>Toggle Bonus Terms</yellow>"
+    click_to_toggle: "<gray>Click to toggle.</gray>"
+    every_x_terms_2: "<aqua>Every X Terms: <white>%every_x%</white></aqua>"
+    left_click_1: "<gray>Left click:</gray> <white>+1</white>"
+    right_click_1: "<gray>Right click:</gray> <white>-1</white>"
+    shift_left_5: "<gray>Shift left:</gray> <white>+5</white>"
+    shift_right_5: "<gray>Shift right:</gray> <white>-5</white>"
+    bonus_perks: "<light_purple>Bonus Perks: <white>%perks_per_bonus%</white></light_purple>"
+    normal_perks_per_term: "<dark_gray>Normal perks per term:</dark_gray> <white>%normal_perks%</white>"
+    back: "<gray><- Back</gray>"
+  governance_settings:
+    title: "<gradient:#ff0000:#ff7a00>Governance</gradient>"
+    bonus_terms: "<yellow>Bonus Terms</yellow>"
+    configure_bonus_term_cadence: "<gray>Configure bonus term cadence</gray>"
+    and_extra_perks: "<gray>and extra perks.</gray>"
+    label_off: "Off"
+    no_mayor: "No Mayor"
+    keep_mayor: "Keep Mayor"
+    mayor_step_down: "<yellow>Mayor step down:</yellow> <white>%mayor_stepdown_label%</white>"
+    allows_the_current_mayor_to_step_down: "<gray>Allows the current mayor to step down</gray>"
+    and_immediately_open_elections: "<gray>and immediately open elections.</gray>"
+    off_disabled: "<gray>OFF:</gray> <dark_gray>disabled</dark_gray>"
+    no_mayor_clear_mayor_perks: "<gray>NO_MAYOR:</gray> <dark_gray>clear mayor & perks</dark_gray>"
+    keep_mayor_keep_until_new_term: "<gray>KEEP_MAYOR:</gray> <dark_gray>keep until new term</dark_gray>"
+    click_to_cycle: "<dark_gray>Click to cycle.</dark_gray>"
+    left_next: "<gray>Left:</gray> <white>next</white>"
+    right_previous: "<gray>Right:</gray> <white>previous</white>"
+    seeded_random_stable_random: "<gray>SEEDED_RANDOM:</gray> stable random"
+    incumbent_if_tied_incumbent_wins: "<gray>INCUMBENT:</gray> if tied, incumbent wins"
+    earliest_application_earliest_apply_wins: "<gray>EARLIEST_APPLICATION:</gray> earliest apply wins"
+    alphabetical_a_z: "<gray>ALPHABETICAL:</gray> A-Z"
+    tie_policy: "<yellow>Tie policy:</yellow> <white>%value%</white>"
+    back: "<gray><- Back</gray>"
+  admin_debug:
+    title: "<gradient:#00c6ff:#0072ff>Maintenance</gradient>"
+    no_permission: "<red>No permission</red>"
+    you_do_not_have_access_to_maintenance: "<gray>You do not have access to maintenance tools.</gray>"
+    back: "<gray><- Back</gray>"
+    reload: "<yellow>Reload</yellow>"
+    reload_config_and_data_store: "<gray>Reload config and data store.</gray>"
+    refresh_offline_cache: "<yellow>Refresh Offline Cache</yellow>"
+    rebuilds_cached_offline_players: "<gray>Rebuilds cached offline players.</gray>"
+    reset_elections: "<red>Reset Elections</red>"
+    wipes_term_data_and_mayor: "<gray>Wipes term data and mayor.</gray>"
+    requires_confirmation: "<dark_gray>Requires confirmation.</dark_gray>"
+  admin_reset_election_confirm:
+    title: "<red>Confirm Reset</red>"
+    no_permission: "<red>No permission</red>"
+    you_do_not_have_permission_to_reset: "<gray>You do not have permission to reset elections.</gray>"
+    back: "<gray><- Back</gray>"
+    reset_elections: "<red>Reset Elections</red>"
+    this_will_wipe_all_term_data: "<gray>This will wipe all term data.</gray>"
+    no_mayor_will_be_active: "<gray>No mayor will be active.</gray>"
+    cancel: "<gray>Cancel</gray>"
+    go_back: "<dark_gray>Go back.</dark_gray>"
+    reset_term_data_now: "<gray>Reset term data now.</gray>"
+  admin_broadcast_settings:
+    title: "<gradient:#ff512f:#f09819>Election Broadcasts</gradient>"
+    election_lifecycle_broadcasts: "<yellow>Election Lifecycle Broadcasts</yellow>"
+    broadcasts_election_open_new_mayor_no_candidates: "<gray>Broadcasts:</gray> <white>Election Open + New Mayor + No Candidates</white>"
+    enabled: "<gray>Enabled:</gray> <white>%bc_enabled%</white>"
+    mode: "<gray>Mode:</gray> <white>%bc_mode%</white>"
+    left_click_toggle: "<gray>Left click:</gray> <white>Toggle</white>"
+    right_click_switch_chat_title_both: "<gray>Right click:</gray> <white>Switch CHAT/TITLE/BOTH</white>"
+    vote_activity_broadcast: "<yellow>Vote Activity Broadcast</yellow>"
+    event_player_votes: "<gray>Event:</gray> <white>Player votes</white>"
+    mode_2: "<gray>Mode:</gray> <white>%vote_mode%</white>"
+    click_cycle_disabled_chat_title_both: "<gray>Click:</gray> <white>Cycle DISABLED/CHAT/TITLE/BOTH</white>"
+    apply_activity_broadcast: "<yellow>Apply Activity Broadcast</yellow>"
+    event_player_applies: "<gray>Event:</gray> <white>Player applies</white>"
+    mode_3: "<gray>Mode:</gray> <white>%apply_mode%</white>"
+    back: "<gray><- Back</gray>"
+  admin_messaging:
+    title: "<gradient:#00c6ff:#0072ff>Messaging</gradient>"
+    no_permission: "<red>No permission</red>"
+    you_do_not_have_access_to_messaging: "<gray>You do not have access to messaging settings.</gray>"
+    back: "<gray><- Back</gray>"
+    chat_prompts: "<yellow>Chat Prompts</yellow>"
+    max_lengths_for_bio_and_request_fields: "<gray>Max lengths for bio and request fields.</gray>"
+    election_broadcasts: "<gold>Election Broadcasts</gold>"
+    toggle_election_announcements: "<gray>Toggle election announcements.</gray>"
+  admin_settings_chat_prompts:
+    title: "<gradient:#ff0000:#ff7a00>Settings: Chat Prompts</gradient>"
+    left_right_5: "<gray>Left/right:</gray> <white>+/-5</white>"
+    shift_25: "<gray>Shift:</gray> <white>+/-25</white>"
+    min_1_max_500: "<dark_gray>Min 1, max 500.</dark_gray>"
+    bio_max_length: "<yellow>Bio max length:</yellow> <white>%value%</white>"
+    used_for_candidate_bio_editing: "<gray>Used for candidate bio editing.</gray>"
+    request_title_max_length: "<yellow>Request title max length:</yellow> <white>%value%</white>"
+    used_for_custom_perk_request_titles: "<gray>Used for custom perk request titles.</gray>"
+    request_description_max_length: "<yellow>Request description max length:</yellow> <white>%value%</white>"
+    used_for_custom_perk_request_descriptions: "<gray>Used for custom perk request descriptions.</gray>"
+    back: "<gray><- Back</gray>"
+  admin_audit:
+    title: "<gradient:#7f00ff:#e100ff>📜 Audit Log</gradient>"
+    events: "<white>Events:</white> <gold>%value%</gold>"
+    term_filter: "<gray>Term filter:</gray> <white>%value%</white>"
+    actor_filter: "<gray>Actor filter:</gray> <white>%value%</white>"
+    action_filter: "<gray>Action filter:</gray> <white>%value%</white>"
+    newest_at_bottom_scroll_by_pages: "<dark_gray>Newest at bottom (scroll by pages).</dark_gray>"
+    prev: "<gray>⬅ Prev</gray>"
+    next: "<gray>Next ➡</gray>"
+    filter_term: "<white>Filter term</white>"
+    click_to_set_clear_term_filter: "<gray>Click to set/clear term filter.</gray>"
+    filter_term_number: "<white>Filter term (number)</white>"
+    filter_actor: "<white>Filter actor</white>"
+    partial_name_match: "<gray>Partial name match.</gray>"
+    filter_action: "<white>Filter action</white>"
+    partial_match_ex_request_config: "<gray>Partial match (ex: REQUEST, CONFIG).</gray>"
+    clear_filters: "<red>Clear filters</red>"
+    export: "<gold>Export</gold>"
+    writes_a_jsonl_export_file: "<gray>Writes a JSONL export file.</gray>"
+    refresh: "<gray>Refresh</gray>"
+    time: "<gray>Time:</gray> <white>%ts%</white>"
+    actor: "<gray>Actor:</gray> <white>%actor%</white>"
+    term: "<gray>Term:</gray> <white>#%term%</white>"
+    target: "<gray>Target:</gray> <white>%value%</white>"
+    more: "<dark_gray>... +%value% more</dark_gray>"
+    click_details_in_chat: "<gray>Click:</gray> <white>details in chat</white>"
+    time_2: "<gray>Time:</gray> <white>%value%</white>"
+    actor_uuid: "<gray>Actor UUID:</gray> <white>%value%</white>"
+    details: "<gray>Details:</gray>"
+  admin_health:
+    title: "<gradient:#1db954:#52d681>🩺 Health Check</gradient>"
+    economy: "<gray>Economy:</gray> <white>%value%</white>"
+    economy_unavailable: "<gray>Economy:</gray> <red>Unavailable</red>"
+    system_health: "<white>System health</white>"
+    ok: "<gray>OK:</gray> <green>%value%</green>"
+    warn: "<gray>Warn:</gray> <yellow>%value%</yellow>"
+    error: "<gray>Error:</gray> <red>%value%</red>"
+    click_entries_for_details: "<dark_gray>Click entries for details.</dark_gray>"
+    ok_2: "<green>OK</green> <white>%check%</white>"
+    warn_2: "<yellow>WARN</yellow> <white>%check%</white>"
+    error_2: "<red>ERROR</red> <white>%check%</white>"
+    fix: "<white>Fix:</white>"
+    click_print_full_to_console: "<gray>Click:</gray> <white>print full to console</white>"
+    copy_report: "<white>Copy report</white>"
+    prints_full_report_to_console: "<gray>Prints full report to console.</gray>"
+    refresh: "<gray>Refresh</gray>"
+  admin_monitoring:
+    title: "<gradient:#00c6ff:#0072ff>Monitoring</gradient>"
+    no_permission: "<red>No permission</red>"
+    you_do_not_have_access_to_monitoring: "<gray>You do not have access to monitoring tools.</gray>"
+    back: "<gray><- Back</gray>"
+    audit_log: "<white>Audit Log</white>"
+    review_and_export_admin_actions: "<gray>Review and export admin actions.</gray>"
+    health_check: "<green>Health Check</green>"
+    run_diagnostics_and_export_reports: "<gray>Run diagnostics and export reports.</gray>"
+  admin_perk_catalog:
+    title: "<gold>📦 Perk Catalog</gold>"
+    no_permission: "<red>No permission</red>"
+    you_do_not_have_permission_to_manage: "<gray>You do not have permission to manage the perk catalog.</gray>"
+    perk_catalog: "<gold>Perk Catalog</gold>"
+    manage_perk_sections_and_perks: "<gray>Manage perk sections and perks.</gray>"
+    left_click_toggle_section: "<dark_gray>Left click: toggle section</dark_gray>"
+    right_click_manage_perks: "<dark_gray>Right click: manage perks</dark_gray>"
+    no_perk_sections_configured: "<red>No perk sections configured</red>"
+    configure_perks_sections_in_config_yml: "<gray>Configure perks.sections in config.yml.</gray>"
+    value: "%name% <gray>(%state%)</gray>"
+    locked: "%name% <red>(LOCKED)</red>"
+    left_click_toggle_section_2: "<gray>Left click:</gray> <white>toggle section</white>"
+    right_click_manage_perks_2: "<gray>Right click:</gray> <white>manage perks</white>"
+    install_the_addon_to_enable: "<gray>Install the addon to enable.</gray>"
+    prev: "<gray>Prev</gray>"
+    next: "<gray>Next</gray>"
+  admin_perk_refresh:
+    title: "<gradient:#00ff88:#00b3ff>✨ Refresh Perk Effects</gradient>"
+    no_permission: "<red>No permission</red>"
+    you_do_not_have_permission_to_refresh: "<gray>You do not have permission to refresh perk effects.</gray>"
+    perk_refresh: "<green>Perk Refresh</green>"
+    click_a_player_head_to_refresh_their: "<gray>Click a player head to refresh their perk potion effects.</gray>"
+    only_affects_what_mayorsystem_applied: "<dark_gray>Only affects what MayorSystem applied.</dark_gray>"
+    click_refresh_perk_effects: "<gray>Click:</gray> <white>refresh perk effects</white>"
+    refresh_all_online: "<green>Refresh All Online</green>"
+    re_applies_active_perk_potion_effects: "<gray>Re-applies active perk potion effects</gray>"
+    for_every_online_player: "<gray>for every online player.</gray>"
+    search_player: "<aqua>Search Player</aqua>"
+    type_a_player_name_to_refresh: "<gray>Type a player name to refresh.</gray>"
+    player_must_be_online: "<dark_gray>(Player must be online.)</dark_gray>"
+    refresh_perks_for_player: "<aqua>Refresh perks for player</aqua>"
+    page: "<gray>Page</gray>"
+    online: "<dark_gray>%value% online</dark_gray>"
+    prev: "<yellow>⬅ Prev</yellow>"
+    next: "<yellow>Next ➡</yellow>"
+    no_online_players: "<red>No online players</red>"
+    nothing_to_refresh_right_now: "<gray>Nothing to refresh right now.</gray>"
+  admin_perk_requests:
+    title: "<gold>📚 Perk Requests</gold>"
+    no_permission: "<red>No permission</red>"
+    you_do_not_have_permission_to_review: "<gray>You do not have permission to review perk requests.</gray>"
+    how_this_works: "<gold>How this works</gold>"
+    left_click_approve: "<gray>Left click:</gray> <green>Approve</green>"
+    right_click_deny: "<gray>Right click:</gray> <red>Deny</red>"
+    commands_admin_perks_requests_approve_deny_id: "<dark_gray>Commands:</dark_gray> <gray>/%title_command% admin perks requests approve|deny (id)</gray>"
+    page: "<gray>Page:</gray> <white>%page%/%total_pages%</white>"
+    by: "<gray>By:</gray> <white>%cand_name%</white>"
+    left_click_approve_2: "<green>Left-click:</green> approve"
+    right_click_deny_2: "<red>Right-click:</red> deny"
+    prev: "<gray>Prev</gray>"
+    next: "<gray>Next</gray>"
+  admin_perk_section:
+    empty_reason: No perks configured for this section.
+    title: "<gold>📂 Section:</gold> <white>%section%</white>"
+    no_permission: "<red>No permission</red>"
+    you_do_not_have_permission_to_manage: "<gray>You do not have permission to manage the perk catalog.</gray>"
+    section_unavailable: "<red>Section unavailable</red>"
+    install_the_addon_to_enable: "<gray>Install the addon to enable.</gray>"
+    section_enabled: "<yellow>Section Enabled:</yellow> <white>%enabled%</white>"
+    toggle_this_entire_section: "<gray>Toggle this entire section.</gray>"
+    perk_limit: "<yellow>Perk limit:</yellow> <white>%limit_label%</white>"
+    max_perks_selectable_from_this_section: "<gray>Max perks selectable from this section.</gray>"
+    left_1: "<gray>Left:</gray> <white>+1</white>"
+    right_1: "<gray>Right:</gray> <white>-1</white>"
+    shift_left_5: "<gray>Shift-Left:</gray> <white>+5</white>"
+    shift_right_unlimited: "<gray>Shift-Right:</gray> <white>Unlimited</white>"
+    value: "%name% <gray>(%state%)</gray>"
+    click_to_toggle_this_perk: "<gray>Click to toggle this perk.</gray>"
+    no_perks_found: "<red>No perks found</red>"
+  admin_perks:
+    title: "<gradient:#f7971e:#ffd200>Perks Management</gradient>"
+    no_permission: "<red>No permission</red>"
+    you_do_not_have_access_to_perks: "<gray>You do not have access to perks tools.</gray>"
+    back: "<gray><- Back</gray>"
+    perk_catalog: "<gold>Perk Catalog</gold>"
+    enable_disable_sections_and_perks: "<gray>Enable/disable sections and perks.</gray>"
+    custom_requests: "<yellow>Custom Requests</yellow>"
+    approve_deny_custom_perk_requests: "<gray>Approve/deny custom perk requests.</gray>"
+    refresh_perks: "<green>Refresh Perks</green>"
+    re_apply_active_perk_effects: "<gray>Re-apply active perk effects.</gray>"
+  admin_settings_custom_requests:
+    title: "<gradient:#ff0000:#ff7a00>Settings: Custom Requests</gradient>"
+    disabled_requests_blocked: "<red>DISABLED</red> <gray>(requests blocked)</gray>"
+    none_any_candidate: "<green>NONE</green> <gray>(any candidate)</gray>"
+    elected_once_must_have_been_mayor_once: "<gold>ELECTED_ONCE</gold> <gray>(must have been mayor once)</gray>"
+    apply_requirements_must_meet_apply_requirements: "<aqua>APPLY_REQUIREMENTS</aqua> <gray>(must meet apply requirements)</gray>"
+    custom_perk_requests: "<yellow>Custom Perk Requests</yellow>"
+    condition: "<gray>Condition:</gray> %cond_readable%"
+    limit_per_term: "<gray>Limit per term:</gray> <white>%req_limit%</white>"
+    left_click_next_condition: "<gray>Left click:</gray> <white>Next condition</white>"
+    right_click_previous_condition: "<gray>Right click:</gray> <white>Previous condition</white>"
+    shift_left_right_adjust_limit: "<gray>Shift-left/right:</gray> <white>Adjust limit</white>"
+    back: "<gray><- Back</gray>"
+  admin_display:
+    title: "<gradient:#00c6ff:#3a7bd5>Display Controls</gradient>"
+    current: "<gray>Current:</gray> <white>%value%</white>"
+    election_open: "Election open"
+    election_closed: "Election closed"
+    target: "<gray>Target:</gray> <white>%value%</white> <dark_gray>(%state%)</dark_gray>"
+    active_fallback: "<gray>Active:</gray> <white>%value%</white> <dark_gray>(fallback)</dark_gray>"
+    switching_auto_swap_by_election_state: "<gray>SWITCHING:</gray> auto swap by election state."
+    individual_show_both_if_enabled: "<gray>INDIVIDUAL:</gray> show both (if enabled)."
+    click_to_toggle: "<dark_gray>Click to toggle.</dark_gray>"
+    requires_settings_permission: "<dark_gray>Requires settings permission.</dark_gray>"
+    display_mode: "<yellow>Display Mode</yellow>"
+    back: "<gray><- Back</gray>"
+    spawn_move_npc: "<yellow>Spawn/Move NPC</yellow>"
+    enabled: "<gray>Enabled:</gray> <white>%enabled%</white>"
+    backend: "<gray>Backend:</gray> <white>%backend%</white>"
+    spawn_or_move_the_mayor_npc_here: "<dark_gray>Spawn or move the Mayor NPC here.</dark_gray>"
+    update_npc: "<yellow>Update NPC</yellow>"
+    refresh_the_npc_skin_name: "<dark_gray>Refresh the NPC skin/name.</dark_gray>"
+    remove_npc: "<red>Remove NPC</red>"
+    despawn_the_mayor_npc: "<dark_gray>Despawn the Mayor NPC.</dark_gray>"
+    spawn_move_hologram: "<yellow>Spawn/Move Hologram</yellow>"
+    name: "<gray>Name:</gray> <white>%name%</white>"
+    spawn_or_move_the_leaderboard_hologram_here: "<dark_gray>Spawn or move the leaderboard hologram here.</dark_gray>"
+    update_hologram: "<yellow>Update Hologram</yellow>"
+    refresh_hologram_lines_now: "<dark_gray>Refresh hologram lines now.</dark_gray>"
+    remove_hologram: "<red>Remove Hologram</red>"
+    despawn_the_leaderboard_hologram: "<dark_gray>Despawn the leaderboard hologram.</dark_gray>"
+  admin:
+    title: "<gradient:#ff0000:#ff7a00>Admin Panel</gradient>"
+    settings: "<yellow>Settings</yellow>"
+    system_and_configuration: "<gray>System and configuration.</gray>"
+    elections: "<yellow>Elections</yellow>"
+    force_start_end_settings_and_overrides: "<gray>Force start/end, settings, and overrides.</gray>"
+    candidates: "<red>Candidates</red>"
+    manage_candidate_status_and_bans: "<gray>Manage candidate status and bans.</gray>"
+    perks: "<gold>Perks</gold>"
+    catalog_requests_and_refresh: "<gray>Catalog, requests, and refresh.</gray>"
+    monitoring: "<white>Monitoring</white>"
+    audit_logs_and_health_checks: "<gray>Audit logs and health checks.</gray>"
+    maintenance: "<gray>Maintenance</gray>"
+    reloads_and_admin_utilities: "<gray>Reloads and admin utilities.</gray>"
+    back: "<gray><- Back</gray>"
+  admin_settings_enable_options:
+    title: "<gradient:#ff0000:#ff7a00>Settings: Enable Options</gradient>"
+    enable_options: "<gold>Enable Options</gold>"
+    choose_what_the_disable_toggle_affects: "<gray>Choose what the disable toggle affects.</gray>"
+    included: "<green>Included</green>"
+    excluded: "<gray>Excluded</gray>"
+    when_disabled: "<gray>When disabled:</gray> %status%"
+    click_to_toggle: "<dark_gray>Click to toggle.</dark_gray>"
+    back: "<gray><- Back</gray>"
+  admin_settings_general:
+    title: "<gradient:#ff0000:#ff7a00>System Settings</gradient>"
+    plugin_enabled: "<yellow>Plugin Enabled:</yellow> <white>%value%</white>"
+    toggle_the_entire_system: "<gray>Toggle the entire system.</gray>"
+    disable_affects: "Disable affects:"
+    admin_settings_enable_options: "/%title_command% admin settings enable_options <option>"
+    pause_schedule: "<yellow>Pause Schedule:</yellow> <white>%value%</white>"
+    freeze_elections_term_timers: "<gray>Freeze elections/term timers.</gray>"
+    pause_affects: "Pause affects:"
+    admin_settings_pause_options: "/%title_command% admin settings pause_options <option>"
+    public_access: "<yellow>Public Access:</yellow> <white>%value%</white>"
+    toggle_player_access_staff_unaffected: "<gray>Toggle player access (staff unaffected).</gray>"
+    pause_options: "<yellow>Pause Options</yellow>"
+    configure_what_pause_affects: "<gray>Configure what pause affects.</gray>"
+    current: "Current:"
+    click_to_edit: "Click to edit"
+    enable_options: "<yellow>Enable Options</yellow>"
+    configure_what_disable_affects: "<gray>Configure what disable affects.</gray>"
+    back: "<gray><- Back</gray>"
+    label_none: "<dark_gray>(none)</dark_gray>"
+  admin_display_reward_target_remove_confirm:
+    title: "<red>Confirm Removal</red>"
+  admin_settings:
+    title: "<gradient:#ff0000:#ff7a00>Admin Settings</gradient>"
+    no_permission: "<red>No permission</red>"
+    you_do_not_have_permission_to_access: "<gray>You do not have permission to access admin settings.</gray>"
+    back: "<gray><- Back</gray>"
+    system: "<yellow>System</yellow>"
+    enable_disable_core_features: "<gray>Enable/disable core features.</gray>"
+    governance: "<yellow>Governance</yellow>"
+    tie_policy_stepdown_bonus_terms: "<gray>Tie policy, stepdown, bonus terms.</gray>"
+    term_schedule: "<yellow>Term & Schedule</yellow>"
+    term_length_vote_window_start_time: "<gray>Term length, vote window, start time.</gray>"
+    election_rules: "<yellow>Election Rules</yellow>"
+    vote_change_rules_and_stepdown_re_apply: "<gray>Vote change rules and stepdown re-apply.</gray>"
+    apply_requirements: "<yellow>Apply Requirements</yellow>"
+    playtime_requirements_and_application_cost: "<gray>Playtime requirements and application cost.</gray>"
+    custom_requests: "<yellow>Custom Requests</yellow>"
+    who_can_request_perks_and_how_many: "<gray>Who can request perks and how many per term.</gray>"
+    chat_prompts: "<yellow>Chat Prompts</yellow>"
+    max_lengths_for_bio_and_request_fields: "<gray>Max lengths for bio and request fields.</gray>"
+    election_broadcasts: "<yellow>Election Broadcasts</yellow>"
+    toggle_election_announcements: "<gray>Toggle election announcements.</gray>"
+    display_reward: "<yellow>Display Reward</yellow>"
+    manage_rank_and_tag_rewards: "<gray>Manage rank and tag rewards.</gray>"
+    perk_catalog: "<gold>Perk Catalog</gold>"
+    enable_disable_sections_and_perks: "<gray>Enable/disable sections and perks.</gray>"
+    display_holograms: "<yellow>Display & Holograms</yellow>"
+    npc_leaderboard_hologram_controls: "<gray>NPC + leaderboard hologram controls.</gray>"
+  admin_settings_pause_options:
+    title: "<gradient:#ff0000:#ff7a00>Settings: Pause Options</gradient>"
+    pause_options: "<gold>Pause Options</gold>"
+    choose_what_the_pause_toggle_affects: "<gray>Choose what the pause toggle affects.</gray>"
+    included: "<green>Included</green>"
+    excluded: "<gray>Excluded</gray>"
+    when_paused: "<gray>When paused:</gray> %status%"
+    click_to_toggle: "<dark_gray>Click to toggle.</dark_gray>"
+    back: "<gray><- Back</gray>"
+
+# Optional translations go in lang/fr.yml, lang/fr_ca.yml, etc. using the menus tree above.
+# Each group rotates zero-based slots in order, with the last moving to the first.
+# Example: main: [[20, 22]] swaps Vote and Apply. Use each slot only once per menu.
+layouts:
+  # Slots 0 to 26
+  admin_apply_ban_duration: []
+  admin_apply_ban_type: []
+  admin_bonus_term: []
+  admin_broadcast_settings: []
+  admin_debug: []
+  admin_display_reward_target_remove_confirm: []
+  admin_election_settings: []
+  admin_force_elect_confirm: []
+  admin_messaging: []
+  admin_monitoring: []
+  admin_perks: []
+  admin_reset_election_confirm: []
+  admin_settings_apply: []
+  admin_settings_chat_prompts: []
+  admin_settings_custom_requests: []
+  apply_confirm: []
+  confirm_remove_candidate: []
+  governance_settings: []
+  mayor_step_down_confirm: []
+  step_down_confirm: []
+  vote_confirm: []
+  # Slots 0 to 35
+  admin_display: []
+  admin_settings_enable_options: []
+  admin_settings_general: []
+  admin_settings_pause_options: []
+  admin_settings_term: []
+  candidate: []
+  candidate_perks_view: []
+  mayor_profile: []
+  status: []
+  # Slots 0 to 44
+  admin: []
+  admin_election: []
+  admin_fake_vote_adjust: []
+  admin_settings: []
+  main: []
+  # Slots 0 to 53
+  admin_apply_ban_search: []
+  admin_audit: []
+  admin_candidates: []
+  admin_display_reward: []
+  admin_display_reward_targets: []
+  admin_fake_votes: []
+  admin_force_elect: []
+  admin_force_elect_perks: []
+  admin_force_elect_sections: []
+  admin_health: []
+  admin_perk_catalog: []
+  admin_perk_refresh: []
+  admin_perk_requests: []
+  admin_perk_section: []
+  apply_perks: []
+  apply_sections: []
+  candidate_custom: []
+  candidate_perk_catalog: []
+  candidate_perk_section: []
+  election_ranking: []
+  vote: []
+  vote_perk_sort: []

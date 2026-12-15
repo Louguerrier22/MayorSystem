@@ -17,9 +17,9 @@ import org.bukkit.event.inventory.ClickType
 import org.bukkit.inventory.Inventory
 import org.bukkit.inventory.ItemStack
 
-class AdminSettingsMayorGroupMenu(plugin: MayorPlugin) : Menu(plugin) {
+class AdminSettingsMayorGroupMenu(plugin: MayorPlugin) : Menu(plugin, "admin_display_reward") {
 
-    override val title: Component = Component.empty()
+    override val title: Component get() = Component.empty()
     override val rows: Int = 6
 
     override fun titleFor(player: Player): Component = gc("menus.admin_display_reward.title")
@@ -380,8 +380,8 @@ class AdminDisplayRewardTargetsMenu(
     plugin: MayorPlugin,
     private val kind: DisplayRewardTargetKind,
     private val page: Int = 0
-) : Menu(plugin) {
-    override val title: Component = Component.empty()
+) : Menu(plugin, "admin_display_reward_targets") {
+    override val title: Component get() = Component.empty()
     override val rows: Int = 6
 
     override fun titleFor(player: Player): Component =
@@ -505,7 +505,9 @@ class AdminDisplayRewardTargetsMenu(
     private fun targetDisplayName(target: String): String =
         if (kind == DisplayRewardTargetKind.USERS) {
             val fallback = plugin.config.getString("admin.display_reward.target_user_names.$target")
-            runCatching { displayNamePlain(java.util.UUID.fromString(target), fallback).withoutUuidFallback() }.getOrDefault("Unknown player")
+            val unknown = g("menus.common.unknown_player")
+            runCatching { displayNamePlain(java.util.UUID.fromString(target), fallback).withoutUuidFallback(unknown) }
+                .getOrDefault(unknown)
         } else {
             target
         }
@@ -526,8 +528,8 @@ class AdminDisplayRewardTargetRemoveConfirmMenu(
     private val kind: DisplayRewardTargetKind,
     private val target: String,
     private val page: Int
-) : Menu(plugin) {
-    override val title: Component = mm.deserialize("<red>Confirm Removal</red>")
+) : Menu(plugin, "admin_display_reward_target_remove_confirm") {
+    override val title: Component get() = gc("menus.admin_display_reward_target_remove_confirm.title")
     override val rows: Int = 3
 
     override fun draw(player: Player, inv: Inventory) {
@@ -573,11 +575,13 @@ class AdminDisplayRewardTargetRemoveConfirmMenu(
     private fun targetDisplayName(): String =
         if (kind == DisplayRewardTargetKind.USERS) {
             val fallback = plugin.config.getString("admin.display_reward.target_user_names.$target")
-            runCatching { displayNamePlain(java.util.UUID.fromString(target), fallback).withoutUuidFallback() }.getOrDefault("Unknown player")
+            val unknown = g("menus.common.unknown_player")
+            runCatching { displayNamePlain(java.util.UUID.fromString(target), fallback).withoutUuidFallback(unknown) }
+                .getOrDefault(unknown)
         } else {
             target
         }
 }
 
-private fun String.withoutUuidFallback(): String =
-    takeUnless { runCatching { java.util.UUID.fromString(it.trim()) }.isSuccess } ?: "Unknown player"
+private fun String.withoutUuidFallback(unknown: String): String =
+    takeUnless { runCatching { java.util.UUID.fromString(it.trim()) }.isSuccess } ?: unknown

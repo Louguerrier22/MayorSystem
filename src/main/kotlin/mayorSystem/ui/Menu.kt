@@ -22,6 +22,7 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.UUID
+import java.util.Locale
 import java.lang.reflect.InvocationTargetException
 import java.lang.reflect.Method
 
@@ -37,31 +38,49 @@ enum class UiClickSound {
     NOT_ALLOWED
 }
 
-abstract class Menu(protected val plugin: MayorPlugin) {
+abstract class Menu @JvmOverloads constructor(protected val plugin: MayorPlugin, private val menuId: String = "") {
     protected val mm = DisplayTextParser.miniMessage()
 
     abstract val title: Component
     abstract val rows: Int
 
-    private val buttons = mutableMapOf<Int, Button>()
+    private var buttons = mutableMapOf<Int, Button>()
+    private var visibleButtons: Map<Int, Button> = emptyMap()
     private var currentViewer: UUID? = null
+    private var locale: Locale = Locale.ROOT
 
     private val clickSoundOverride = ThreadLocal<UiClickSound?>()
 
     protected open fun titleFor(player: Player): Component = title
 
     fun open(player: Player) {
-        // Menus are often re-opened (paging, sorting, refreshing). Never keep stale click handlers.
-        buttons.clear()
+        // A cancelled redraw must leave click bindings for the still-visible inventory intact.
+        buttons = mutableMapOf()
         currentViewer = player.uniqueId
+        locale = player.locale()
         val renderedTitle = DisplayTextParser.inventoryTitle(
             titleFor(player),
             bedrock = BedrockPlayerDetector.isBedrock(player)
         )
         val inv = Bukkit.createInventory(null, rows * 9, renderedTitle)
         draw(player, inv)
-        player.openInventory(inv)
+        applyLayout(inv)
+        player.openInventory(inv) ?: return
+        visibleButtons = buttons
         plugin.gui.track(inv, this, player.uniqueId)
+    }
+
+    private fun applyLayout(inv: Inventory) {
+        val slots = plugin.guiTexts.layout(menuId, inv.size)
+        if (slots.isEmpty()) return
+        // Capture both before moving anything so cycles also preserve empty and permission-hidden slots.
+        val items = slots.keys.associateWith { inv.getItem(it) }
+        val actions = buttons.toMap()
+        for ((from, to) in slots) {
+            inv.setItem(to, items[from])
+            val action = actions[from]
+            if (action == null) buttons.remove(to) else buttons[to] = action
+        }
     }
 
     private fun set(slot: Int, item: ItemStack, sound: UiClickSound, onClick: ClickAction? = null) {
@@ -118,7 +137,7 @@ abstract class Menu(protected val plugin: MayorPlugin) {
         set(slot, item) { p, _ -> onClick(p) }
     }
 
-    fun buttonAt(slot: Int): Button? = buttons[slot]
+    fun buttonAt(slot: Int): Button? = visibleButtons[slot]
 
     // ---------------------------------------------------------------------
     // UI sounds
@@ -248,13 +267,16 @@ abstract class Menu(protected val plugin: MayorPlugin) {
 
     protected fun themed(raw: String): String = plugin.settings.applyTitleTokens(raw)
     protected fun g(key: String, placeholders: Map<String, String> = emptyMap()): String =
-        plugin.guiTexts.get(key, placeholders)
+        plugin.guiTexts.get(key, placeholders, locale)
 
     protected fun gl(key: String, placeholders: Map<String, String> = emptyMap()): List<String> =
-        plugin.guiTexts.getList(key, placeholders)
+        plugin.guiTexts.getList(key, placeholders, locale)
 
     protected fun gc(key: String, placeholders: Map<String, String> = emptyMap()): Component =
         mm.deserialize(g(key, placeholders))
+
+    protected fun booleanLabel(value: Boolean): String =
+        g(if (value) "menus.common.enabled_true" else "menus.common.enabled_false")
 
     protected fun filler(name: Component = Component.empty()): ItemStack =
         ItemStack(Material.GRAY_STAINED_GLASS_PANE).apply {

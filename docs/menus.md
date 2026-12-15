@@ -26,4 +26,35 @@ Most server-owner setup can be done from in-game menus instead of editing files 
 - Messaging menus
 - NPC and hologram display menus
 
-Menu text and layout are configured in `gui.yml`.
+## Change button positions
+
+Edit the existing `layouts` section at the bottom of [gui.yml](examples/gui.yml). Each inventory has its own entry. Count slots from zero, left to right, nine per row. The main menu has slots 0–44. Status is at 4, Vote at 20, Apply at 22, Candidate at 24 and Staff at 40.
+
+To swap Vote with Apply and move Staff to the bottom right, change the `main` entry to match this example.
+
+```yaml
+layouts:
+  main: [[20, 22], [40, 44]]
+```
+
+The entire slot moves, including its click action. An empty slot or border pane moves back to the old position. A group such as `[20, 22, 24]` moves 20 to 22, 22 to 24 and 24 to 20. Use each slot only once per menu. Invalid groups or out-of-range slots leave that menu in its original layout and log a warning. Set `main: []` to reset it.
+
+Layouts apply to every page and language. They keep the inventory size, permission checks and available actions. A hidden button stays hidden. Anvil input slots stay fixed. No other menu plugin is required.
+
+## Translate menus
+
+Edit `menus` in `plugins/MayorSystem/gui.yml` to change the wording for everyone. For a second language, create a `lang` folder beside that file and save only the keys you want to override. Use lowercase filenames with underscores. For example, [fr.yml](examples/fr.yml) changes the main menu and admin panel for French clients.
+
+```yaml
+menus:
+  main:
+    title: "<gold>Accueil</gold>"
+    vote:
+      name: "<aqua>Voter</aqua>"
+    apply:
+      name: "<yellow>Se présenter</yellow>"
+```
+
+Each time a player opens a menu, MayorSystem reads their game language. For Canadian French, it looks up each key in `lang/fr_ca.yml`, then `lang/fr.yml`, then the server's `gui.yml`, then the bundled defaults. Missing translations keep all other customizations intact. A list replaces the whole list. Keep placeholders such as `%name%` and `%term%` in translated text. Language files only supply text. Keep layouts in `gui.yml`.
+
+Save the files as UTF-8, run `/mayor admin reload` and reopen the menu. MayorSystem reads up to 128 language files of at most 1 MiB each. It skips malformed language files and logs a warning. It never fills in or rewrites those files. Chat messages still use `messages.yml`, and perk names from the catalog still use `config.yml`.

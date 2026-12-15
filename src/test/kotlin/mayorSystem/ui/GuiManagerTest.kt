@@ -5,6 +5,7 @@ import io.mockk.mockk
 import io.mockk.mockkStatic
 import io.mockk.slot
 import io.mockk.unmockkStatic
+import io.mockk.verify
 import java.util.UUID
 import kotlin.test.Test
 import kotlin.test.assertFalse
@@ -13,11 +14,57 @@ import org.bukkit.Bukkit
 import org.bukkit.entity.Player
 import org.bukkit.event.inventory.ClickType
 import org.bukkit.event.inventory.InventoryClickEvent
+import org.bukkit.event.inventory.InventoryDragEvent
+import org.bukkit.event.inventory.DragType
 import org.bukkit.inventory.Inventory
 import org.bukkit.inventory.InventoryView
 import org.bukkit.scheduler.BukkitScheduler
 
 class GuiManagerTest {
+    @Test
+    fun `empty and hidden slots cannot move items or dispatch actions after layout changes`() {
+        val plugin = mockk<MayorPlugin>(relaxed = true)
+        every { plugin.name } returns "MayorSystem"
+        val player = mockk<Player>()
+        val viewer = UUID.randomUUID()
+        every { player.uniqueId } returns viewer
+        val menu = mockk<Menu>()
+        every { menu.buttonAt(20) } returns null
+        val view = mockk<InventoryView>()
+        val top = mockk<Inventory>()
+        every { top.size } returns 45
+        every { view.topInventory } returns top
+        mockkStatic(Bukkit::class)
+        try {
+            every { Bukkit.getPlayer(viewer) } returns null
+            val gui = GuiManager(plugin)
+            gui.track(top, menu, viewer)
+            for (type in ClickType.entries) {
+                val click = mockk<InventoryClickEvent>(relaxed = true)
+                every { click.view } returns view
+                every { click.whoClicked } returns player
+                every { click.rawSlot } returns 20
+                every { click.click } returns type
+                gui.onClick(click)
+                verify(exactly = 1) { click.isCancelled = true }
+            }
+            for (type in DragType.entries) {
+                for (slots in listOf(setOf(0), setOf(44, 45), setOf(45, 46))) {
+                    val drag = mockk<InventoryDragEvent>(relaxed = true)
+                    every { drag.view } returns view
+                    every { drag.type } returns type
+                    every { drag.rawSlots } returns slots
+                    gui.onDrag(drag)
+                    verify(exactly = if (slots.any { it < 45 }) 1 else 0) { drag.isCancelled = true }
+                }
+            }
+            verify(exactly = 0) { top.setItem(any(), any()) }
+            verify(exactly = 0) { plugin.server.scheduler.runTask(plugin, any<Runnable>()) }
+        } finally {
+            unmockkStatic(Bukkit::class)
+        }
+    }
+
     @Test
     fun `queued click is discarded when the player changes inventory`() {
         val plugin = mockk<MayorPlugin>(relaxed = true)
