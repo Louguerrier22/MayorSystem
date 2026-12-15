@@ -20,6 +20,8 @@ import java.time.OffsetDateTime
 import java.util.UUID
 import java.util.logging.Level
 
+internal class StoreUnavailable(message: String) : IllegalStateException(message)
+
 class MayorStore(private val plugin: MayorPlugin) {
 
     private val rawBackend: StoreBackend = selectBackend()
@@ -34,6 +36,8 @@ class MayorStore(private val plugin: MayorPlugin) {
     private val loadMutex = Mutex()
 
     val backendId: String = rawBackend.id
+
+    fun writeStats() = rawBackend.writeStats()
 
     private val closed by lazy {
         CompletableFuture.runAsync {
@@ -83,7 +87,7 @@ class MayorStore(private val plugin: MayorPlugin) {
             !rawBackend.healthy -> "needs reload"
             else -> "loading"
         }
-        throw IllegalStateException("MayorStore not ready (backend=$backendId, state=$state).")
+        throw StoreUnavailable("MayorStore not ready (backend=$backendId, state=$state).")
     }
 
     fun hasEverBeenMayor(uuid: UUID): Boolean = backend.hasEverBeenMayor(uuid)

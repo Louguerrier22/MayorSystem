@@ -17,7 +17,12 @@ internal object ElectionLoadBenchmark {
             withSyntheticElection(candidateCount) { store, election ->
                 election.verify(store)
                 measure(candidateCount, "voteCounts") { store.voteCounts(election.term) }
-                measure(candidateCount, "topCandidates(10, includeRemoved=false)") {
+                measure(candidateCount, "topCandidates(10) cache miss", before = {
+                    store.topCandidates(election.term + 1, election.rankingLimit, includeRemoved = false)
+                }) {
+                    store.topCandidates(election.term, election.rankingLimit, includeRemoved = false)
+                }
+                measure(candidateCount, "topCandidates(10) cached") {
                     store.topCandidates(election.term, election.rankingLimit, includeRemoved = false)
                 }
                 measure(candidateCount, "candidates(includeRemoved=false)") {
@@ -27,9 +32,13 @@ internal object ElectionLoadBenchmark {
         }
     }
 
-    private fun measure(candidateCount: Int, name: String, operation: () -> Any) {
-        repeat(warmups) { lastResult = operation() }
+    private fun measure(candidateCount: Int, name: String, before: () -> Unit = {}, operation: () -> Any) {
+        repeat(warmups) {
+            before()
+            lastResult = operation()
+        }
         val times = LongArray(samples) {
+            before()
             val start = System.nanoTime()
             val result = operation()
             val elapsed = System.nanoTime() - start

@@ -17,6 +17,7 @@ class RegistrationUncertain(cause: Throwable) : IllegalStateException("Registrat
 interface StoreBackend {
     val id: String
     val healthy: Boolean
+    fun writeStats(): StoreWriteStats
 
     fun hasEverBeenMayor(uuid: UUID): Boolean
 

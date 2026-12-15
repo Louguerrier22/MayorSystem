@@ -23,3 +23,9 @@ The candidate, selected perks and perk lock save together. Even with queued writ
 If the database cannot confirm a commit or a refund fails, check the server log for the player UUID, internal term index and amount. Compare the stored candidate and the economy provider's transaction history before adjusting the balance. A pending review blocks another charge for that player and term while the plugin stays loaded. The review flag is held in memory, so resolve it before restarting. A database connection with an unknown transaction outcome stops accepting writes until the store is reloaded.
 
 Vault and the election database have separate transactions. A server crash between a withdrawal and a save can still require manual reconciliation.
+
+## Queued writes
+
+When asynchronous writes are enabled and strict mode is off, MayorSystem retries SQLite busy or locked errors and MySQL deadlocks or lock timeouts up to twice. The queue keeps its original order. A rejected write or an uncertain commit is never replayed as a new application. If a background write still fails, the store stops accepting changes. Check the log, correct the storage issue and reload. Changes that were still queued may need to be entered again.
+
+The admin health report shows pending, successful and failed writes, retries, and the last and longest write times in microseconds. Times include waiting in the queue. The counters start over when the store reloads.

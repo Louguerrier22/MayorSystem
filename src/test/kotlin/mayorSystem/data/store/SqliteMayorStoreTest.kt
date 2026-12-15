@@ -44,6 +44,7 @@ class SqliteMayorStoreTest {
         store.shutdown()
         assertFailsWith<IllegalStateException> { store.setWinner(8, UUID.randomUUID(), "New") }
         assertNull(store.winner(8))
+        assertFailsWith<IllegalStateException> { store.load() }
     }
 
     @Test
@@ -74,6 +75,117 @@ class SqliteMayorStoreTest {
             release.countDown()
             worker.shutdown()
             store.shutdown()
+            folder.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `a temporary database lock retries the queued write before later writes`() {
+        val folder = createTempDirectory("mayor-lock-").toFile()
+        val plugin = mockPlugin(folder) {
+            set("data.store.sqlite.async_writes", true)
+            set("data.store.sqlite.strict", false)
+        }
+        val store = SqliteMayorStore(plugin)
+        val first = UUID.randomUUID()
+        val second = UUID.randomUUID()
+        try {
+            store.load()
+            val field = SqliteMayorStore::class.java.getDeclaredField("conn").apply { isAccessible = true }
+            val connection = field.get(store) as java.sql.Connection
+            val attempts = java.util.concurrent.atomic.AtomicInteger()
+            val submitted = CountDownLatch(1)
+            field.set(store, object : java.sql.Connection by connection {
+                override fun prepareStatement(sql: String): java.sql.PreparedStatement {
+                    if (attempts.incrementAndGet() == 1) {
+                        check(submitted.await(5, TimeUnit.SECONDS))
+                        throw java.sql.SQLException("busy", null, 5)
+                    }
+                    return connection.prepareStatement(sql)
+                }
+            })
+            store.setWinner(1, first, "First")
+            store.setWinner(1, second, "Second")
+            submitted.countDown()
+            store.shutdown()
+            val reopened = SqliteMayorStore(plugin)
+            try {
+                reopened.load()
+                assertEquals(second, reopened.winner(1))
+                assertEquals(3, attempts.get())
+                val stats = store.writeStats()
+                assertEquals(0, stats.pending)
+                assertEquals(2L, stats.completed)
+                assertEquals(1L, stats.retries)
+                assertEquals(0L, stats.failures)
+                assertTrue(stats.maxMicros >= stats.lastMicros)
+            } finally {
+                reopened.shutdown()
+            }
+        } finally {
+            store.shutdown()
+            folder.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `request commands do not share mutable lists with callers or cache readers`() = withStore { store ->
+        val id = store.addRequest(1, UUID.randomUUID(), "Title", "Request")
+        val commands = mutableListOf("first", "second")
+        store.setRequestCommands(1, id, commands, commands)
+        commands.clear()
+        val view = requireNotNull(store.requestById(1, id))
+        assertEquals(listOf("first", "second"), view.onStart)
+        (view.onStart as MutableList).clear()
+        (view.onEnd as MutableList).clear()
+        val fresh = requireNotNull(store.requestById(1, id))
+        assertEquals(listOf("first", "second"), fresh.onStart)
+        assertEquals(fresh.onStart, fresh.onEnd)
+    }
+
+    @Test
+    fun `rankings refresh on vote, adjustment, status, registration, term change and reset`() = withStore { store ->
+        val a = UUID.randomUUID()
+        val b = UUID.randomUUID()
+        val voter = UUID.randomUUID()
+        fun top() = store.topCandidates(3, 2, false).map { it.first.lastKnownName to it.second }
+        store.setCandidate(3, a, "Alice")
+        store.setCandidate(3, b, "Bob")
+        assertEquals("Alice" to 0, top().first())
+        store.vote(3, voter, b)
+        assertEquals("Bob" to 1, top().first())
+        store.vote(3, voter, a)
+        assertEquals("Alice" to 1, top().first())
+        store.setFakeVoteAdjustment(3, b, 2)
+        assertEquals("Bob" to 2, top().first())
+        store.setCandidateStatus(3, b, CandidateStatus.REMOVED)
+        assertEquals(listOf("Alice" to 1), top())
+        assertEquals(2, store.topCandidates(3, 2, true).size)
+        assertTrue(store.topCandidates(4, 2, false).isEmpty())
+        assertEquals(1, top().size)
+        store.registerCandidate(3, b, "Carol", emptySet(), RegistrationMode.FORCE)
+        assertEquals("Carol" to 2, top().first())
+        store.resetTermData()
+        assertTrue(top().isEmpty())
+    }
+
+    @Test
+    fun `loading persisted candidates replaces an empty ranking read before warmup`() {
+        val folder = createTempDirectory("mayor-ranking-").toFile()
+        val plugin = mockPlugin(folder)
+        val id = UUID.randomUUID()
+        val initial = SqliteMayorStore(plugin)
+        val restored = SqliteMayorStore(plugin)
+        try {
+            initial.load()
+            initial.setCandidate(4, id, "Alice")
+            initial.shutdown()
+            assertTrue(restored.topCandidates(4, 3, false).isEmpty())
+            restored.load()
+            assertEquals(id, restored.topCandidates(4, 3, false).single().first.uuid)
+        } finally {
+            initial.shutdown()
+            restored.shutdown()
             folder.deleteRecursively()
         }
     }

@@ -9,6 +9,7 @@ import mayorSystem.data.CandidateEntry
 import mayorSystem.data.CandidateStatus
 import mayorSystem.data.CustomPerkRequest
 import mayorSystem.data.RequestStatus
+import mayorSystem.util.LeaderboardLimits
 import java.sql.Connection
 import java.sql.PreparedStatement
 import java.time.Instant
@@ -68,14 +69,25 @@ sealed class JdbcMayorStore(
     private val applyBans = ConcurrentHashMap<UUID, ApplyBan>()
     private val everMayors: MutableSet<UUID> = ConcurrentHashMap.newKeySet()
 
+    private data class Ranking(
+        val term: Int,
+        val includeRemoved: Boolean,
+        val entries: List<Pair<CandidateEntry, Int>>
+    )
+
+    @Volatile
+    private var ranking: Ranking? = null
     private val initialized = AtomicBoolean(false)
+    private val writes = StoreWrites(id)
+    override fun writeStats() = writes.snapshot()
 
     protected abstract fun openDatabase()
     protected abstract fun closeDatabase()
     protected abstract fun withConnection(action: (Connection) -> Unit)
 
-    final override fun load() {
-        if (initialized.get()) return
+    final override fun load() = mutationLock.withLock {
+        check(!executor.isShutdown) { "Cannot reopen a closed store" }
+        if (initialized.get()) return@withLock
         openDatabase()
         initialized.set(true)
     }
@@ -196,7 +208,7 @@ sealed class JdbcMayorStore(
             RegistrationMode.FORCE -> Unit
         }
         val next = activeRecord(previous, uuid, name).copy(perksLocked = true, perks = perks.toMutableSet())
-        val persist = {
+        val persist = writes.track(queued = asyncWrites && !strictWrites) {
             writeLock.withLock {
                 check(healthy) { "Store needs a reload" }
                 var committed = false
@@ -218,7 +230,10 @@ sealed class JdbcMayorStore(
         } else {
             persist()
         }
-        stateLock.write { candidatesByTerm.computeIfAbsent(term) { ConcurrentHashMap() }[uuid] = next }
+        stateLock.write {
+            candidatesByTerm.computeIfAbsent(term) { ConcurrentHashMap() }[uuid] = next
+            ranking = null
+        }
     }
 
     override fun candidateBio(termIndex: Int, candidate: UUID): String = readState {
@@ -244,9 +259,10 @@ sealed class JdbcMayorStore(
         if (status == CandidateStatus.REMOVED) {
             removeVotesForCandidate(termIndex, uuid)
         }
+        val snapshot = rec.copy()
         enqueueWrite { c ->
             runInTransaction(c) {
-                upsertCandidateDb(c, termIndex, rec)
+                upsertCandidateDb(c, termIndex, snapshot)
                 if (status == CandidateStatus.REMOVED) {
                     c.prepareStatement("DELETE FROM votes WHERE term=? AND candidate_uuid=?").use {
                         it.setInt(1, termIndex)
@@ -263,9 +279,10 @@ sealed class JdbcMayorStore(
         rec.status = CandidateStatus.REMOVED
         rec.stepdown = true
         removeVotesForCandidate(termIndex, uuid)
+        val snapshot = rec.copy()
         enqueueWrite { c ->
             runInTransaction(c) {
-                upsertCandidateDb(c, termIndex, rec)
+                upsertCandidateDb(c, termIndex, snapshot)
                 c.prepareStatement("DELETE FROM votes WHERE term=? AND candidate_uuid=?").use {
                     it.setInt(1, termIndex)
                     it.setString(2, uuid.toString())
@@ -459,17 +476,22 @@ sealed class JdbcMayorStore(
     }
 
     override fun topCandidates(term: Int, limit: Int, includeRemoved: Boolean): List<Pair<CandidateEntry, Int>> = readState {
-        val votes = combinedVoteCounts(term)
-        val candidates = candidatesByTerm[term]?.values
-            ?.map { CandidateEntry(it.uuid, it.name, it.status) }
-            ?.filter { includeRemoved || it.status != CandidateStatus.REMOVED }
-            ?: emptyList()
+        val cached = ranking
+        if (cached != null && cached.term == term && cached.includeRemoved == includeRemoved &&
+            limit <= LeaderboardLimits.MAX_ENTRIES
+        ) return@readState cached.entries.take(limit)
 
-        candidates
-            .map { it to (votes[it.uuid] ?: 0) }
+        val votes = combinedVoteCounts(term)
+        val entries = candidatesByTerm[term]?.values.orEmpty()
+            .asSequence()
+            .filter { includeRemoved || it.status != CandidateStatus.REMOVED }
+            .map { CandidateEntry(it.uuid, it.name, it.status) to (votes[it.uuid] ?: 0) }
             .sortedWith(compareByDescending<Pair<CandidateEntry, Int>> { it.second }
                 .thenBy { it.first.lastKnownName.lowercase() })
-            .take(limit)
+            .take(maxOf(LeaderboardLimits.MAX_ENTRIES, limit))
+            .toList()
+        ranking = Ranking(term, includeRemoved, entries.take(LeaderboardLimits.MAX_ENTRIES))
+        entries.take(limit)
     }
 
     // ------------------------------------------------------------------------
@@ -537,7 +559,7 @@ sealed class JdbcMayorStore(
             onStart = emptyList(),
             onEnd = emptyList()
         )
-        requestsByTerm.computeIfAbsent(termIndex) { ConcurrentHashMap() }[id] = record
+        requestsByTerm.computeIfAbsent(termIndex) { ConcurrentHashMap() }[id] = record.copy()
         enqueueWrite { c ->
             c.prepareStatement(
                 "INSERT INTO requests(term,id,candidate_uuid,title,description,status,created_at,on_start,on_end) " +
@@ -602,14 +624,16 @@ sealed class JdbcMayorStore(
 
     override fun setRequestCommands(termIndex: Int, requestId: Int, onStart: List<String>, onEnd: List<String>) = writeState {
         val record = requestsByTerm[termIndex]?.get(requestId) ?: return@writeState
-        record.onStart = onStart
-        record.onEnd = onEnd
+        val startCommands = onStart.toList()
+        val endCommands = onEnd.toList()
+        record.onStart = startCommands
+        record.onEnd = endCommands
         enqueueWrite { c ->
             c.prepareStatement(
                 "UPDATE requests SET on_start=?, on_end=? WHERE term=? AND id=?"
             ).use {
-                it.setString(1, gson.toJson(onStart))
-                it.setString(2, gson.toJson(onEnd))
+                it.setString(1, gson.toJson(startCommands))
+                it.setString(2, gson.toJson(endCommands))
                 it.setInt(3, termIndex)
                 it.setInt(4, requestId)
                 it.executeUpdate()
@@ -759,7 +783,10 @@ sealed class JdbcMayorStore(
 
     private inline fun <T> writeState(block: () -> T): T = mutationLock.withLock {
         check(healthy && initialized.get()) { "Store is unavailable" }
-        stateLock.write { block() }
+        stateLock.write {
+            ranking = null
+            block()
+        }
     }
 
     override fun candidateEntry(termIndex: Int, uuid: UUID): CandidateEntry? {
@@ -770,23 +797,26 @@ sealed class JdbcMayorStore(
     }
 
     private fun enqueueWrite(action: (Connection) -> Unit) {
-        if (strictWrites || !asyncWrites) {
-            writeLock.withLock { withConnection(action) }
-            return
+        val queued = asyncWrites && !strictWrites
+        val write = writes.track(queued) {
+            writeLock.withLock {
+                check(healthy) { "Store needs a reload" }
+                withConnection(action)
+            }
         }
-        executor.submit {
-            runCatching {
-                writeLock.withLock {
-                    check(healthy) { "Store needs a reload" }
-                    withConnection(action)
-                }
-            }.onFailure { t ->
-                plugin.logger.severe("[MayorStore] Async $backendName write failed: ${t.message}")
+        if (!queued) return write()
+        executor.execute {
+            try {
+                write()
+            } catch (failure: Exception) {
+                healthy = false
+                plugin.logger.severe("[MayorStore] $backendName queued write failed (${failure.javaClass.simpleName}). Check storage and reload.")
             }
         }
     }
 
     protected fun loadAll(c: Connection) = stateLock.write {
+        ranking = null
         c.createStatement().use { st ->
             st.executeQuery("SELECT term, winner_uuid, winner_name FROM terms").use { rs ->
                 while (rs.next()) {
@@ -908,7 +938,8 @@ sealed class JdbcMayorStore(
         }
     }
 
-    private fun upsertFlags(termIndex: Int, flags: TermFlags) {
+    private fun upsertFlags(termIndex: Int, current: TermFlags) {
+        val flags = current.copy()
         enqueueWrite { c ->
             c.prepareStatement(flagsUpsert).use {
                 it.setInt(1, termIndex)
@@ -920,7 +951,8 @@ sealed class JdbcMayorStore(
     }
 
     private fun upsertCandidate(termIndex: Int, rec: CandidateRecord) {
-        enqueueWrite { c -> upsertCandidateDb(c, termIndex, rec) }
+        val snapshot = rec.copy()
+        enqueueWrite { c -> upsertCandidateDb(c, termIndex, snapshot) }
     }
 
     private fun uuidOrNull(raw: String?, source: String): UUID? {
@@ -1068,8 +1100,8 @@ sealed class JdbcMayorStore(
             description = description,
             status = status,
             createdAt = createdAt,
-            onStart = onStart,
-            onEnd = onEnd
+            onStart = onStart.toList(),
+            onEnd = onEnd.toList()
         )
     }
 }

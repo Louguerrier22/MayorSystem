@@ -1,6 +1,7 @@
 package mayorSystem.monitoring
 
 import mayorSystem.MayorPlugin
+import mayorSystem.data.StoreUnavailable
 import mayorSystem.rewards.DeluxeTagsIntegration
 import mayorSystem.rewards.DisplayRewardMode
 import mayorSystem.rewards.DisplayRewardSettings
@@ -34,14 +35,43 @@ class HealthService(private val plugin: MayorPlugin) {
     fun run(): List<HealthCheck> {
         val out = mutableListOf<HealthCheck>()
 
+        val store = plugin.store
+        var available = store.isReady()
+        fun collectChecks(check: () -> List<HealthCheck>) {
+            try {
+                out += check()
+            } catch (_: StoreUnavailable) {
+                available = false
+            }
+        }
+
         out += checkConfigBasics()
-        out += checkPerks()
+        collectChecks { checkPerks() }
         out += checkEconomy()
-        out += checkDisplayReward()
+        collectChecks { checkDisplayReward() }
         out += checkSkyblockStyleAddon()
         out += checkMayorNpc()
         out += checkLeaderboardHologram()
-        out += checkStoreSanity()
+        if (available) collectChecks { listOf(checkStoreSanity()) }
+        if (!available) {
+            out += error(
+                "store.unavailable", "Election storage is unavailable",
+                suggestion = "Check the server log and reload after resolving storage errors."
+            )
+        }
+        val writes = store.writeStats()
+        if (writes.pending > 0 || writes.completed > 0 || writes.failures > 0) {
+            val details = listOf(
+                "pending=${writes.pending}, completed=${writes.completed}",
+                "retries=${writes.retries}, failures=${writes.failures}",
+                "last=${writes.lastMicros} us, max=${writes.maxMicros} us (includes queue time)"
+            )
+            out += if (writes.failures > 0) {
+                warn("store.writes", "Database write failures recorded", details, "Check the server log before reloading.")
+            } else {
+                ok("store.writes", "Database writes", details)
+            }
+        }
 
         return out
     }

@@ -82,9 +82,7 @@ class HealthServiceTest {
         every { fixture.plugin.economy } returns economy
         every { economy.isAvailable() } returns false
         every { fixture.terms.isElectionOpen(any(), 1) } returns true
-        every { fixture.plugin.store } returns mockk {
-            every { candidates(1, includeRemoved = false) } returns emptyList()
-        }
+        every { fixture.plugin.store.candidates(1, includeRemoved = false) } returns emptyList()
 
         assertEquals(
             listOf(
@@ -245,7 +243,6 @@ class HealthServiceTest {
         }
         every { plugin.isReady() } returns true
         every { plugin.hasTermService() } returns true
-        every { plugin.store } returns mockk()
         every { plugin.store.winner(0) } returns mayor
         every { plugin.playerIdentities } returns mockk()
         every { plugin.playerIdentities.displayName(mayor) } returns "Current"
@@ -259,6 +256,38 @@ class HealthServiceTest {
         assertEquals(listOf("tracked=Former", "current_mayor=Current"), cleanup[0].details)
         assertEquals(listOf("Former"), cleanup[1].details)
         assertEquals(listOf("Failed configured tag for Unknown player"), cleanup[2].details)
+    }
+
+    @Test
+    fun `store health exposes queue time and counts without player or database details`() {
+        val fixture = Fixture()
+        fixture.config.set("perks.enabled", false)
+        every { fixture.plugin.store.writeStats() } returns mayorSystem.data.store.StoreWriteStats(2, 7, 1, 1, 500, 1000)
+        val check = fixture.run().single { it.id == "store.writes" }
+        assertEquals(WARN, check.severity)
+        assertEquals(listOf("pending=2, completed=7", "retries=1, failures=1", "last=500 us, max=1000 us (includes queue time)"), check.details)
+    }
+
+    @Test
+    fun `a failed store reports write failures without reading the disabled backend`() {
+        val fixture = Fixture()
+        fixture.config.set("perks.enabled", false)
+        every { fixture.plugin.store.isReady() } returns false
+        every { fixture.plugin.store.writeStats() } returns mayorSystem.data.store.StoreWriteStats(0, 1, 2, 1, 500, 1000)
+        val ids = fixture.run().map { it.id }
+        assertEquals("config.first_term_start", ids.first())
+        assertEquals(listOf("store.unavailable", "store.writes"), ids.takeLast(2))
+    }
+
+    @Test
+    fun `a write failure during diagnostics still reports the queue`() {
+        val fixture = Fixture()
+        fixture.config.set("perks.enabled", false)
+        every { fixture.terms.isElectionOpen(any(), 1) } returns true
+        every { fixture.plugin.store.isReady() } returnsMany listOf(true, false)
+        every { fixture.plugin.store.candidates(1, false) } throws mayorSystem.data.StoreUnavailable("Store unavailable")
+        every { fixture.plugin.store.writeStats() } returns mayorSystem.data.store.StoreWriteStats(0, 1, 2, 1, 500, 1000)
+        assertEquals(listOf("store.unavailable", "store.writes"), fixture.run().takeLast(2).map { it.id })
     }
 
     private class Fixture {
@@ -277,6 +306,9 @@ class HealthServiceTest {
             every { terms.isElectionOpen(any(), 1) } returns false
             every { plugin.config } returns config
             every { plugin.server } returns server
+            every { plugin.store } returns mockk()
+            every { plugin.store.isReady() } returns true
+            every { plugin.store.writeStats() } returns mayorSystem.data.store.StoreWriteStats(0, 0, 0, 0, 0, 0)
             every { plugin.termService } returns terms
             every { plugin.hasLeaderboardHologram() } returns false
         }
