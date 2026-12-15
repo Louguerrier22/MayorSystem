@@ -14,7 +14,6 @@ import org.bukkit.Bukkit
 import org.bukkit.entity.Player
 import org.incendo.cloud.paper.util.sender.PlayerSource
 import org.incendo.cloud.permission.Permission
-import org.incendo.cloud.parser.standard.IntegerParser.integerParser
 import org.incendo.cloud.parser.standard.StringParser.greedyStringParser
 import org.incendo.cloud.parser.standard.StringParser.stringParser
 import org.incendo.cloud.suggestion.SuggestionProvider
@@ -197,117 +196,19 @@ class ElectionsCommands(private val ctx: CommandContext) {
         )
 
         // Settings menu routes
-        ctx.registerMenuRoute(
-            literals = listOf("admin", "settings", "term_length"),
-            permission = Permission.of(Perms.ADMIN_SETTINGS_EDIT),
-            menuFactory = { AdminSettingsTermMenu(plugin) }
-        )
-        ctx.registerMenuRoute(
-            literals = listOf("admin", "settings", "vote_window"),
-            permission = Permission.of(Perms.ADMIN_SETTINGS_EDIT),
-            menuFactory = { AdminSettingsTermMenu(plugin) }
-        )
-        ctx.registerMenuRoute(
-            literals = listOf("admin", "settings", "first_term_start"),
-            permission = Permission.of(Perms.ADMIN_SETTINGS_EDIT),
-            menuFactory = { AdminSettingsTermMenu(plugin) }
-        )
-        ctx.registerMenuRoute(
-            literals = listOf("admin", "settings", "perks_per_term"),
-            permission = Permission.of(Perms.ADMIN_SETTINGS_EDIT),
-            menuFactory = { AdminSettingsTermMenu(plugin) }
-        )
-        ctx.registerMenuRoute(
-            literals = listOf("admin", "settings", "election_timing"),
-            permission = Permission.of(Perms.ADMIN_SETTINGS_EDIT),
-            menuFactory = { AdminSettingsTermMenu(plugin) }
-        )
-        ctx.registerMenuRoute(
-            literals = listOf("admin", "settings", "allow_vote_change"),
-            permission = Permission.of(Perms.ADMIN_SETTINGS_EDIT),
-            menuFactory = { AdminElectionSettingsMenu(plugin) }
-        )
-        ctx.registerMenuRoute(
-            literals = listOf("admin", "settings", "stepdown_reapply"),
-            permission = Permission.of(Perms.ADMIN_SETTINGS_EDIT),
-            menuFactory = { AdminElectionSettingsMenu(plugin) }
-        )
-        ctx.registerMenuRoute(
-            literals = listOf("admin", "settings", "election"),
-            permission = Permission.of(Perms.ADMIN_SETTINGS_EDIT),
-            menuFactory = { AdminElectionSettingsMenu(plugin) }
-        )
+        ctx.registerSettingsMenus(
+            "term_length", "vote_window", "first_term_start", "perks_per_term", "election_timing"
+        ) { AdminSettingsTermMenu(plugin) }
+        ctx.registerSettingsMenus(
+            "allow_vote_change", "stepdown_reapply", "election"
+        ) { AdminElectionSettingsMenu(plugin) }
 
         // Settings commands
-        cm.command(
-            ctx.rootCommandBuilder()
-                .literal("admin")
-                .literal("settings")
-                .literal("term_length")
-                .permission(Permission.of(Perms.ADMIN_SETTINGS_EDIT))
-                .senderType(PlayerSource::class.java)
-                .required("value", stringParser())
-                .handler { command ->
-                    val admin = command.sender().source()
-                    val raw = command.get<String>("value").trim().removeSurrounding("\"")
-                    val duration = runCatching { Duration.parse(raw) }.getOrNull()
-                    if (duration == null) {
-                        ctx.msg(admin, "admin.settings.duration_invalid", mapOf("example" to "P14D"))
-                        return@handler
-                    }
-                    plugin.scope.launch(plugin.mainDispatcher) {
-                        ctx.dispatch(
-                            admin,
-                            plugin.adminUseCases.settings.updateSettingsConfig(
-                                admin,
-                                "term.length",
-                                duration.toString(),
-                                "admin.settings.term_length_set",
-                                mapOf("value" to duration.toString())
-                            )
-                        )
-                    }
-                }
-        )
+        registerDurationSetting("term_length", "term.length", "admin.settings.term_length_set", "P14D")
+        registerDurationSetting("vote_window", "term.vote_window", "admin.settings.vote_window_set", "P3D")
 
         cm.command(
-            ctx.rootCommandBuilder()
-                .literal("admin")
-                .literal("settings")
-                .literal("vote_window")
-                .permission(Permission.of(Perms.ADMIN_SETTINGS_EDIT))
-                .senderType(PlayerSource::class.java)
-                .required("value", stringParser())
-                .handler { command ->
-                    val admin = command.sender().source()
-                    val raw = command.get<String>("value").trim().removeSurrounding("\"")
-                    val duration = runCatching { Duration.parse(raw) }.getOrNull()
-                    if (duration == null) {
-                        ctx.msg(admin, "admin.settings.duration_invalid", mapOf("example" to "P3D"))
-                        return@handler
-                    }
-                    plugin.scope.launch(plugin.mainDispatcher) {
-                        ctx.dispatch(
-                            admin,
-                            plugin.adminUseCases.settings.updateSettingsConfig(
-                                admin,
-                                "term.vote_window",
-                                duration.toString(),
-                                "admin.settings.vote_window_set",
-                                mapOf("value" to duration.toString())
-                            )
-                        )
-                    }
-                }
-        )
-
-        cm.command(
-            ctx.rootCommandBuilder()
-                .literal("admin")
-                .literal("settings")
-                .literal("first_term_start")
-                .permission(Permission.of(Perms.ADMIN_SETTINGS_EDIT))
-                .senderType(PlayerSource::class.java)
+            ctx.settingsCommand("first_term_start")
                 .required("value", greedyStringParser())
                 .handler { command ->
                     val admin = command.sender().source()
@@ -317,58 +218,20 @@ class ElectionsCommands(private val ctx: CommandContext) {
                         ctx.msg(admin, "admin.settings.datetime_invalid")
                         return@handler
                     }
-                    plugin.scope.launch(plugin.mainDispatcher) {
-                        ctx.dispatch(
-                            admin,
-                            plugin.adminUseCases.settings.updateSettingsConfig(
-                                admin,
-                                "term.first_term_start",
-                                dt.toString(),
-                                "admin.settings.first_term_start_set",
-                                mapOf("value" to dt.toString())
-                            )
-                        )
-                    }
+                    ctx.saveSetting(admin, "term.first_term_start", dt.toString(), "admin.settings.first_term_start_set")
                 }
         )
 
-        cm.command(
-            ctx.rootCommandBuilder()
-                .literal("admin")
-                .literal("settings")
-                .literal("perks_per_term")
-                .permission(Permission.of(Perms.ADMIN_SETTINGS_EDIT))
-                .senderType(PlayerSource::class.java)
-                .required("value", integerParser())
-                .handler { command ->
-                    val admin = command.sender().source()
-                    val rawValue = command.get<Int>("value")
-                    if (rawValue < 0) {
-                        ctx.msg(admin, "admin.settings.value_min_adjusted", mapOf("value" to rawValue.toString(), "adjusted" to "0"))
-                    }
-                    val value = rawValue.coerceAtLeast(0)
-                    plugin.scope.launch(plugin.mainDispatcher) {
-                        ctx.dispatch(
-                            admin,
-                            plugin.adminUseCases.settings.updateSettingsConfig(
-                                admin,
-                                "term.perks_per_term",
-                                value,
-                                "admin.settings.perks_per_term_set",
-                                mapOf("value" to value.toString())
-                            )
-                        )
-                    }
-                }
+        ctx.registerIntegerSetting(
+            "perks_per_term",
+            "term.perks_per_term",
+            "admin.settings.perks_per_term_set",
+            minimum = 0,
+            warnOnClamp = true
         )
 
         cm.command(
-            ctx.rootCommandBuilder()
-                .literal("admin")
-                .literal("settings")
-                .literal("election_timing")
-                .permission(Permission.of(Perms.ADMIN_SETTINGS_EDIT))
-                .senderType(PlayerSource::class.java)
+            ctx.settingsCommand("election_timing")
                 .required("value", stringParser(), electionTimingSuggestions)
                 .handler { command ->
                     val admin = command.sender().source()
@@ -383,76 +246,38 @@ class ElectionsCommands(private val ctx: CommandContext) {
                         return@handler
                     }
                     val value = if (after) "AFTER_TERM" else "WHILE_TERM"
-                    plugin.scope.launch(plugin.mainDispatcher) {
-                        ctx.dispatch(
-                            admin,
-                            plugin.adminUseCases.settings.updateSettingsConfig(
-                                admin,
-                                "term.election_after_term_end",
-                                after,
-                                "admin.settings.election_timing_set",
-                                mapOf("value" to value)
-                            )
-                        )
+                    ctx.saveSetting(admin, "term.election_after_term_end", after, "admin.settings.election_timing_set") {
+                        mapOf("value" to value)
                     }
                 }
         )
 
-        cm.command(
-            ctx.rootCommandBuilder()
-                .literal("admin")
-                .literal("settings")
-                .literal("allow_vote_change")
-                .permission(Permission.of(Perms.ADMIN_SETTINGS_EDIT))
-                .senderType(PlayerSource::class.java)
-                .required("value", stringParser())
-                .handler { command ->
-                    val admin = command.sender().source()
-                    val value = ctx.parseBool(command.get("value")) ?: run {
-                        ctx.msg(admin, "admin.settings.value_bool_invalid")
-                        return@handler
-                    }
-                    plugin.scope.launch(plugin.mainDispatcher) {
-                        ctx.dispatch(
-                            admin,
-                            plugin.adminUseCases.settings.updateSettingsConfig(
-                                admin,
-                                "election.allow_vote_change",
-                                value,
-                                "admin.settings.allow_vote_change_set",
-                                mapOf("value" to value.toString())
-                            )
-                        )
-                    }
-                }
+        ctx.registerBooleanSetting(
+            "allow_vote_change",
+            "election.allow_vote_change",
+            "admin.settings.allow_vote_change_set"
         )
 
-        cm.command(
-            ctx.rootCommandBuilder()
-                .literal("admin")
-                .literal("settings")
-                .literal("stepdown_reapply")
-                .permission(Permission.of(Perms.ADMIN_SETTINGS_EDIT))
-                .senderType(PlayerSource::class.java)
+        ctx.registerBooleanSetting(
+            "stepdown_reapply",
+            "election.stepdown.allow_reapply",
+            "admin.settings.stepdown_reapply_set"
+        )
+    }
+
+    private fun registerDurationSetting(name: String, path: String, successKey: String, example: String) {
+        ctx.cm.command(
+            ctx.settingsCommand(name)
                 .required("value", stringParser())
                 .handler { command ->
                     val admin = command.sender().source()
-                    val value = ctx.parseBool(command.get("value")) ?: run {
-                        ctx.msg(admin, "admin.settings.value_bool_invalid")
+                    val raw = command.get<String>("value").trim().removeSurrounding("\"")
+                    val duration = runCatching { Duration.parse(raw) }.getOrNull()
+                    if (duration == null) {
+                        ctx.msg(admin, "admin.settings.duration_invalid", mapOf("example" to example))
                         return@handler
                     }
-                    plugin.scope.launch(plugin.mainDispatcher) {
-                        ctx.dispatch(
-                            admin,
-                            plugin.adminUseCases.settings.updateSettingsConfig(
-                                admin,
-                                "election.stepdown.allow_reapply",
-                                value,
-                                "admin.settings.stepdown_reapply_set",
-                                mapOf("value" to value.toString())
-                            )
-                        )
-                    }
+                    ctx.saveSetting(admin, path, duration.toString(), successKey)
                 }
         )
     }

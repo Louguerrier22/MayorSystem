@@ -295,55 +295,19 @@ class PerksCommands(private val ctx: CommandContext) {
         )
 
         // Settings menu routes
-        ctx.registerMenuRoute(
-            literals = listOf("admin", "settings", "custom_limit"),
-            permission = Permission.of(Perms.ADMIN_SETTINGS_EDIT),
-            menuFactory = { AdminSettingsCustomRequestsMenu(plugin) }
-        )
-        ctx.registerMenuRoute(
-            literals = listOf("admin", "settings", "custom_condition"),
-            permission = Permission.of(Perms.ADMIN_SETTINGS_EDIT),
-            menuFactory = { AdminSettingsCustomRequestsMenu(plugin) }
-        )
+        ctx.registerSettingsMenus("custom_limit", "custom_condition") { AdminSettingsCustomRequestsMenu(plugin) }
 
         // Settings commands
-        cm.command(
-            ctx.rootCommandBuilder()
-                .literal("admin")
-                .literal("settings")
-                .literal("custom_limit")
-                .permission(Permission.of(Perms.ADMIN_SETTINGS_EDIT))
-                .senderType(PlayerSource::class.java)
-                .required("value", integerParser())
-                .handler { command ->
-                    val admin = command.sender().source()
-                    val rawValue = command.get<Int>("value")
-                    if (rawValue < 0) {
-                        ctx.msg(admin, "admin.settings.value_min_adjusted", mapOf("value" to rawValue.toString(), "adjusted" to "0"))
-                    }
-                    val value = rawValue.coerceAtLeast(0)
-                    plugin.scope.launch(plugin.mainDispatcher) {
-                        ctx.dispatch(
-                            admin,
-                            plugin.adminUseCases.settings.updateSettingsConfig(
-                                admin,
-                                "custom_requests.limit_per_term",
-                                value,
-                                "admin.settings.custom_limit_set",
-                                mapOf("value" to value.toString())
-                            )
-                        )
-                    }
-                }
+        ctx.registerIntegerSetting(
+            "custom_limit",
+            "custom_requests.limit_per_term",
+            "admin.settings.custom_limit_set",
+            minimum = 0,
+            warnOnClamp = true
         )
 
         cm.command(
-            ctx.rootCommandBuilder()
-                .literal("admin")
-                .literal("settings")
-                .literal("custom_condition")
-                .permission(Permission.of(Perms.ADMIN_SETTINGS_EDIT))
-                .senderType(PlayerSource::class.java)
+            ctx.settingsCommand("custom_condition")
                 .required("condition", stringParser(), customConditionSuggestions)
                 .handler { command ->
                     val admin = command.sender().source()
@@ -353,18 +317,7 @@ class PerksCommands(private val ctx: CommandContext) {
                         ctx.msg(admin, "admin.settings.custom_condition_invalid")
                         return@handler
                     }
-                    plugin.scope.launch(plugin.mainDispatcher) {
-                        ctx.dispatch(
-                            admin,
-                            plugin.adminUseCases.settings.updateSettingsConfig(
-                                admin,
-                                "custom_requests.request_condition",
-                                cond.name,
-                                "admin.settings.custom_condition_set",
-                                mapOf("value" to cond.name)
-                            )
-                        )
-                    }
+                    ctx.saveSetting(admin, "custom_requests.request_condition", cond.name, "admin.settings.custom_condition_set")
                 }
         )
     }

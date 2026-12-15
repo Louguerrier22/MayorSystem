@@ -80,17 +80,7 @@ class SystemCommands(private val ctx: CommandContext) {
         val cm = ctx.cm
 
         // /mayor admin -> admin panel
-        cm.command(
-            ctx.rootCommandBuilder()
-                .literal("admin")
-                .permission(adminRootPermission)
-                .handler { command ->
-                    val sender = command.sender().source()
-                    ctx.withPlayer(sender) { admin ->
-                        plugin.gui.open(admin, AdminMenu(plugin))
-                    }
-                }
-        )
+        ctx.registerMenuRoute(listOf("admin"), adminRootPermission, { AdminMenu(plugin) })
 
         // /mayor admin system -> system menu
         ctx.registerMenuRoute(
@@ -276,109 +266,39 @@ class SystemCommands(private val ctx: CommandContext) {
         )
 
         // Menu shortcuts
-        ctx.registerMenuRoute(
-            literals = listOf("admin", "settings", "enabled"),
-            permission = Permission.of(Perms.ADMIN_SETTINGS_EDIT),
-            menuFactory = { AdminSettingsGeneralMenu(plugin) }
-        )
-        ctx.registerMenuRoute(
-            literals = listOf("admin", "settings", "public_enabled"),
-            permission = Permission.of(Perms.ADMIN_SETTINGS_EDIT),
-            menuFactory = { AdminSettingsGeneralMenu(plugin) }
-        )
-        ctx.registerMenuRoute(
-            literals = listOf("admin", "settings", "pause_enabled"),
-            permission = Permission.of(Perms.ADMIN_SETTINGS_EDIT),
-            menuFactory = { AdminSettingsGeneralMenu(plugin) }
-        )
-        ctx.registerMenuRoute(
-            literals = listOf("admin", "settings", "mayor_group"),
-            permission = Permission.anyOf(
+        ctx.registerSettingsMenus("enabled", "public_enabled", "pause_enabled") { AdminSettingsGeneralMenu(plugin) }
+        ctx.registerSettingsMenus(
+            "mayor_group", "display_reward", permission = Permission.anyOf(
                 Permission.of(Perms.ADMIN_REWARD_VIEW),
                 Permission.of(Perms.ADMIN_REWARD_EDIT),
                 Permission.of(Perms.ADMIN_SETTINGS_EDIT)
-            ),
-            menuFactory = { AdminSettingsMayorGroupMenu(plugin) }
-        )
-        ctx.registerMenuRoute(
-            literals = listOf("admin", "settings", "display_reward"),
-            permission = Permission.anyOf(
-                Permission.of(Perms.ADMIN_REWARD_VIEW),
-                Permission.of(Perms.ADMIN_REWARD_EDIT),
-                Permission.of(Perms.ADMIN_SETTINGS_EDIT)
-            ),
-            menuFactory = { AdminSettingsMayorGroupMenu(plugin) }
-        )
+            )
+        ) { AdminSettingsMayorGroupMenu(plugin) }
         registerDisplayRewardCommands()
-        ctx.registerMenuRoute(
-            literals = listOf("admin", "settings", "enable_options"),
-            permission = Permission.of(Perms.ADMIN_SETTINGS_EDIT),
-            menuFactory = { AdminSettingsEnableOptionsMenu(plugin) }
-        )
-        ctx.registerMenuRoute(
-            literals = listOf("admin", "settings", "pause_options"),
-            permission = Permission.of(Perms.ADMIN_SETTINGS_EDIT),
-            menuFactory = { AdminSettingsPauseOptionsMenu(plugin) }
-        )
+        ctx.registerSettingsMenus("enable_options") { AdminSettingsEnableOptionsMenu(plugin) }
+        ctx.registerSettingsMenus("pause_options") { AdminSettingsPauseOptionsMenu(plugin) }
 
-        // Display (NPC + Hologram) menu
-        ctx.registerMenuRoute(
-            literals = listOf("admin", "settings", "display"),
-            permission = Permission.anyOf(
-                Permission.of(Perms.ADMIN_SETTINGS_EDIT),
-                Permission.of(Perms.ADMIN_NPC_MAYOR),
-                Permission.of(Perms.ADMIN_HOLOGRAM_LEADERBOARD)
-            ),
-            menuFactory = { AdminDisplayMenu(plugin) }
+        val displayPermission = Permission.anyOf(
+            Permission.of(Perms.ADMIN_SETTINGS_EDIT),
+            Permission.of(Perms.ADMIN_NPC_MAYOR),
+            Permission.of(Perms.ADMIN_HOLOGRAM_LEADERBOARD)
         )
-
+        ctx.registerSettingsMenus("display", permission = displayPermission) { AdminDisplayMenu(plugin) }
         ctx.registerMenuRoute(
             literals = listOf("admin", "display"),
-            permission = Permission.anyOf(
-                Permission.of(Perms.ADMIN_SETTINGS_EDIT),
-                Permission.of(Perms.ADMIN_NPC_MAYOR),
-                Permission.of(Perms.ADMIN_HOLOGRAM_LEADERBOARD)
-            ),
+            permission = displayPermission,
             menuFactory = { AdminDisplayMenu(plugin) }
         )
 
         // Settings commands
-        cm.command(
-            ctx.rootCommandBuilder()
-                .literal("admin")
-                .literal("settings")
-                .literal("enabled")
-                .permission(Permission.of(Perms.ADMIN_SETTINGS_EDIT))
-                .senderType(PlayerSource::class.java)
-                .required("value", stringParser())
-                .handler { command ->
-                    val admin = command.sender().source()
-                    val value = ctx.parseBool(command.get("value")) ?: run {
-                        ctx.msg(admin, "admin.settings.value_bool_invalid")
-                        return@handler
-                    }
-                    plugin.scope.launch(plugin.mainDispatcher) {
-                        ctx.dispatch(
-                            admin,
-                            plugin.adminUseCases.settings.updateSettingsConfig(
-                                admin,
-                                "enabled",
-                                value,
-                                "admin.settings.enabled_set",
-                                mapOf("value" to value.toString())
-                            )
-                        )
-                    }
-                }
+        ctx.registerBooleanSetting(
+            "enabled",
+            "enabled",
+            "admin.settings.enabled_set"
         )
 
         cm.command(
-            ctx.rootCommandBuilder()
-                .literal("admin")
-                .literal("settings")
-                .literal("public_enabled")
-                .permission(Permission.of(Perms.ADMIN_SETTINGS_EDIT))
-                .senderType(PlayerSource::class.java)
+            ctx.settingsCommand("public_enabled")
                 .required("value", stringParser())
                 .handler { command ->
                     val admin = command.sender().source()
@@ -390,62 +310,22 @@ class SystemCommands(private val ctx: CommandContext) {
                         ctx.msg(admin, "admin.system.master_off")
                         return@handler
                     }
-                    plugin.scope.launch(plugin.mainDispatcher) {
-                        ctx.dispatch(
-                            admin,
-                            plugin.adminUseCases.settings.updateSettingsConfig(
-                                admin,
-                                "public_enabled",
-                                value,
-                                "admin.settings.public_enabled_set",
-                                mapOf("value" to value.toString())
-                            )
-                        )
-                    }
+                    ctx.saveSetting(admin, "public_enabled", value, "admin.settings.public_enabled_set")
                 }
         )
 
-        cm.command(
-            ctx.rootCommandBuilder()
-                .literal("admin")
-                .literal("settings")
-                .literal("pause_enabled")
-                .permission(Permission.of(Perms.ADMIN_SETTINGS_EDIT))
-                .senderType(PlayerSource::class.java)
-                .required("value", stringParser())
-                .handler { command ->
-                    val admin = command.sender().source()
-                    val value = ctx.parseBool(command.get("value")) ?: run {
-                        ctx.msg(admin, "admin.settings.value_bool_invalid")
-                        return@handler
-                    }
-                    plugin.scope.launch(plugin.mainDispatcher) {
-                        ctx.dispatch(
-                            admin,
-                            plugin.adminUseCases.settings.updateSettingsConfig(
-                                admin,
-                                "pause.enabled",
-                                value,
-                                "admin.settings.pause_enabled_set",
-                                mapOf("value" to value.toString())
-                            )
-                        )
-                    }
-                }
+        ctx.registerBooleanSetting(
+            "pause_enabled",
+            "pause.enabled",
+            "admin.settings.pause_enabled_set"
         )
 
+        val rewardEditPermission = Permission.anyOf(
+            Permission.of(Perms.ADMIN_REWARD_EDIT),
+            Permission.of(Perms.ADMIN_SETTINGS_EDIT)
+        )
         cm.command(
-            ctx.rootCommandBuilder()
-                .literal("admin")
-                .literal("settings")
-                .literal("mayor_group_enabled")
-                .permission(
-                    Permission.anyOf(
-                        Permission.of(Perms.ADMIN_REWARD_EDIT),
-                        Permission.of(Perms.ADMIN_SETTINGS_EDIT)
-                    )
-                )
-                .senderType(PlayerSource::class.java)
+            ctx.settingsCommand("mayor_group_enabled", permission = rewardEditPermission)
                 .required("value", stringParser())
                 .handler { command ->
                     val admin = command.sender().source()
@@ -474,17 +354,7 @@ class SystemCommands(private val ctx: CommandContext) {
         )
 
         cm.command(
-            ctx.rootCommandBuilder()
-                .literal("admin")
-                .literal("settings")
-                .literal("mayor_group")
-                .permission(
-                    Permission.anyOf(
-                        Permission.of(Perms.ADMIN_REWARD_EDIT),
-                        Permission.of(Perms.ADMIN_SETTINGS_EDIT)
-                    )
-                )
-                .senderType(PlayerSource::class.java)
+            ctx.settingsCommand("mayor_group", permission = rewardEditPermission)
                 .required("value", stringParser())
                 .handler { command ->
                     val admin = command.sender().source()
@@ -513,48 +383,13 @@ class SystemCommands(private val ctx: CommandContext) {
                 }
         )
 
-        cm.command(
-            ctx.rootCommandBuilder()
-                .literal("admin")
-                .literal("settings")
-                .literal("enable_options")
-                .permission(Permission.of(Perms.ADMIN_SETTINGS_EDIT))
-                .senderType(PlayerSource::class.java)
-                .required("option", stringParser(), gateOptionSuggestions)
-                .handler { command ->
-                    val admin = command.sender().source()
-                    val raw = command.get<String>("option")
-                    val opt = SystemGateOption.parse(raw)
-                    if (opt == null) {
-                        ctx.msg(admin, "admin.settings.options_invalid", mapOf("options" to ctx.optionListString()))
-                        return@handler
-                    }
-                    val enabled = if (ctx.currentGateOptions("enable_options").contains(opt)) "DISABLED" else "ENABLED"
-                    val next = ctx.currentGateOptions("enable_options").toMutableSet().apply {
-                        if (contains(opt)) remove(opt) else add(opt)
-                    }.map { it.name }.sorted()
-                    plugin.scope.launch(plugin.mainDispatcher) {
-                        ctx.dispatch(
-                            admin,
-                            plugin.adminUseCases.settings.updateSettingsConfig(
-                                admin,
-                                "enable_options",
-                                next,
-                                "admin.settings.enable_options_set",
-                                mapOf("option" to opt.name, "state" to enabled)
-                            )
-                        )
-                    }
-                }
-        )
+        registerGateOptions("enable_options", "enable_options", "admin.settings.enable_options_set")
+        registerGateOptions("pause_options", "pause.options", "admin.settings.pause_options_set")
+    }
 
-        cm.command(
-            ctx.rootCommandBuilder()
-                .literal("admin")
-                .literal("settings")
-                .literal("pause_options")
-                .permission(Permission.of(Perms.ADMIN_SETTINGS_EDIT))
-                .senderType(PlayerSource::class.java)
+    private fun registerGateOptions(name: String, path: String, successKey: String) {
+        ctx.cm.command(
+            ctx.settingsCommand(name)
                 .required("option", stringParser(), gateOptionSuggestions)
                 .handler { command ->
                     val admin = command.sender().source()
@@ -564,21 +399,12 @@ class SystemCommands(private val ctx: CommandContext) {
                         ctx.msg(admin, "admin.settings.options_invalid", mapOf("options" to ctx.optionListString()))
                         return@handler
                     }
-                    val enabled = if (ctx.currentGateOptions("pause.options").contains(opt)) "DISABLED" else "ENABLED"
-                    val next = ctx.currentGateOptions("pause.options").toMutableSet().apply {
+                    val enabled = if (ctx.currentGateOptions(path).contains(opt)) "DISABLED" else "ENABLED"
+                    val next = ctx.currentGateOptions(path).toMutableSet().apply {
                         if (contains(opt)) remove(opt) else add(opt)
                     }.map { it.name }.sorted()
-                    plugin.scope.launch(plugin.mainDispatcher) {
-                        ctx.dispatch(
-                            admin,
-                            plugin.adminUseCases.settings.updateSettingsConfig(
-                                admin,
-                                "pause.options",
-                                next,
-                                "admin.settings.pause_options_set",
-                                mapOf("option" to opt.name, "state" to enabled)
-                            )
-                        )
+                    ctx.saveSetting(admin, path, next, successKey) {
+                        mapOf("option" to opt.name, "state" to enabled)
                     }
                 }
         )

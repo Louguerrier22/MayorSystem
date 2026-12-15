@@ -205,55 +205,19 @@ class CandidatesCommands(private val ctx: CommandContext) {
         )
 
         // Settings menu routes
-        ctx.registerMenuRoute(
-            literals = listOf("admin", "settings", "apply_cost"),
-            permission = Permission.of(Perms.ADMIN_SETTINGS_EDIT),
-            menuFactory = { AdminSettingsApplyMenu(plugin) }
-        )
-        ctx.registerMenuRoute(
-            literals = listOf("admin", "settings", "playtime_minutes"),
-            permission = Permission.of(Perms.ADMIN_SETTINGS_EDIT),
-            menuFactory = { AdminSettingsApplyMenu(plugin) }
-        )
+        ctx.registerSettingsMenus("apply_cost", "playtime_minutes") { AdminSettingsApplyMenu(plugin) }
 
         // Settings commands
-        cm.command(
-            ctx.rootCommandBuilder()
-                .literal("admin")
-                .literal("settings")
-                .literal("playtime_minutes")
-                .permission(Permission.of(Perms.ADMIN_SETTINGS_EDIT))
-                .senderType(PlayerSource::class.java)
-                .required("value", integerParser())
-                .handler { command ->
-                    val admin = command.sender().source()
-                    val rawValue = command.get<Int>("value")
-                    if (rawValue < 0) {
-                        ctx.msg(admin, "admin.settings.value_min_adjusted", mapOf("value" to rawValue.toString(), "adjusted" to "0"))
-                    }
-                    val value = rawValue.coerceAtLeast(0)
-                    plugin.scope.launch(plugin.mainDispatcher) {
-                        ctx.dispatch(
-                            admin,
-                            plugin.adminUseCases.settings.updateSettingsConfig(
-                                admin,
-                                "apply.playtime_minutes",
-                                value,
-                                "admin.settings.playtime_set",
-                                mapOf("value" to value.toString())
-                            )
-                        )
-                    }
-                }
+        ctx.registerIntegerSetting(
+            "playtime_minutes",
+            "apply.playtime_minutes",
+            "admin.settings.playtime_set",
+            minimum = 0,
+            warnOnClamp = true
         )
 
         cm.command(
-            ctx.rootCommandBuilder()
-                .literal("admin")
-                .literal("settings")
-                .literal("apply_cost")
-                .permission(Permission.of(Perms.ADMIN_SETTINGS_EDIT))
-                .senderType(PlayerSource::class.java)
+            ctx.settingsCommand("apply_cost")
                 .required("value", stringParser())
                 .handler { command ->
                     val admin = command.sender().source()
@@ -263,17 +227,8 @@ class CandidatesCommands(private val ctx: CommandContext) {
                         ctx.msg(admin, "admin.settings.apply_cost_invalid")
                         return@handler
                     }
-                    plugin.scope.launch(plugin.mainDispatcher) {
-                        ctx.dispatch(
-                            admin,
-                            plugin.adminUseCases.settings.updateSettingsConfig(
-                                admin,
-                                "apply.cost",
-                                value,
-                                "admin.settings.apply_cost_set",
-                                mapOf("value" to BigDecimal.valueOf(value).stripTrailingZeros().toPlainString())
-                            )
-                        )
+                    ctx.saveSetting(admin, "apply.cost", value, "admin.settings.apply_cost_set") {
+                        mapOf("value" to BigDecimal.valueOf(value).stripTrailingZeros().toPlainString())
                     }
                 }
         )

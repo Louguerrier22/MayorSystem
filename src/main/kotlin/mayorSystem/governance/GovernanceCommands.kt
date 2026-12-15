@@ -6,12 +6,9 @@ import mayorSystem.config.TiePolicy
 import mayorSystem.governance.ui.GovernanceSettingsMenu
 import mayorSystem.security.Perms
 import org.bukkit.entity.Player
-import org.incendo.cloud.paper.util.sender.PlayerSource
 import org.incendo.cloud.permission.Permission
-import org.incendo.cloud.parser.standard.IntegerParser.integerParser
 import org.incendo.cloud.parser.standard.StringParser.stringParser
 import org.incendo.cloud.suggestion.SuggestionProvider
-import kotlinx.coroutines.launch
 
 class GovernanceCommands(private val ctx: CommandContext) {
     private val tiePolicySuggestions = SuggestionProvider.suggestingStrings<org.incendo.cloud.paper.util.sender.Source>(
@@ -43,95 +40,32 @@ class GovernanceCommands(private val ctx: CommandContext) {
         )
 
         // Bonus term settings
-        cm.command(
-            ctx.rootCommandBuilder()
-                .literal("admin")
-                .literal("settings")
-                .literal("bonus_enabled")
-                .permission(governancePerm)
-                .senderType(PlayerSource::class.java)
-                .required("value", stringParser())
-                .handler { command ->
-                    val admin: Player = command.sender().source()
-                    val value = ctx.parseBool(command.get("value")) ?: run {
-                        ctx.msg(admin, "admin.settings.value_bool_invalid")
-                        return@handler
-                    }
-                    plugin.scope.launch(plugin.mainDispatcher) {
-                        ctx.dispatch(
-                            admin,
-                            plugin.adminUseCases.settings.updateSettingsConfig(
-                                admin,
-                                "term.bonus_term.enabled",
-                                value,
-                                "admin.settings.bonus_enabled_set",
-                                mapOf("value" to value.toString())
-                            )
-                        )
-                    }
-                }
+        ctx.registerBooleanSetting(
+            "bonus_enabled",
+            "term.bonus_term.enabled",
+            "admin.settings.bonus_enabled_set",
+            permission = governancePerm
         )
 
-        cm.command(
-            ctx.rootCommandBuilder()
-                .literal("admin")
-                .literal("settings")
-                .literal("bonus_every")
-                .permission(governancePerm)
-                .senderType(PlayerSource::class.java)
-                .required("value", integerParser())
-                .handler { command ->
-                    val admin: Player = command.sender().source()
-                    val value = command.get<Int>("value").coerceAtLeast(1)
-                    plugin.scope.launch(plugin.mainDispatcher) {
-                        ctx.dispatch(
-                            admin,
-                            plugin.adminUseCases.settings.updateSettingsConfig(
-                                admin,
-                                "term.bonus_term.every_x_terms",
-                                value,
-                                "admin.settings.bonus_every_set",
-                                mapOf("value" to value.toString())
-                            )
-                        )
-                    }
-                }
+        ctx.registerIntegerSetting(
+            "bonus_every",
+            "term.bonus_term.every_x_terms",
+            "admin.settings.bonus_every_set",
+            minimum = 1,
+            permission = governancePerm
         )
 
-        cm.command(
-            ctx.rootCommandBuilder()
-                .literal("admin")
-                .literal("settings")
-                .literal("bonus_perks")
-                .permission(governancePerm)
-                .senderType(PlayerSource::class.java)
-                .required("value", integerParser())
-                .handler { command ->
-                    val admin: Player = command.sender().source()
-                    val value = command.get<Int>("value").coerceAtLeast(1)
-                    plugin.scope.launch(plugin.mainDispatcher) {
-                        ctx.dispatch(
-                            admin,
-                            plugin.adminUseCases.settings.updateSettingsConfig(
-                                admin,
-                                "term.bonus_term.perks_per_bonus_term",
-                                value,
-                                "admin.settings.bonus_perks_set",
-                                mapOf("value" to value.toString())
-                            )
-                        )
-                    }
-                }
+        ctx.registerIntegerSetting(
+            "bonus_perks",
+            "term.bonus_term.perks_per_bonus_term",
+            "admin.settings.bonus_perks_set",
+            minimum = 1,
+            permission = governancePerm
         )
 
         // Tie policy
         cm.command(
-            ctx.rootCommandBuilder()
-                .literal("admin")
-                .literal("settings")
-                .literal("tie_policy")
-                .permission(governancePerm)
-                .senderType(PlayerSource::class.java)
+            ctx.settingsCommand("tie_policy", permission = governancePerm)
                 .required("policy", stringParser(), tiePolicySuggestions)
                 .handler { command ->
                     val admin: Player = command.sender().source()
@@ -141,29 +75,13 @@ class GovernanceCommands(private val ctx: CommandContext) {
                         ctx.msg(admin, "admin.settings.tie_policy_invalid")
                         return@handler
                     }
-                    plugin.scope.launch(plugin.mainDispatcher) {
-                        ctx.dispatch(
-                            admin,
-                            plugin.adminUseCases.settings.updateSettingsConfig(
-                                admin,
-                                "election.tie_policy",
-                                policy.name,
-                                "admin.settings.tie_policy_set",
-                                mapOf("value" to policy.name)
-                            )
-                        )
-                    }
+                    ctx.saveSetting(admin, "election.tie_policy", policy.name, "admin.settings.tie_policy_set")
                 }
         )
 
         // Mayor stepdown policy
         cm.command(
-            ctx.rootCommandBuilder()
-                .literal("admin")
-                .literal("settings")
-                .literal("mayor_stepdown")
-                .permission(governancePerm)
-                .senderType(PlayerSource::class.java)
+            ctx.settingsCommand("mayor_stepdown", permission = governancePerm)
                 .required("policy", stringParser(), mayorStepdownSuggestions)
                 .handler { command ->
                     val admin: Player = command.sender().source()
@@ -173,18 +91,7 @@ class GovernanceCommands(private val ctx: CommandContext) {
                         ctx.msg(admin, "admin.settings.mayor_stepdown_invalid")
                         return@handler
                     }
-                    plugin.scope.launch(plugin.mainDispatcher) {
-                        ctx.dispatch(
-                            admin,
-                            plugin.adminUseCases.settings.updateSettingsConfig(
-                                admin,
-                                "election.mayor_stepdown",
-                                policy.name,
-                                "admin.settings.mayor_stepdown_set",
-                                mapOf("value" to policy.name)
-                            )
-                        )
-                    }
+                    ctx.saveSetting(admin, "election.mayor_stepdown", policy.name, "admin.settings.mayor_stepdown_set")
                 }
         )
     }

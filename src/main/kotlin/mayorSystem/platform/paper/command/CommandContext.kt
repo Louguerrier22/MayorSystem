@@ -1,5 +1,6 @@
 package mayorSystem.platform.paper.command
 
+import kotlinx.coroutines.launch
 import mayorSystem.MayorPlugin
 import mayorSystem.config.SystemGateOption
 import mayorSystem.security.Perms
@@ -13,7 +14,10 @@ import org.bukkit.event.Listener
 import org.bukkit.event.player.PlayerQuitEvent
 import org.incendo.cloud.Command
 import org.incendo.cloud.paper.PaperCommandManager
+import org.incendo.cloud.paper.util.sender.PlayerSource
 import org.incendo.cloud.paper.util.sender.Source
+import org.incendo.cloud.parser.standard.IntegerParser.integerParser
+import org.incendo.cloud.parser.standard.StringParser.stringParser
 import org.incendo.cloud.permission.Permission
 import java.time.Duration
 import java.util.UUID
@@ -76,21 +80,92 @@ class CommandContext(
         cm.command(
             builder
                 .permission(permission)
-                .handler { ctx ->
-                    val sender = ctx.sender().source()
-                    val player = sender as? Player
-                    if (player == null) {
-                        msg(sender, "errors.player_only")
-                        return@handler
+                .handler { command ->
+                    withPlayer(command.sender().source()) { player ->
+                        if (requirePublicAccess && !checkPublicAccess(player)) return@withPlayer
+                        if (cooldownKey != null && cooldown != null && checkCooldown(player, cooldownKey, cooldown)) {
+                            return@withPlayer
+                        }
+                        plugin.gui.open(player, menuFactory(player))
                     }
-                    if (!requireReady(player)) return@handler
-                    if (requirePublicAccess && !checkPublicAccess(player)) return@handler
-                    if (cooldownKey != null && cooldown != null && checkCooldown(player, cooldownKey, cooldown)) {
-                        return@handler
-                    }
-                    plugin.gui.open(player, menuFactory(player))
                 }
         )
+    }
+
+    internal fun registerSettingsMenus(
+        vararg names: String,
+        permission: Permission = Permission.of(Perms.ADMIN_SETTINGS_EDIT),
+        menuFactory: (Player) -> Menu
+    ) {
+        for (name in names) {
+            registerMenuRoute(listOf("admin", "settings", name), permission, menuFactory)
+        }
+    }
+
+    internal fun settingsCommand(
+        vararg literals: String,
+        permission: Permission = Permission.of(Perms.ADMIN_SETTINGS_EDIT)
+    ): Command.Builder<PlayerSource> {
+        var builder = rootCommandBuilder().literal("admin").literal("settings")
+        for (literal in literals) {
+            builder = builder.literal(literal)
+        }
+        return builder.permission(permission).senderType(PlayerSource::class.java)
+    }
+
+    internal fun registerBooleanSetting(
+        name: String,
+        path: String,
+        successKey: String,
+        permission: Permission = Permission.of(Perms.ADMIN_SETTINGS_EDIT)
+    ) {
+        cm.command(
+            settingsCommand(name, permission = permission)
+                .required("value", stringParser())
+                .handler { command ->
+                    val admin = command.sender().source()
+                    val value = parseBool(command.get("value")) ?: run {
+                        msg(admin, "admin.settings.value_bool_invalid")
+                        return@handler
+                    }
+                    saveSetting(admin, path, value, successKey)
+                }
+        )
+    }
+
+    internal fun registerIntegerSetting(
+        name: String,
+        path: String,
+        successKey: String,
+        minimum: Int,
+        warnOnClamp: Boolean = false,
+        permission: Permission = Permission.of(Perms.ADMIN_SETTINGS_EDIT)
+    ) {
+        cm.command(
+            settingsCommand(name, permission = permission)
+                .required("value", integerParser())
+                .handler { command ->
+                    val admin = command.sender().source()
+                    val input = command.get<Int>("value")
+                    val value = input.coerceAtLeast(minimum)
+                    if (warnOnClamp && input != value) {
+                        msg(admin, "admin.settings.value_min_adjusted", mapOf("value" to input.toString(), "adjusted" to value.toString()))
+                    }
+                    saveSetting(admin, path, value, successKey)
+                }
+        )
+    }
+
+    internal fun saveSetting(
+        admin: Player,
+        path: String,
+        value: Any,
+        successKey: String,
+        placeholders: () -> Map<String, String> = { mapOf("value" to value.toString()) }
+    ) {
+        plugin.scope.launch(plugin.mainDispatcher) {
+            dispatch(admin, plugin.adminUseCases.settings.updateSettingsConfig(admin, path, value, successKey, placeholders()))
+        }
     }
 
     fun checkPublicAccess(player: Player): Boolean {

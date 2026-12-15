@@ -1,0 +1,215 @@
+package mayorSystem.platform.paper.command
+
+import io.mockk.coEvery
+import io.mockk.coVerify
+import io.mockk.coVerifyOrder
+import io.mockk.every
+import io.mockk.mockk
+import io.mockk.mockkStatic
+import io.mockk.unmockkStatic
+import io.mockk.verify
+import io.mockk.verifyOrder
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import mayorSystem.MayorPlugin
+import mayorSystem.application.usecase.AdminSettingsCommandActions
+import mayorSystem.candidates.CandidatesCommands
+import mayorSystem.config.Messages
+import mayorSystem.elections.ElectionsCommands
+import mayorSystem.elections.ui.AdminSettingsTermMenu
+import mayorSystem.governance.GovernanceCommands
+import mayorSystem.messaging.MessagingCommands
+import mayorSystem.perks.PerksCommands
+import mayorSystem.security.Perms
+import mayorSystem.service.ActionResult
+import mayorSystem.system.SystemCommands
+import mayorSystem.ui.GuiManager
+import mayorSystem.util.PaperMainDispatcher
+import org.bukkit.Bukkit
+import org.bukkit.Server
+import org.bukkit.command.ConsoleCommandSender
+import org.bukkit.entity.Player
+import org.bukkit.plugin.PluginManager
+import org.incendo.cloud.Command
+import org.incendo.cloud.context.CommandContext as CloudContext
+import org.incendo.cloud.context.CommandInput
+import org.incendo.cloud.meta.CommandMeta
+import org.incendo.cloud.paper.PaperCommandManager
+import org.incendo.cloud.paper.util.sender.PlayerSource
+import org.incendo.cloud.paper.util.sender.Source
+import org.incendo.cloud.parser.standard.IntegerParser
+import org.incendo.cloud.parser.standard.StringParser
+import org.incendo.cloud.permission.Permission
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertIs
+import kotlin.test.assertTrue
+
+class AdminSettingsCommandsTest {
+    private val plugin = mockk<MayorPlugin>()
+    private val manager = mockk<PaperCommandManager<Source>>()
+    private val player = mockk<Player>()
+    private val source = mockk<PlayerSource>()
+    private val settingsActions = mockk<AdminSettingsCommandActions>()
+    private val messages = mockk<Messages>(relaxUnitFun = true)
+    private val commands = mutableListOf<Command<out Source>>()
+
+    init {
+        val server = mockk<Server>()
+        val pluginManager = mockk<PluginManager>(relaxUnitFun = true)
+        every { plugin.server } returns server
+        every { server.pluginManager } returns pluginManager
+        every { plugin.settings.titleCommandAliasEnabled } returns false
+        every { plugin.scope } returns CoroutineScope(Dispatchers.Unconfined)
+        every { plugin.mainDispatcher } returns PaperMainDispatcher(plugin)
+        every { plugin.messages } returns messages
+        every { plugin.adminUseCases.settings } returns settingsActions
+        every { source.source() } returns player
+        every { manager.captionRegistry() } returns mockk()
+        every { manager.commandBuilder("mayor") } answers { Command.newBuilder("mayor", CommandMeta.empty()) }
+        every { manager.command(any<Command.Builder<out Source>>()) } answers {
+            commands += firstArg<Command.Builder<out Source>>().build()
+            manager
+        }
+        coEvery { settingsActions.updateSettingsConfig(player, any(), any(), any(), any()) } answers {
+            ActionResult.Success(arg(3), arg(4))
+        }
+        val context = CommandContext(plugin, manager)
+        SystemCommands(context).register()
+        ElectionsCommands(context).register()
+        CandidatesCommands(context).register()
+        GovernanceCommands(context).register()
+        MessagingCommands(context).register()
+        PerksCommands(context).register()
+    }
+
+    @BeforeTest
+    fun setUp() {
+        mockkStatic(Bukkit::class)
+        every { Bukkit.isPrimaryThread() } returns true
+    }
+
+    @AfterTest
+    fun tearDown() = unmockkStatic(Bukkit::class)
+
+    @Test
+    fun `settings suggestions and sender restrictions stay attached to their original routes`() {
+        val menu = route("election_timing")
+        val timing = route("election_timing", "value")
+        val termStart = route("first_term_start", "value")
+        val gate = route("enable_options", "option")
+        val perks = route("perks_per_term", "value")
+
+        assertTrue(menu.senderType().isEmpty)
+        for (command in listOf(timing, termStart, gate, perks)) {
+            assertEquals(PlayerSource::class.java, command.senderType().orElseThrow().type)
+            assertEquals(Permission.of(Perms.ADMIN_SETTINGS_EDIT), command.commandPermission())
+            assertTrue(command.components().last().required())
+        }
+        assertIs<IntegerParser<*>>(perks.components().last().parser())
+        assertEquals("GREEDY", assertIs<StringParser<*>>(termStart.components().last().parser()).stringMode().name)
+        val suggestions = timing.components().last().suggestionProvider()
+            .suggestionsFuture(CloudContext(source, manager), CommandInput.empty()).join()
+        assertEquals(listOf("while_term", "after_term"), suggestions.map { it.suggestion() })
+    }
+
+    @Test
+    fun `public toggle parses before checking the master switch and never writes on rejection`() {
+        every { plugin.settings.enabled } returns false
+
+        execute("public_enabled", "invalid")
+        execute("public_enabled", "YES")
+
+        verifyOrder {
+            messages.msg(player, "admin.settings.value_bool_invalid")
+            messages.msg(player, "admin.system.master_off")
+        }
+        coVerify(exactly = 0) { settingsActions.updateSettingsConfig(any(), any(), any(), any(), any()) }
+    }
+
+    @Test
+    fun `election values preserve types and feedback when saved`() {
+        execute("allow_vote_change", "0")
+        execute("term_length", "\"P2D\"")
+        execute("perks_per_term", -4)
+        execute("election_timing", "during_term")
+
+        coVerifyOrder {
+            settingsActions.updateSettingsConfig(
+                player, "election.allow_vote_change", false, "admin.settings.allow_vote_change_set", mapOf("value" to "false")
+            )
+            settingsActions.updateSettingsConfig(
+                player, "term.length", "PT48H", "admin.settings.term_length_set", mapOf("value" to "PT48H")
+            )
+            messages.msg(player, "admin.settings.value_min_adjusted", mapOf("value" to "-4", "adjusted" to "0"))
+            settingsActions.updateSettingsConfig(
+                player, "term.perks_per_term", 0, "admin.settings.perks_per_term_set", mapOf("value" to "0")
+            )
+            messages.msg(player, "admin.settings.perks_per_term_set", mapOf("value" to "0"))
+            settingsActions.updateSettingsConfig(
+                player, "term.election_after_term_end", false, "admin.settings.election_timing_set", mapOf("value" to "WHILE_TERM")
+            )
+        }
+    }
+
+    @Test
+    fun `menu shortcuts check console and readiness before selecting the destination`() {
+        val console = mockk<ConsoleCommandSender>()
+        val consoleSource = mockk<Source>()
+        every { consoleSource.source() } returns console
+        every { plugin.isReady() } returnsMany listOf(false, true)
+        val gui = mockk<GuiManager>(relaxUnitFun = true)
+        every { plugin.gui } returns gui
+
+        val handler = route("vote_window").commandExecutionHandler()
+        handler.execute(CloudContext(consoleSource, manager))
+        handler.execute(CloudContext(source, manager))
+        handler.execute(CloudContext(source, manager))
+
+        verifyOrder {
+            messages.msg(console, "errors.player_only")
+            messages.msg(player, "public.loading")
+            gui.open(player, ofType<AdminSettingsTermMenu>())
+        }
+        verify(exactly = 1) { gui.open(any(), any()) }
+    }
+
+    @Test
+    fun `integer settings keep their different minima and warning policies`() {
+        execute("bonus_every", 0)
+        execute("chat_prompt_timeout", 5)
+        execute("playtime_minutes", -2)
+        execute("custom_limit", -3)
+
+        coVerifyOrder {
+            settingsActions.updateSettingsConfig(
+                player, "term.bonus_term.every_x_terms", 1, "admin.settings.bonus_every_set", mapOf("value" to "1")
+            )
+            settingsActions.updateSettingsConfig(
+                player, "ux.chat_prompt_timeout_seconds", 30, "admin.settings.chat_prompt_timeout_set", mapOf("value" to "30")
+            )
+            messages.msg(player, "admin.settings.value_min_adjusted", mapOf("value" to "-2", "adjusted" to "0"))
+            settingsActions.updateSettingsConfig(
+                player, "apply.playtime_minutes", 0, "admin.settings.playtime_set", mapOf("value" to "0")
+            )
+            messages.msg(player, "admin.settings.value_min_adjusted", mapOf("value" to "-3", "adjusted" to "0"))
+            settingsActions.updateSettingsConfig(
+                player, "custom_requests.limit_per_term", 0, "admin.settings.custom_limit_set", mapOf("value" to "0")
+            )
+        }
+        verify(exactly = 2) { messages.msg(player, "admin.settings.value_min_adjusted", any()) }
+    }
+
+    @Suppress("UNCHECKED_CAST")
+    private fun route(vararg path: String): Command<Source> = commands.single {
+        it.components().map { component -> component.name() } == listOf("mayor", "admin", "settings") + path
+    } as Command<Source>
+
+    private fun execute(route: String, value: Any) {
+        val context = CloudContext(source, manager)
+        context.store("value", value)
+        route(route, "value").commandExecutionHandler().execute(context)
+    }
+}
