@@ -13,7 +13,6 @@ class DecentHologramsHook : LeaderboardHologramProvider {
 
     private val mini = MiniMessage.miniMessage()
     private val legacy = LegacyComponentSerializer.legacySection()
-    private val miniTagRegex = Regex("</?[a-zA-Z0-9_:#-]+[^>]*>")
 
     private val apiClass: Class<*>? = runCatching {
         Class.forName("eu.decentsoftware.holograms.api.DHAPI")
@@ -49,9 +48,6 @@ class DecentHologramsHook : LeaderboardHologramProvider {
         return pluginEnabled && apiClass != null
     }
 
-    override fun formatLines(lines: List<String>): List<String> =
-        lines.map(::formatLine)
-
     override fun get(name: String): Any? {
         val m = getHologram ?: return null
         return runCatching { m.invoke(null, name) }.getOrNull()
@@ -80,14 +76,12 @@ class DecentHologramsHook : LeaderboardHologramProvider {
     private fun Class<*>.methodOrNull(name: String, vararg parameterTypes: Class<*>): Method? =
         runCatching { getMethod(name, *parameterTypes) }.getOrNull()
 
+    private fun formatLines(lines: List<String>): List<String> = lines.map(::formatLine)
+
     private fun formatLine(raw: String): String {
         if (raw.isBlank()) return " "
         val trimmed = raw.trimEnd()
-        val component = if (miniTagRegex.containsMatchIn(trimmed)) {
-            runCatching { mini.deserialize(trimmed) }.getOrElse { Component.text(trimmed) }
-        } else {
-            Component.text(trimmed)
-        }
+        val component = runCatching { mini.deserialize(trimmed) }.getOrElse { Component.text(trimmed) }
         val legacyText = legacy.serialize(component)
         return if (legacyText.isBlank()) " " else legacyText
     }

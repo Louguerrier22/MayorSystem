@@ -3,6 +3,7 @@ package mayorSystem.hologram
 import mayorSystem.MayorPlugin
 import org.bukkit.Location
 
+/** Create and update accept MiniMessage source. Each provider prepares it for its backend. */
 interface LeaderboardHologramProvider {
 
     val id: String
@@ -10,8 +11,6 @@ interface LeaderboardHologramProvider {
     val pluginNames: Set<String>
 
     fun isAvailable(plugin: MayorPlugin): Boolean
-
-    fun formatLines(lines: List<String>): List<String>
 
     fun get(name: String): Any?
 

@@ -10,9 +10,6 @@ class DisabledLeaderboardHologramProvider : LeaderboardHologramProvider {
 
     override fun isAvailable(plugin: MayorPlugin): Boolean = false
 
-    override fun formatLines(lines: List<String>): List<String> =
-        lines.map { if (it.isBlank()) " " else it }
-
     override fun get(name: String): Any? = null
 
     override fun create(name: String, loc: Location, persistent: Boolean, lines: List<String>): Any? = null

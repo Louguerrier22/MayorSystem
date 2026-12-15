@@ -3,7 +3,9 @@ package mayorSystem.hologram
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.mockkStatic
+import io.mockk.spyk
 import io.mockk.unmockkStatic
+import io.mockk.verify
 import java.util.UUID
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -17,6 +19,7 @@ import mayorSystem.data.CandidateEntry
 import mayorSystem.data.CandidateStatus
 import mayorSystem.elections.TermTimes
 import mayorSystem.elections.TermService
+import mayorSystem.messaging.MiniMessageSafety
 import mayorSystem.service.NoDisplayRewardTagResolver
 import mayorSystem.service.PlayerDisplayNameService
 import mayorSystem.showcase.ShowcaseMode
@@ -138,6 +141,76 @@ class LeaderboardHologramServiceTest {
         val lines = method.invoke(service) as List<*>
 
         assertEquals(listOf("<red>Config wins</red>"), lines)
+    }
+
+    @Test
+    fun `Decent receives MiniMessage source on create and update`() {
+        val hook = spyk(DecentHologramsHook())
+        val original = listOf("<gold>Alice \\<Builder></gold>", "")
+        val updated = listOf("<bold>Bob \\<Builder</bold>", "")
+
+        assertProviderReceivesSource(hook, original, updated)
+    }
+
+    @Test
+    fun `Fancy receives MiniMessage source on create and update`() {
+        val hook = spyk(FancyHologramsHook())
+        val original = listOf("<gold>Alice \\<Builder></gold>", "")
+        val updated = listOf("<bold>Bob \\<Builder</bold>", "")
+
+        assertProviderReceivesSource(hook, original, updated)
+    }
+
+    @Test
+    fun `Decent preserves literal angle brackets and configured formatting`() {
+        val hook = DecentHologramsHook()
+        val formatLine = DecentHologramsHook::class.java.getDeclaredMethod("formatLine", String::class.java)
+            .apply { isAccessible = true }
+        val name = MiniMessageSafety.escapeUntrustedMiniMessage("Alice <Builder>")
+        val incomplete = MiniMessageSafety.escapeUntrustedMiniMessage("Bob <Builder")
+
+        assertEquals("\u00a76Alice <Builder>", formatLine.invoke(hook, "<gold>$name</gold>"))
+        assertEquals("Bob <Builder", formatLine.invoke(hook, incomplete))
+        assertEquals(" ", formatLine.invoke(hook, "  "))
+    }
+
+    private fun assertProviderReceivesSource(
+        hook: LeaderboardHologramProvider,
+        original: List<String>,
+        updated: List<String>
+    ) {
+        val config = YamlConfiguration().apply {
+            set("hologram.leaderboard.closed_lines", original)
+            set("hologram.leaderboard.world", "world")
+            set("hologram.leaderboard.update_interval_ticks", 0L)
+        }
+        val plugin = mockPlugin(config)
+        val world = mockk<World>()
+        val hologram = Any()
+        val service = LeaderboardHologramService(plugin)
+        LeaderboardHologramService::class.java.getDeclaredField("provider").apply {
+            isAccessible = true
+            set(service, hook)
+        }
+
+        every { Bukkit.getWorld("world") } returns world
+        every { world.name } returns "world"
+        every { plugin.showcase.mode() } returns ShowcaseMode.INDIVIDUAL
+        every { plugin.isReady() } returns true
+        every { plugin.messages.hasCustomValue(any()) } returns false
+        every { plugin.termService.computeCached(any()) } returns (-1 to -1)
+        every { hook.isAvailable(plugin) } returns true
+        every { hook.get(any()) } returnsMany listOf(null, hologram)
+        every { hook.create(any(), any(), false, any()) } returns hologram
+        every { hook.move(hologram, any(), any()) } returns Unit
+        every { hook.setLines(hologram, any()) } returns Unit
+
+        service.setActive(true)
+        config.set("hologram.leaderboard.closed_lines", updated)
+        service.setActive(true)
+
+        verify(exactly = 1) { hook.create(any(), any(), false, original) }
+        verify(exactly = 1) { hook.setLines(hologram, updated) }
     }
 
     private fun mockPlugin(config: YamlConfiguration = YamlConfiguration()): MayorPlugin {

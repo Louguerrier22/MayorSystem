@@ -68,9 +68,6 @@ class FancyHologramsHook : LeaderboardHologramProvider {
             getManager != null
     }
 
-    override fun formatLines(lines: List<String>): List<String> =
-        lines.map { if (it.isBlank()) " " else it }
-
     override fun get(name: String): Any? {
         val manager = managerInstance() ?: return null
         val method = getHologram ?: return null
@@ -88,7 +85,7 @@ class FancyHologramsHook : LeaderboardHologramProvider {
         val data = runCatching { ctor.newInstance(name, loc) }.getOrNull() ?: return null
         runCatching {
             setPersistentMethod.invoke(data, persistent)
-            setTextMethod.invoke(data, formatLines(lines))
+            setTextMethod.invoke(data, normalizeLines(lines))
         }
 
         val hologram = runCatching { create.invoke(manager, data) }.getOrNull() ?: return null
@@ -117,7 +114,7 @@ class FancyHologramsHook : LeaderboardHologramProvider {
         val data = runCatching { dataMethod.invoke(hologram) }.getOrNull() ?: return
         if (textDataClass?.isInstance(data) != true) return
         runCatching {
-            setTextMethod.invoke(data, formatLines(lines))
+            setTextMethod.invoke(data, normalizeLines(lines))
             updateMethod.invoke(hologram)
         }
     }
@@ -128,6 +125,9 @@ class FancyHologramsHook : LeaderboardHologramProvider {
         val remove = removeHologram ?: return
         runCatching { remove.invoke(manager, hologram) }
     }
+
+    private fun normalizeLines(lines: List<String>): List<String> =
+        lines.map { if (it.isBlank()) " " else it }
 
     private fun managerInstance(): Any? {
         val api = getApi ?: return null

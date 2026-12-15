@@ -226,9 +226,7 @@ class LeaderboardHologramService(private val plugin: MayorPlugin) : Listener {
         }
         val template = if (isOpen) openTemplate else closedTemplate
 
-        return provider.formatLines(
-            template.map { line -> applyMayorPlaceholders(line, term, entries, maxEntries, times) }
-        )
+        return template.map { line -> applyMayorPlaceholders(line, term, entries, maxEntries, times) }
     }
 
     private fun applyMayorPlaceholders(
