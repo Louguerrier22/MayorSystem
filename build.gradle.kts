@@ -360,3 +360,11 @@ tasks.withType<ShadowJar>().configureEach {
 tasks.test {
     useJUnitPlatform()
 }
+
+tasks.register<JavaExec>("electionBenchmark") {
+    group = "verification"
+    description = "Measures warm election reads for 100, 1000, and 10000 synthetic candidates."
+    classpath = sourceSets.test.get().runtimeClasspath
+    mainClass.set("mayorSystem.data.store.ElectionLoadBenchmark")
+    javaLauncher.set(javaToolchains.launcherFor(java.toolchain))
+}
