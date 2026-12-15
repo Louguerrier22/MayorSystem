@@ -1,5 +1,7 @@
 package mayorSystem.ui
 
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 import mayorSystem.MayorPlugin
 import mayorSystem.config.SystemGateOption
 import mayorSystem.messaging.DisplayTextParser
@@ -68,6 +70,20 @@ abstract class Menu @JvmOverloads constructor(protected val plugin: MayorPlugin,
         player.openInventory(inv) ?: return
         visibleButtons = buttons
         plugin.gui.track(inv, this, player.uniqueId)
+    }
+
+    protected fun launchAndReopen(
+        player: Player,
+        destination: () -> Menu = { this },
+        action: suspend () -> Unit
+    ): Job {
+        val origin = player.openInventory.topInventory
+        return plugin.scope.launch(plugin.mainDispatcher) {
+            action()
+            if (player.isOnline && player.openInventory.topInventory == origin) {
+                plugin.gui.open(player, destination())
+            }
+        }
     }
 
     private fun applyLayout(inv: Inventory) {

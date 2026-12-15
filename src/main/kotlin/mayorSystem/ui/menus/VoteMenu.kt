@@ -203,7 +203,7 @@ class VoteMenu(plugin: MayorPlugin) : Menu(plugin, "vote") {
                 if (text != null) filter = text.trim()
                 if (filter.isBlank()) filter = ""
                 page = 0
-                Bukkit.getScheduler().runTask(plugin, Runnable { plugin.gui.open(who, this) })
+                plugin.gui.open(who, this)
             }
         }
 

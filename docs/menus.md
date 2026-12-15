@@ -41,6 +41,8 @@ The entire slot moves, including its click action. An empty slot or border pane 
 
 Layouts apply to every page and language. They keep the inventory size, permission checks and available actions. A hidden button stays hidden. Anvil input slots stay fixed. No other menu plugin is required.
 
+To confirm an anvil prompt, left-click or right-click the paper in the result slot. Close the prompt to cancel. The menu processes one click at a time and ignores extra clicks until the next server tick.
+
 ## Translate menus
 
 Edit `menus` in `plugins/MayorSystem/gui.yml` to change the wording for everyone. For a second language, create a `lang` folder beside that file and save only the keys you want to override. Use lowercase filenames with underscores. For example, [fr.yml](examples/fr.yml) changes the main menu and admin panel for French clients.

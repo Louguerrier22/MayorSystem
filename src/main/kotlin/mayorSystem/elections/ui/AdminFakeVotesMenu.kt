@@ -129,7 +129,7 @@ class AdminFakeVotesMenu(
                     filter = text.trim()
                     page = 0
                 }
-                Bukkit.getScheduler().runTask(plugin, Runnable { plugin.gui.open(who, this) })
+                plugin.gui.open(who, this)
             }
         }
 

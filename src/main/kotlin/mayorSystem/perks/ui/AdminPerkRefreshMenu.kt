@@ -9,7 +9,6 @@ import org.bukkit.Bukkit
 import org.bukkit.Material
 import org.bukkit.entity.Player
 import org.bukkit.inventory.Inventory
-import kotlinx.coroutines.launch
 
 /**
  * Perk refresh UI.
@@ -73,9 +72,8 @@ class AdminPerkRefreshMenu(
             )
             inv.setItem(slot, head)
             setConfirm(slot, head) { who ->
-                plugin.scope.launch(plugin.mainDispatcher) {
+                launchAndReopen(who, { AdminPerkRefreshMenu(plugin, p) }) {
                     dispatchResult(who, plugin.adminUseCases.perks.refreshPerksPlayer(who, target), denyOnNonSuccess = true)
-                    plugin.gui.open(who, AdminPerkRefreshMenu(plugin, p))
                 }
             }
         }
@@ -87,9 +85,8 @@ class AdminPerkRefreshMenu(
         ))
         inv.setItem(48, refreshAll)
         setConfirm(48, refreshAll) { who ->
-            plugin.scope.launch(plugin.mainDispatcher) {
+            launchAndReopen(who, { AdminPerkRefreshMenu(plugin, p) }) {
                 dispatchResult(who, plugin.adminUseCases.perks.refreshPerksAll(who), denyOnNonSuccess = true)
-                plugin.gui.open(who, AdminPerkRefreshMenu(plugin, p))
             }
         }
 
@@ -121,9 +118,8 @@ class AdminPerkRefreshMenu(
                     return@openAnvilPrompt
                 }
 
-                plugin.scope.launch(plugin.mainDispatcher) {
+                launchAndReopen(actor, { AdminPerkRefreshMenu(plugin, p) }) {
                     dispatchResult(actor, plugin.adminUseCases.perks.refreshPerksPlayer(actor, target), denyOnNonSuccess = true)
-                    plugin.gui.open(actor, AdminPerkRefreshMenu(plugin, p))
                 }
             }
         }

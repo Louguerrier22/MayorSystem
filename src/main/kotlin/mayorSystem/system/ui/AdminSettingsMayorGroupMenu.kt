@@ -292,13 +292,12 @@ class AdminSettingsMayorGroupMenu(plugin: MayorPlugin) : Menu(plugin, "admin_dis
         successKey: String,
         placeholders: Map<String, String> = emptyMap()
     ) {
-        plugin.scope.launch(plugin.mainDispatcher) {
+        launchAndReopen(player, { AdminSettingsMayorGroupMenu(plugin) }) {
             dispatchResult(
                 player,
                 plugin.adminUseCases.displayRewards.updateDisplayRewardConfig(player, path, value, successKey, placeholders),
                 denyOnNonSuccess = true
             )
-            plugin.gui.open(player, AdminSettingsMayorGroupMenu(plugin))
         }
     }
 
@@ -481,13 +480,12 @@ class AdminDisplayRewardTargetsMenu(
 
     private fun setTargetMode(player: Player, target: String, mode: DisplayRewardMode) {
         val normalized = target.trim()
-        plugin.scope.launch(plugin.mainDispatcher) {
+        launchAndReopen(player, { AdminDisplayRewardTargetsMenu(plugin, kind, page) }) {
             dispatchResult(
                 player,
                 plugin.adminUseCases.displayRewards.setDisplayRewardTarget(player, kind.targetType(), normalized, mode),
                 denyOnNonSuccess = true
             )
-            plugin.gui.open(player, AdminDisplayRewardTargetsMenu(plugin, kind, page))
         }
     }
 

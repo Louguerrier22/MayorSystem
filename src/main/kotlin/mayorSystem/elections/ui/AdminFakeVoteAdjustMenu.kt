@@ -1,13 +1,11 @@
 package mayorSystem.elections.ui
 
-import kotlinx.coroutines.launch
 import mayorSystem.MayorPlugin
 import mayorSystem.data.CandidateStatus
 import mayorSystem.security.Perms
 import mayorSystem.ui.Menu
 import mayorSystem.ui.UiClickSound
 import net.kyori.adventure.text.Component
-import org.bukkit.Bukkit
 import org.bukkit.Material
 import org.bukkit.entity.Player
 import org.bukkit.event.inventory.ClickType
@@ -146,32 +144,17 @@ class AdminFakeVoteAdjustMenu(
             ) { who, text ->
                 val raw = text?.trim()
                 if (raw.isNullOrBlank()) {
-                    Bukkit.getScheduler().runTask(plugin, Runnable { plugin.gui.open(who, this) })
+                    plugin.gui.open(who, this)
                     return@openAnvilPrompt
                 }
                 val parsed = raw.toIntOrNull()
                 if (parsed == null) {
-                    Bukkit.getScheduler().runTask(plugin, Runnable {
-                        plugin.messages.msg(who, "admin.election.fake_votes_invalid")
-                        plugin.gui.open(who, this)
-                    })
+                    plugin.messages.msg(who, "admin.election.fake_votes_invalid")
+                    plugin.gui.open(who, this)
                     return@openAnvilPrompt
                 }
 
-                plugin.scope.launch(plugin.mainDispatcher) {
-                    val current = withContext(Dispatchers.IO) {
-                        val freshRealVotes = plugin.store.realVoteCounts(term)[candidate] ?: 0
-                        val freshName = plugin.store.candidateEntry(term, candidate)?.lastKnownName ?: entry.lastKnownName
-                        freshRealVotes to freshName
-                    }
-                    val clamped = normalizeFakeVotes(parsed, current.first)
-                    dispatchResult(
-                        who,
-                        plugin.adminUseCases.elections.setFakeVoteAdjustment(who, term, candidate, current.second, clamped),
-                        denyOnNonSuccess = true
-                    )
-                    plugin.gui.open(who, this@AdminFakeVoteAdjustMenu)
-                }
+                submitCustomAdjustment(who, parsed, entry.lastKnownName)
             }
         }
 
@@ -180,11 +163,26 @@ class AdminFakeVoteAdjustMenu(
         set(36, back) { p, _ -> plugin.gui.open(p, backToList.invoke()) }
     }
 
+    internal fun submitCustomAdjustment(who: Player, parsed: Int, fallbackName: String) =
+        launchAndReopen(who) {
+            val current = withContext(Dispatchers.IO) {
+                val freshRealVotes = plugin.store.realVoteCounts(term)[candidate] ?: 0
+                val freshName = plugin.store.candidateEntry(term, candidate)?.lastKnownName ?: fallbackName
+                freshRealVotes to freshName
+            }
+            val clamped = normalizeFakeVotes(parsed, current.first)
+            dispatchResult(
+                who,
+                plugin.adminUseCases.elections.setFakeVoteAdjustment(who, term, candidate, current.second, clamped),
+                denyOnNonSuccess = true
+            )
+        }
+
     private fun adjustFakeVotes(
         player: Player,
         delta: Int
     ) {
-        plugin.scope.launch(plugin.mainDispatcher) {
+        launchAndReopen(player) {
             val current = withContext(Dispatchers.IO) {
                 val freshRealVotes = plugin.store.realVoteCounts(term)[candidate] ?: 0
                 val freshFakeVotes = plugin.store.fakeVoteAdjustment(term, candidate)
@@ -194,15 +192,13 @@ class AdminFakeVoteAdjustMenu(
             val next = normalizeFakeVotes(current.second + delta, current.first)
             if (next == current.second) {
                 overrideClickSound(UiClickSound.DENY)
-                plugin.gui.open(player, this@AdminFakeVoteAdjustMenu)
-                return@launch
+                return@launchAndReopen
             }
             dispatchResult(
                 player,
                 plugin.adminUseCases.elections.setFakeVoteAdjustment(player, term, candidate, current.third, next),
                 denyOnNonSuccess = true
             )
-            plugin.gui.open(player, this@AdminFakeVoteAdjustMenu)
         }
     }
 

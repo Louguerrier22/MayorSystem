@@ -12,7 +12,6 @@ import mayorSystem.ui.menus.ApplyConfirmMenu
 import mayorSystem.ui.menus.ApplyPerksMenu
 import mayorSystem.ui.menus.ApplySectionsMenu
 import net.kyori.adventure.text.minimessage.MiniMessage
-import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer
 import org.bukkit.NamespacedKey
 import org.bukkit.entity.Player
 import org.bukkit.event.EventHandler
@@ -22,6 +21,7 @@ import org.bukkit.event.inventory.ClickType
 import org.bukkit.event.inventory.InventoryClickEvent
 import org.bukkit.event.inventory.InventoryCloseEvent
 import org.bukkit.event.inventory.InventoryDragEvent
+import org.bukkit.event.inventory.InventoryType
 import org.bukkit.event.inventory.PrepareAnvilEvent
 import org.bukkit.event.player.PlayerQuitEvent
 import org.bukkit.inventory.InventoryView
@@ -40,7 +40,6 @@ import java.util.WeakHashMap
 class GuiManager(private val plugin: MayorPlugin) : Listener {
 
     private val mm = MiniMessage.miniMessage()
-    private val plain = PlainTextComponentSerializer.plainText()
     private val promptPaperKey = NamespacedKey(plugin, "anvil_prompt_paper")
     private val getRenameTextMethod = runCatching {
         AnvilView::class.java.getMethod("getRenameText")
@@ -48,24 +47,30 @@ class GuiManager(private val plugin: MayorPlugin) : Listener {
 
     private enum class PermFingerprintScope { ADMIN, PUBLIC }
 
-    private data class OpenMenu(
-        val menu: Menu,
+    private sealed class OpenView(
         val viewer: UUID,
         val permFingerprint: String?,
         val permFingerprintScope: PermFingerprintScope?
-    )
+    ) {
+        var clickQueued = false
+    }
+
+    private class OpenMenu(
+        val menu: Menu,
+        viewer: UUID,
+        permFingerprint: String?,
+        permFingerprintScope: PermFingerprintScope?
+    ) : OpenView(viewer, permFingerprint, permFingerprintScope)
+
     private val open = WeakHashMap<Inventory, OpenMenu>()
 
-    private data class OpenAnvilPrompt(
-        val viewer: UUID,
-        val permFingerprint: String?,
-        val permFingerprintScope: PermFingerprintScope?,
-        val initialText: String,
+    private class OpenAnvilPrompt(
+        viewer: UUID,
+        permFingerprint: String?,
+        permFingerprintScope: PermFingerprintScope?,
         var latestText: String,
-        var dirty: Boolean = false,
-        var completed: Boolean = false,
         val onResult: (Player, String?) -> Unit
-    )
+    ) : OpenView(viewer, permFingerprint, permFingerprintScope)
 
     private val openAnvil = WeakHashMap<Inventory, OpenAnvilPrompt>()
 
@@ -112,6 +117,7 @@ class GuiManager(private val plugin: MayorPlugin) : Listener {
      *
      * - Clicking the output slot (right) confirms.
      * - Closing the inventory cancels.
+     * - The callback runs next tick and can open its destination directly.
      */
     fun openAnvilPrompt(player: Player, title: net.kyori.adventure.text.Component, initialText: String, onResult: (Player, String?) -> Unit) {
         if (!canOpenMenus(player)) return
@@ -121,32 +127,33 @@ class GuiManager(private val plugin: MayorPlugin) : Listener {
             .build(player)
         val inv = view.topInventory
 
-        // Don't allow MiniMessage injection into our prompt label.
-        val safe = MiniMessageSafety.escapeUntrustedMiniMessage(initialText)
+        trackAnvil(player, inv, initialText, onResult)
+        inv.setItem(0, promptPaper(initialText))
+        view.setRepairCost(0)
+        player.openInventory(view)
+        if (player.openInventory.topInventory != inv) openAnvil.remove(inv)
+    }
 
-        val paper = ItemStack(Material.PAPER).apply {
+    private fun promptPaper(text: String): ItemStack {
+        val safe = MiniMessageSafety.escapeUntrustedMiniMessage(text)
+        return ItemStack(Material.PAPER).apply {
             itemMeta = itemMeta.apply {
                 displayName(mm.deserialize("<gray>${safe.ifBlank { " " }}</gray>"))
                 persistentDataContainer.set(promptPaperKey, PersistentDataType.BYTE, 1)
             }
         }
+    }
 
-        inv.setItem(0, paper)
-        view.setRepairCost(0)
-
+    internal fun trackAnvil(player: Player, inv: Inventory, initialText: String, onResult: (Player, String?) -> Unit) {
         val sourceMenu = open[player.openInventory.topInventory]
             ?.takeIf { it.viewer == player.uniqueId }
         openAnvil[inv] = OpenAnvilPrompt(
             viewer = player.uniqueId,
             permFingerprint = sourceMenu?.permFingerprint,
             permFingerprintScope = sourceMenu?.permFingerprintScope,
-            initialText = initialText,
             latestText = initialText,
-            dirty = false,
-            completed = false,
             onResult = onResult
         )
-        player.openInventory(view)
     }
 
     private fun canOpenMenus(player: Player): Boolean {
@@ -169,113 +176,80 @@ class GuiManager(private val plugin: MayorPlugin) : Listener {
     fun onPrepareAnvil(e: PrepareAnvilEvent) {
         val prompt = openAnvil[e.inventory] ?: return
 
-        val rawText = readRenameText(e.view, e.inventory) ?: prompt.initialText
-
-        prompt.latestText = rawText
-        prompt.dirty = rawText != prompt.initialText
-
-        // Keep the result slot populated so the output remains clickable and mirrors the typed text.
-        val safe = MiniMessageSafety.escapeUntrustedMiniMessage(rawText)
-        e.result = ItemStack(Material.PAPER).apply {
-            itemMeta = itemMeta.apply {
-                displayName(mm.deserialize("<gray>${safe.ifBlank { " " }}</gray>"))
-            }
-        }
+        prompt.latestText = readRenameText(e.view, e.inventory) ?: prompt.latestText
+        e.result = promptPaper(prompt.latestText)
     }
 
     @EventHandler(priority = EventPriority.HIGHEST)
     fun onClick(e: InventoryClickEvent) {
         val top = e.view.topInventory
+        val session = open[top] ?: openAnvil[top] ?: return
+        val cancelled = e.isCancelled
+        e.isCancelled = true
         val who = e.whoClicked as? Player ?: return
+        if (cancelled || who.uniqueId != session.viewer || session.clickQueued) return
 
-        // Normal menus
-        val data = open[top]
-        if (data != null) {
-            e.isCancelled = true
-            if (who.uniqueId != data.viewer) return
-            if (!isFingerprintValid(who, data.permFingerprint, data.permFingerprintScope)) {
-                open.remove(top)
-                plugin.server.scheduler.runTask(plugin, Runnable {
-                    if (!who.isOnline || who.openInventory.topInventory != top) return@Runnable
+        val slot = e.rawSlot
+        if (slot !in 0 until top.size) return
+        val click = e.click
+        when (session) {
+            is OpenMenu -> {
+                val button = session.menu.buttonAt(slot) ?: return
+                if (!isAllowedMenuClick(click)) {
+                    soundNotAllowed(who)
+                    return
+                }
+                queueClick(who, top, session) {
+                    if (session.menu.buttonAt(slot) !== button) return@queueClick
                     who.updateInventory()
-                    denyNoPermission(who, close = true)
-                })
-                return
+                    button.onClick(who, click)
+                }
             }
-
-            val slot = e.rawSlot
-            if (slot < 0 || slot >= top.size) return
-
-            val btn = data.menu.buttonAt(slot)
-            if (btn == null) {
-                // Only play sounds when clicking a *clickable* icon.
-                // Clicking filler / decorative items should be silent.
-                return
+            is OpenAnvilPrompt -> {
+                if (slot != 2 || (click != ClickType.LEFT && click != ClickType.RIGHT)) return
+                if (!isPromptPaper(top.getItem(slot))) return
+                val text = (readRenameText(e.view, top) ?: session.latestText).trim()
+                queueClick(who, top, session) {
+                    if (!isPromptPaper(top.getItem(slot))) return@queueClick
+                    soundConfirm(who)
+                    closePrompt(who, top)
+                    if (!who.isOnline || !isDefaultView(who)) return@queueClick
+                    if (!isFingerprintValid(who, session.permFingerprint, session.permFingerprintScope)) return@queueClick
+                    session.onResult(who, text)
+                }
             }
+        }
+    }
 
-            if (!isAllowedMenuClick(e.click)) {
-                soundNotAllowed(who)
-                return
-            }
-
-            // Menu clicks should never be able to take down the plugin.
-            // Admins (especially) will spam-click buttons while testing.
-            val click = e.click
-            val menuName = data.menu::class.java.simpleName
-            plugin.server.scheduler.runTask(plugin, Runnable {
-                if (!who.isOnline) return@Runnable
-                if (open[top] !== data || who.openInventory.topInventory != top) return@Runnable
-                if (!isFingerprintValid(who, data.permFingerprint, data.permFingerprintScope)) {
-                    open.remove(top)
-                    denyNoPermission(who, close = true)
+    // Keep the inventory protected until Paper has finished processing the click.
+    private fun queueClick(player: Player, top: Inventory, session: OpenView, action: () -> Unit) {
+        val authorized = isFingerprintValid(player, session.permFingerprint, session.permFingerprintScope)
+        plugin.server.scheduler.runTask(plugin, Runnable {
+            try {
+                if (!player.isOnline || player.uniqueId != session.viewer) return@Runnable
+                if ((open[top] ?: openAnvil[top]) !== session || player.openInventory.topInventory != top) return@Runnable
+                if (!authorized || !isFingerprintValid(player, session.permFingerprint, session.permFingerprintScope)) {
+                    if (session is OpenAnvilPrompt) closePrompt(player, top)
+                    denyNoPermission(player, close = session is OpenMenu)
                     return@Runnable
                 }
-                if (data.menu.buttonAt(slot) !== btn) return@Runnable
-                try {
-                    who.updateInventory()
-                    btn.onClick(who, click)
-                } catch (t: Throwable) {
-                    plugin.logger.log(Level.SEVERE, "Menu click crashed: $menuName slot=$slot click=$click", t)
-                    soundNotAllowed(who)
-                    plugin.messages.msg(who, "errors.action_failed")
-                }
-            })
-            return
-        }
+                action()
+            } catch (t: Throwable) {
+                plugin.logger.log(Level.SEVERE, "Inventory action failed for ${session.javaClass.simpleName}", t)
+                soundNotAllowed(player)
+                plugin.messages.msg(player, "errors.action_failed")
+            } finally {
+                session.clickQueued = false
+            }
+        })
+        session.clickQueued = true
+    }
 
-        // Anvil prompts
-        val prompt = openAnvil[top] ?: return
-        e.isCancelled = true
-        if (who.uniqueId != prompt.viewer) return
-        if (!isFingerprintValid(who, prompt.permFingerprint, prompt.permFingerprintScope)) {
-            prompt.completed = true
-            openAnvil.remove(top)
-            runCatching { prompt.onResult(who, null) }
-                .onFailure { plugin.logger.log(Level.SEVERE, "Anvil prompt permission-denied callback crashed", it) }
-            denyNoPermission(who, close = true)
-            return
-        }
-
-        // Confirm by clicking the output slot.
-        if (e.rawSlot != 2) return
-
-        soundConfirm(who)
-        prompt.completed = true
+    private fun closePrompt(player: Player, top: Inventory) {
         openAnvil.remove(top)
-
-        val text = extractAnvilPromptText(prompt, e.view, top, e.currentItem, allowNullWhenUntouched = false)
-
-        // Close first to keep inventory state sane.
         clearPromptInventory(top)
-        who.closeInventory()
-        purgePromptItems(who)
-        try {
-            prompt.onResult(who, text)
-        } catch (t: Throwable) {
-            plugin.logger.log(Level.SEVERE, "Anvil prompt callback crashed", t)
-            soundNotAllowed(who)
-            plugin.messages.msg(who, "errors.action_failed")
-        }
+        player.closeInventory()
+        purgePromptItems(player)
     }
 
     @EventHandler(priority = EventPriority.HIGHEST)
@@ -311,30 +285,18 @@ class GuiManager(private val plugin: MayorPlugin) : Listener {
             }
         }
 
-        val prompt = openAnvil.remove(e.inventory) ?: return
-        if (prompt.completed) return
+        val prompt = openAnvil[e.inventory] ?: return
         val player = e.player as? Player ?: return
         if (player.uniqueId != prompt.viewer) return
-        if (!isFingerprintValid(player, prompt.permFingerprint, prompt.permFingerprintScope)) {
-            prompt.completed = true
-            clearPromptInventory(e.inventory)
-            plugin.server.scheduler.runTask(plugin, Runnable {
-                try {
-                    purgePromptItems(player)
-                    prompt.onResult(player, null)
-                } catch (t: Throwable) {
-                    plugin.logger.log(Level.SEVERE, "Anvil prompt permission-revoked callback crashed", t)
-                }
-            })
-            return
-        }
-
+        openAnvil.remove(e.inventory)
         clearPromptInventory(e.inventory)
-
-        // Reopen next tick so any follow-up menu open happens safely after close.
+        val authorized = isFingerprintValid(player, prompt.permFingerprint, prompt.permFingerprintScope)
         plugin.server.scheduler.runTask(plugin, Runnable {
+            if (!player.isOnline) return@Runnable
             try {
                 purgePromptItems(player)
+                if (!authorized || !isFingerprintValid(player, prompt.permFingerprint, prompt.permFingerprintScope)) return@Runnable
+                if (!isDefaultView(player)) return@Runnable
                 soundCancel(player)
                 prompt.onResult(player, null)
             } catch (t: Throwable) {
@@ -343,44 +305,16 @@ class GuiManager(private val plugin: MayorPlugin) : Listener {
         })
     }
 
+    private fun isDefaultView(player: Player): Boolean {
+        val type = player.openInventory.topInventory.type
+        return type == InventoryType.CRAFTING || type == InventoryType.CREATIVE
+    }
+
     @EventHandler
     fun onQuit(e: PlayerQuitEvent) {
         val viewer = e.player.uniqueId
         clearApplyFlowState(viewer)
         clearForceElectState(viewer)
-    }
-
-    private fun extractAnvilPromptText(
-        prompt: OpenAnvilPrompt,
-        view: InventoryView,
-        inventory: Inventory,
-        clickedResult: ItemStack?,
-        allowNullWhenUntouched: Boolean
-    ): String? {
-        val renameText = readRenameText(view, inventory)
-        if (renameText != null) {
-            prompt.latestText = renameText
-            prompt.dirty = renameText != prompt.initialText
-            if (renameText.isNotBlank()) return renameText.trim()
-            if (!allowNullWhenUntouched || prompt.dirty) return ""
-        }
-
-        val resultText = clickedResult
-            ?.itemMeta
-            ?.displayName()
-            ?.let(plain::serialize)
-            ?.trim()
-        if (resultText != null) {
-            prompt.latestText = resultText
-            prompt.dirty = resultText != prompt.initialText
-            if (resultText.isNotBlank()) return resultText
-            if (!allowNullWhenUntouched || prompt.dirty) return ""
-        }
-
-        if (!allowNullWhenUntouched || prompt.dirty) {
-            return prompt.latestText.trim()
-        }
-        return null
     }
 
     private fun readRenameText(view: InventoryView, inventory: Inventory): String? {

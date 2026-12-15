@@ -32,6 +32,7 @@ If an optional plugin is missing, MayorSystem uses disabled/no-op behavior for t
 ## Holograms
 - DecentHolograms or FancyHolograms can provide the leaderboard hologram backend.
 - Configure with `hologram.leaderboard.provider` or leave on `auto`.
+- Use MiniMessage colors in leaderboard templates. To display a tag as text, escape its opening bracket. For example, the single-quoted YAML line `'<gold>June \<red>literal</gold>'` displays `June <red>literal` in gold with DecentHolograms.
 
 ## External Perk Sources
 - SystemSellAddon can seed economy perks.

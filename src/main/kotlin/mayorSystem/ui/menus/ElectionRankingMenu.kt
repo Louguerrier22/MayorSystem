@@ -117,7 +117,7 @@ class ElectionRankingMenu(
                 } else {
                     this
                 }
-                Bukkit.getScheduler().runTask(plugin, Runnable { plugin.gui.open(who, nextMenu) })
+                plugin.gui.open(who, nextMenu)
             }
         }
 
