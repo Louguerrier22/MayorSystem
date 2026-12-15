@@ -26,18 +26,13 @@ class GovernanceCommands(private val ctx: CommandContext) {
             Permission.of(Perms.ADMIN_SETTINGS_EDIT)
         )
 
-        ctx.registerMenuRoute(
-            literals = listOf("admin", "governance"),
-            permission = governancePerm,
-            menuFactory = { GovernanceSettingsMenu(plugin) }
-        )
+        ctx.registerAdminMenu("governance", permission = governancePerm) { GovernanceSettingsMenu(plugin) }
 
         // Legacy settings menu route
-        ctx.registerMenuRoute(
-            literals = listOf("admin", "settings", "term_extras"),
-            permission = governancePerm,
-            menuFactory = { GovernanceSettingsMenu(plugin) }
-        )
+        ctx.registerAdminMenu(
+            "settings", "term_extras",
+            permission = governancePerm
+        ) { GovernanceSettingsMenu(plugin) }
 
         // Bonus term settings
         ctx.registerBooleanSetting(

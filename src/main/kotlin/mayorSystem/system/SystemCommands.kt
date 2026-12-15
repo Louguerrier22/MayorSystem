@@ -26,7 +26,6 @@ import org.bukkit.command.CommandSender
 import org.bukkit.entity.Player
 import org.incendo.cloud.permission.Permission
 import org.incendo.cloud.paper.util.sender.Source
-import org.incendo.cloud.paper.util.sender.PlayerSource
 import org.incendo.cloud.parser.standard.StringParser.greedyStringParser
 import org.incendo.cloud.parser.standard.StringParser.stringParser
 import org.incendo.cloud.suggestion.SuggestionProvider
@@ -80,25 +79,19 @@ class SystemCommands(private val ctx: CommandContext) {
         val cm = ctx.cm
 
         // /mayor admin -> admin panel
-        ctx.registerMenuRoute(listOf("admin"), adminRootPermission, { AdminMenu(plugin) })
+        ctx.registerAdminMenu(permission = adminRootPermission) { AdminMenu(plugin) }
 
         // /mayor admin system -> system menu
-        ctx.registerMenuRoute(
-            literals = listOf("admin", "system"),
+        ctx.registerAdminMenu(
+            "system",
             permission = Permission.anyOf(
                 Permission.of(Perms.ADMIN_SYSTEM_TOGGLE),
                 Permission.of(Perms.ADMIN_SETTINGS_EDIT)
-            ),
-            menuFactory = { AdminSettingsGeneralMenu(plugin) }
-        )
+            )
+        ) { AdminSettingsGeneralMenu(plugin) }
 
         cm.command(
-            ctx.rootCommandBuilder()
-                .literal("admin")
-                .literal("system")
-                .literal("toggle")
-                .permission(Permission.of(Perms.ADMIN_SYSTEM_TOGGLE))
-                .senderType(PlayerSource::class.java)
+            ctx.adminPlayerCommand("system", "toggle", permission = Permission.of(Perms.ADMIN_SYSTEM_TOGGLE))
                 .handler { command ->
                     val admin: Player = command.sender().source()
                     togglePublicAccess(admin)
@@ -106,17 +99,13 @@ class SystemCommands(private val ctx: CommandContext) {
         )
 
         cm.command(
-            ctx.rootCommandBuilder()
-                .literal("admin")
-                .literal("system")
-                .literal("refresh_offline_cache")
-                .permission(
-                    Permission.anyOf(
-                        Permission.of(Perms.ADMIN_MAINTENANCE_DEBUG),
-                        Permission.of(Perms.ADMIN_SETTINGS_RELOAD)
-                    )
+            ctx.adminPlayerCommand(
+                "system", "refresh_offline_cache",
+                permission = Permission.anyOf(
+                    Permission.of(Perms.ADMIN_MAINTENANCE_DEBUG),
+                    Permission.of(Perms.ADMIN_SETTINGS_RELOAD)
                 )
-                .senderType(PlayerSource::class.java)
+            )
                 .handler { command ->
                     val admin: Player = command.sender().source()
                     plugin.offlinePlayers.refreshAsync()
@@ -126,12 +115,7 @@ class SystemCommands(private val ctx: CommandContext) {
 
         // NPC management
         cm.command(
-            ctx.rootCommandBuilder()
-                .literal("admin")
-                .literal("npc")
-                .literal("spawn")
-                .permission(Permission.of(Perms.ADMIN_NPC_MAYOR))
-                .senderType(PlayerSource::class.java)
+            ctx.adminPlayerCommand("npc", "spawn", permission = Permission.of(Perms.ADMIN_NPC_MAYOR))
                 .handler { command ->
                     val admin: Player = command.sender().source()
                     if (!allowShowcaseTarget(admin, ShowcaseTarget.NPC)) return@handler
@@ -140,12 +124,7 @@ class SystemCommands(private val ctx: CommandContext) {
         )
 
         cm.command(
-            ctx.rootCommandBuilder()
-                .literal("admin")
-                .literal("npc")
-                .literal("remove")
-                .permission(Permission.of(Perms.ADMIN_NPC_MAYOR))
-                .senderType(PlayerSource::class.java)
+            ctx.adminPlayerCommand("npc", "remove", permission = Permission.of(Perms.ADMIN_NPC_MAYOR))
                 .handler { command ->
                     val admin: Player = command.sender().source()
                     if (!allowShowcaseTarget(admin, ShowcaseTarget.NPC)) return@handler
@@ -154,12 +133,7 @@ class SystemCommands(private val ctx: CommandContext) {
         )
 
         cm.command(
-            ctx.rootCommandBuilder()
-                .literal("admin")
-                .literal("npc")
-                .literal("update")
-                .permission(Permission.of(Perms.ADMIN_NPC_MAYOR))
-                .senderType(PlayerSource::class.java)
+            ctx.adminPlayerCommand("npc", "update", permission = Permission.of(Perms.ADMIN_NPC_MAYOR))
                 .handler { command ->
                     val admin: Player = command.sender().source()
                     if (!allowShowcaseTarget(admin, ShowcaseTarget.NPC)) return@handler
@@ -169,12 +143,7 @@ class SystemCommands(private val ctx: CommandContext) {
 
         // Hologram management (DecentHolograms / FancyHolograms)
         cm.command(
-            ctx.rootCommandBuilder()
-                .literal("admin")
-                .literal("hologram")
-                .literal("spawn")
-                .permission(Permission.of(Perms.ADMIN_HOLOGRAM_LEADERBOARD))
-                .senderType(PlayerSource::class.java)
+            ctx.adminPlayerCommand("hologram", "spawn", permission = Permission.of(Perms.ADMIN_HOLOGRAM_LEADERBOARD))
                 .handler { command ->
                     val admin: Player = command.sender().source()
                     if (!allowShowcaseTarget(admin, ShowcaseTarget.HOLOGRAM)) return@handler
@@ -183,12 +152,7 @@ class SystemCommands(private val ctx: CommandContext) {
         )
 
         cm.command(
-            ctx.rootCommandBuilder()
-                .literal("admin")
-                .literal("hologram")
-                .literal("remove")
-                .permission(Permission.of(Perms.ADMIN_HOLOGRAM_LEADERBOARD))
-                .senderType(PlayerSource::class.java)
+            ctx.adminPlayerCommand("hologram", "remove", permission = Permission.of(Perms.ADMIN_HOLOGRAM_LEADERBOARD))
                 .handler { command ->
                     val admin: Player = command.sender().source()
                     if (!allowShowcaseTarget(admin, ShowcaseTarget.HOLOGRAM)) return@handler
@@ -197,12 +161,7 @@ class SystemCommands(private val ctx: CommandContext) {
         )
 
         cm.command(
-            ctx.rootCommandBuilder()
-                .literal("admin")
-                .literal("hologram")
-                .literal("update")
-                .permission(Permission.of(Perms.ADMIN_HOLOGRAM_LEADERBOARD))
-                .senderType(PlayerSource::class.java)
+            ctx.adminPlayerCommand("hologram", "update", permission = Permission.of(Perms.ADMIN_HOLOGRAM_LEADERBOARD))
                 .handler { command ->
                     val admin: Player = command.sender().source()
                     if (!allowShowcaseTarget(admin, ShowcaseTarget.HOLOGRAM)) return@handler
@@ -212,12 +171,7 @@ class SystemCommands(private val ctx: CommandContext) {
 
         // Showcase mode (switching vs individual)
         cm.command(
-            ctx.rootCommandBuilder()
-                .literal("admin")
-                .literal("display")
-                .literal("mode")
-                .permission(Permission.of(Perms.ADMIN_SETTINGS_EDIT))
-                .senderType(PlayerSource::class.java)
+            ctx.adminPlayerCommand("display", "mode", permission = Permission.of(Perms.ADMIN_SETTINGS_EDIT))
                 .required("value", stringParser(), showcaseModeSuggestions)
                 .handler { command ->
                     val admin: Player = command.sender().source()
@@ -249,8 +203,8 @@ class SystemCommands(private val ctx: CommandContext) {
         )
 
         // Legacy settings hub
-        ctx.registerMenuRoute(
-            literals = listOf("admin", "settings"),
+        ctx.registerAdminMenu(
+            "settings",
             permission = Permission.anyOf(
                 Permission.of(Perms.ADMIN_SETTINGS_EDIT),
                 Permission.of(Perms.ADMIN_SYSTEM_TOGGLE),
@@ -261,9 +215,8 @@ class SystemCommands(private val ctx: CommandContext) {
                 Permission.of(Perms.ADMIN_REWARD_EDIT),
                 Permission.of(Perms.ADMIN_NPC_MAYOR),
                 Permission.of(Perms.ADMIN_HOLOGRAM_LEADERBOARD)
-            ),
-            menuFactory = { AdminSettingsMenu(plugin) }
-        )
+            )
+        ) { AdminSettingsMenu(plugin) }
 
         // Menu shortcuts
         ctx.registerSettingsMenus("enabled", "public_enabled", "pause_enabled") { AdminSettingsGeneralMenu(plugin) }
@@ -284,11 +237,7 @@ class SystemCommands(private val ctx: CommandContext) {
             Permission.of(Perms.ADMIN_HOLOGRAM_LEADERBOARD)
         )
         ctx.registerSettingsMenus("display", permission = displayPermission) { AdminDisplayMenu(plugin) }
-        ctx.registerMenuRoute(
-            literals = listOf("admin", "display"),
-            permission = displayPermission,
-            menuFactory = { AdminDisplayMenu(plugin) }
-        )
+        ctx.registerAdminMenu("display", permission = displayPermission) { AdminDisplayMenu(plugin) }
 
         // Settings commands
         ctx.registerBooleanSetting(
@@ -333,21 +282,18 @@ class SystemCommands(private val ctx: CommandContext) {
                         ctx.msg(admin, "admin.settings.value_bool_invalid")
                         return@handler
                     }
-                    plugin.scope.launch(plugin.mainDispatcher) {
+                    ctx.launchAction(admin) {
                         val path = if (plugin.settings.displayReward.configured) {
                             "display_reward.rank.enabled"
                         } else {
                             "title.username_group_enabled"
                         }
-                        ctx.dispatch(
+                        plugin.adminUseCases.displayRewards.updateDisplayRewardConfig(
                             admin,
-                            plugin.adminUseCases.displayRewards.updateDisplayRewardConfig(
-                                admin,
-                                path,
-                                value,
-                                "admin.settings.mayor_group_enabled_set",
-                                mapOf("value" to value.toString())
-                            )
+                            path,
+                            value,
+                            "admin.settings.mayor_group_enabled_set",
+                            mapOf("value" to value.toString())
                         )
                     }
                 }
@@ -363,21 +309,18 @@ class SystemCommands(private val ctx: CommandContext) {
                         ctx.msg(admin, "admin.settings.mayor_group_invalid")
                         return@handler
                     }
-                    plugin.scope.launch(plugin.mainDispatcher) {
+                    ctx.launchAction(admin) {
                         val path = if (plugin.settings.displayReward.configured) {
                             "display_reward.rank.luckperms_group"
                         } else {
                             "title.username_group"
                         }
-                        ctx.dispatch(
+                        plugin.adminUseCases.displayRewards.updateDisplayRewardConfig(
                             admin,
-                            plugin.adminUseCases.displayRewards.updateDisplayRewardConfig(
-                                admin,
-                                path,
-                                value,
-                                "admin.settings.mayor_group_set",
-                                mapOf("value" to value)
-                            )
+                            path,
+                            value,
+                            "admin.settings.mayor_group_set",
+                            mapOf("value" to value)
                         )
                     }
                 }
@@ -423,17 +366,13 @@ class SystemCommands(private val ctx: CommandContext) {
             Permission.of(Perms.ADMIN_SETTINGS_EDIT)
         )
 
-        ctx.registerMenuRoute(listOf("admin", "reward"), viewPerm, { AdminSettingsMayorGroupMenu(plugin) })
-        ctx.registerMenuRoute(listOf("admin", "reward", "tracks"), viewPerm, { AdminDisplayRewardTargetsMenu(plugin, DisplayRewardTargetKind.TRACKS) })
-        ctx.registerMenuRoute(listOf("admin", "reward", "groups"), viewPerm, { AdminDisplayRewardTargetsMenu(plugin, DisplayRewardTargetKind.GROUPS) })
-        ctx.registerMenuRoute(listOf("admin", "reward", "users"), viewPerm, { AdminDisplayRewardTargetsMenu(plugin, DisplayRewardTargetKind.USERS) })
+        ctx.registerAdminMenu("reward", permission = viewPerm) { AdminSettingsMayorGroupMenu(plugin) }
+        ctx.registerAdminMenu("reward", "tracks", permission = viewPerm) { AdminDisplayRewardTargetsMenu(plugin, DisplayRewardTargetKind.TRACKS) }
+        ctx.registerAdminMenu("reward", "groups", permission = viewPerm) { AdminDisplayRewardTargetsMenu(plugin, DisplayRewardTargetKind.GROUPS) }
+        ctx.registerAdminMenu("reward", "users", permission = viewPerm) { AdminDisplayRewardTargetsMenu(plugin, DisplayRewardTargetKind.USERS) }
 
         cm.command(
-            ctx.rootCommandBuilder()
-                .literal("admin")
-                .literal("reward")
-                .literal("health")
-                .permission(viewPerm)
+            ctx.adminCommand("reward", "health", permission = viewPerm)
                 .handler { command ->
                     val sender = command.sender().source()
                     val admin = sender as? Player
@@ -446,25 +385,17 @@ class SystemCommands(private val ctx: CommandContext) {
         )
 
         cm.command(
-            ctx.rootCommandBuilder()
-                .literal("admin")
-                .literal("reward")
-                .literal("sync")
-                .permission(editPerm)
+            ctx.adminCommand("reward", "sync", permission = editPerm)
                 .handler { command ->
                     val sender = command.sender().source()
-                    plugin.scope.launch(plugin.mainDispatcher) {
-                        ctx.dispatch(sender, plugin.adminUseCases.displayRewards.syncDisplayReward(sender as? Player))
+                    ctx.launchAction(sender) {
+                        plugin.adminUseCases.displayRewards.syncDisplayReward(sender as? Player)
                     }
                 }
         )
 
         cm.command(
-            ctx.rootCommandBuilder()
-                .literal("admin")
-                .literal("reward")
-                .literal("default")
-                .permission(editPerm)
+            ctx.adminCommand("reward", "default", permission = editPerm)
                 .required("mode", stringParser(), rewardModeSuggestions)
                 .handler { command ->
                     ctx.withPlayer(command.sender().source()) { admin ->
@@ -473,20 +404,15 @@ class SystemCommands(private val ctx: CommandContext) {
                             ctx.msg(admin, "admin.settings.display_reward_mode_invalid")
                             return@withPlayer
                         }
-                        plugin.scope.launch(plugin.mainDispatcher) {
-                            ctx.dispatch(admin, plugin.adminUseCases.displayRewards.setDisplayRewardDefaultMode(admin, mode))
+                        ctx.launchAction(admin) {
+                            plugin.adminUseCases.displayRewards.setDisplayRewardDefaultMode(admin, mode)
                         }
                     }
                 }
         )
 
         cm.command(
-            ctx.rootCommandBuilder()
-                .literal("admin")
-                .literal("reward")
-                .literal("list")
-                .permission(viewPerm)
-                .senderType(PlayerSource::class.java)
+            ctx.adminPlayerCommand("reward", "list", permission = viewPerm)
                 .handler { command ->
                     val admin: Player = command.sender().source()
                     ctx.dispatch(admin, plugin.adminUseCases.displayRewards.listDisplayRewardTargets(admin, null))
@@ -494,12 +420,7 @@ class SystemCommands(private val ctx: CommandContext) {
         )
 
         cm.command(
-            ctx.rootCommandBuilder()
-                .literal("admin")
-                .literal("reward")
-                .literal("list")
-                .permission(viewPerm)
-                .senderType(PlayerSource::class.java)
+            ctx.adminPlayerCommand("reward", "list", permission = viewPerm)
                 .required("type", stringParser(), rewardViewTargetTypeSuggestions)
                 .handler { command ->
                     val admin: Player = command.sender().source()
@@ -513,12 +434,7 @@ class SystemCommands(private val ctx: CommandContext) {
         )
 
         fun targetCommand(action: String, withMode: Boolean) {
-            var builder = ctx.rootCommandBuilder()
-                .literal("admin")
-                .literal("reward")
-                .literal(action)
-                .permission(if (action == "inspect") viewPerm else editPerm)
-                .senderType(PlayerSource::class.java)
+            var builder = ctx.adminPlayerCommand("reward", action, permission = if (action == "inspect") viewPerm else editPerm)
                 .required("type", stringParser(), if (action == "inspect") rewardViewTargetTypeSuggestions else rewardTargetTypeSuggestions)
                 .required("target", stringParser(), rewardTargetSuggestions)
             if (withMode) {
@@ -556,8 +472,8 @@ class SystemCommands(private val ctx: CommandContext) {
                                     }
                                 }
                             }
-                        "remove" -> plugin.scope.launch(plugin.mainDispatcher) {
-                            ctx.dispatch(admin, plugin.adminUseCases.displayRewards.removeDisplayRewardTarget(admin, type, target))
+                        "remove" -> ctx.launchAction(admin) {
+                            plugin.adminUseCases.displayRewards.removeDisplayRewardTarget(admin, type, target)
                         }
                         "add", "edit" -> {
                             val mode = DisplayRewardMode.parse(command.get<String>("mode"))
@@ -565,8 +481,8 @@ class SystemCommands(private val ctx: CommandContext) {
                                 ctx.msg(admin, "admin.settings.display_reward_mode_invalid")
                                 return@handler
                             }
-                            plugin.scope.launch(plugin.mainDispatcher) {
-                                ctx.dispatch(admin, plugin.adminUseCases.displayRewards.setDisplayRewardTarget(admin, type, target, mode))
+                            ctx.launchAction(admin) {
+                                plugin.adminUseCases.displayRewards.setDisplayRewardTarget(admin, type, target, mode)
                             }
                         }
                     }
@@ -579,13 +495,7 @@ class SystemCommands(private val ctx: CommandContext) {
         targetCommand("edit", withMode = true)
 
         cm.command(
-            ctx.rootCommandBuilder()
-                .literal("admin")
-                .literal("reward")
-                .literal("rank")
-                .literal("group")
-                .permission(editPerm)
-                .senderType(PlayerSource::class.java)
+            ctx.adminPlayerCommand("reward", "rank", "group", permission = editPerm)
                 .required("value", stringParser(), SuggestionProvider.blockingStrings<Source> { context, _ ->
                     if (!canSuggestReward(context.sender().source(), edit = true)) emptyList() else luckPermsGroupNames()
                 })
@@ -596,16 +506,13 @@ class SystemCommands(private val ctx: CommandContext) {
                         ctx.msg(admin, "admin.settings.mayor_group_invalid")
                         return@handler
                     }
-                    plugin.scope.launch(plugin.mainDispatcher) {
-                        ctx.dispatch(
+                    ctx.launchAction(admin) {
+                        plugin.adminUseCases.displayRewards.updateDisplayRewardConfig(
                             admin,
-                            plugin.adminUseCases.displayRewards.updateDisplayRewardConfig(
-                                admin,
-                                "display_reward.rank.luckperms_group",
-                                value,
-                                "admin.settings.display_reward_rank_group_set",
-                                mapOf("value" to value)
-                            )
+                            "display_reward.rank.luckperms_group",
+                            value,
+                            "admin.settings.display_reward_rank_group_set",
+                            mapOf("value" to value)
                         )
                     }
                 }
@@ -619,13 +526,7 @@ class SystemCommands(private val ctx: CommandContext) {
         val cm = ctx.cm
 
         cm.command(
-            ctx.rootCommandBuilder()
-                .literal("admin")
-                .literal("reward")
-                .literal("tag")
-                .literal("id")
-                .permission(editPerm)
-                .senderType(PlayerSource::class.java)
+            ctx.adminPlayerCommand("reward", "tag", "id", permission = editPerm)
                 .required("value", stringParser(), tagIdSuggestions)
                 .handler { command ->
                     val admin: Player = command.sender().source()
@@ -634,29 +535,20 @@ class SystemCommands(private val ctx: CommandContext) {
                         ctx.msg(admin, "admin.settings.display_reward_tag_id_invalid")
                         return@handler
                     }
-                    plugin.scope.launch(plugin.mainDispatcher) {
-                        ctx.dispatch(
+                    ctx.launchAction(admin) {
+                        plugin.adminUseCases.displayRewards.updateDisplayRewardConfig(
                             admin,
-                            plugin.adminUseCases.displayRewards.updateDisplayRewardConfig(
-                                admin,
-                                "display_reward.tag.deluxe_tag_id",
-                                value,
-                                "admin.settings.display_reward_tag_id_set",
-                                mapOf("value" to value)
-                            )
+                            "display_reward.tag.deluxe_tag_id",
+                            value,
+                            "admin.settings.display_reward_tag_id_set",
+                            mapOf("value" to value)
                         )
                     }
                 }
         )
 
         cm.command(
-            ctx.rootCommandBuilder()
-                .literal("admin")
-                .literal("reward")
-                .literal("tag")
-                .literal("display")
-                .permission(editPerm)
-                .senderType(PlayerSource::class.java)
+            ctx.adminPlayerCommand("reward", "tag", "display", permission = editPerm)
                 .required("value", greedyStringParser())
                 .handler { command ->
                     val admin: Player = command.sender().source()
@@ -665,29 +557,20 @@ class SystemCommands(private val ctx: CommandContext) {
                         ctx.msg(admin, "admin.settings.display_reward_value_required")
                         return@handler
                     }
-                    plugin.scope.launch(plugin.mainDispatcher) {
-                        ctx.dispatch(
+                    ctx.launchAction(admin) {
+                        plugin.adminUseCases.displayRewards.updateDisplayRewardConfig(
                             admin,
-                            plugin.adminUseCases.displayRewards.updateDisplayRewardConfig(
-                                admin,
-                                "display_reward.tag.display",
-                                value,
-                                "admin.settings.display_reward_tag_display_set",
-                                mapOf("value" to value)
-                            )
+                            "display_reward.tag.display",
+                            value,
+                            "admin.settings.display_reward_tag_display_set",
+                            mapOf("value" to value)
                         )
                     }
                 }
         )
 
         cm.command(
-            ctx.rootCommandBuilder()
-                .literal("admin")
-                .literal("reward")
-                .literal("tag")
-                .literal("description")
-                .permission(editPerm)
-                .senderType(PlayerSource::class.java)
+            ctx.adminPlayerCommand("reward", "tag", "description", permission = editPerm)
                 .required("value", greedyStringParser())
                 .handler { command ->
                     val admin: Player = command.sender().source()
@@ -696,28 +579,20 @@ class SystemCommands(private val ctx: CommandContext) {
                         ctx.msg(admin, "admin.settings.display_reward_value_required")
                         return@handler
                     }
-                    plugin.scope.launch(plugin.mainDispatcher) {
-                        ctx.dispatch(
+                    ctx.launchAction(admin) {
+                        plugin.adminUseCases.displayRewards.updateDisplayRewardConfig(
                             admin,
-                            plugin.adminUseCases.displayRewards.updateDisplayRewardConfig(
-                                admin,
-                                "display_reward.tag.description",
-                                value,
-                                "admin.settings.display_reward_tag_description_set",
-                                mapOf("value" to value)
-                            )
+                            "display_reward.tag.description",
+                            value,
+                            "admin.settings.display_reward_tag_description_set",
+                            mapOf("value" to value)
                         )
                     }
                 }
         )
 
         cm.command(
-            ctx.rootCommandBuilder()
-                .literal("admin")
-                .literal("reward")
-                .literal("tag")
-                .literal("before_rank")
-                .permission(editPerm)
+            ctx.adminCommand("reward", "tag", "before_rank", permission = editPerm)
                 .required("value", stringParser(), booleanSuggestions)
                 .handler { command ->
                     val sender = command.sender().source()
@@ -726,16 +601,13 @@ class SystemCommands(private val ctx: CommandContext) {
                         ctx.msg(sender, "admin.settings.value_bool_invalid")
                         return@handler
                     }
-                    plugin.scope.launch(plugin.mainDispatcher) {
-                        ctx.dispatch(
-                            sender,
-                            plugin.adminUseCases.displayRewards.updateDisplayRewardConfig(
-                                admin,
-                                "display_reward.tag.render_before_luckperms",
-                                value,
-                                "admin.settings.display_reward_tag_before_rank_set",
-                                mapOf("value" to value.toString())
-                            )
+                    ctx.launchAction(sender) {
+                        plugin.adminUseCases.displayRewards.updateDisplayRewardConfig(
+                            admin,
+                            "display_reward.tag.render_before_luckperms",
+                            value,
+                            "admin.settings.display_reward_tag_before_rank_set",
+                            mapOf("value" to value.toString())
                         )
                     }
                 }

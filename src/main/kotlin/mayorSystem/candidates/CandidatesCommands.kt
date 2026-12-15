@@ -7,13 +7,10 @@ import mayorSystem.candidates.ui.AdminSettingsApplyMenu
 import mayorSystem.data.CandidateStatus
 import mayorSystem.security.Perms
 import mayorSystem.util.ProfileResolver
-import org.bukkit.Bukkit
 import org.bukkit.entity.Player
-import org.incendo.cloud.paper.util.sender.PlayerSource
 import org.incendo.cloud.permission.Permission
 import org.incendo.cloud.parser.standard.IntegerParser.integerParser
 import org.incendo.cloud.parser.standard.StringParser.stringParser
-import org.incendo.cloud.suggestion.SuggestionProvider
 import java.math.BigDecimal
 import java.time.OffsetDateTime
 import java.time.Instant
@@ -22,10 +19,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 class CandidatesCommands(private val ctx: CommandContext) {
-    private val onlinePlayerSuggestions = SuggestionProvider.blockingStrings<org.incendo.cloud.paper.util.sender.Source> { _, _ ->
-        Bukkit.getOnlinePlayers().map { it.name }.sortedBy { it.lowercase() }
-    }
-
     private fun resolveProfile(
         admin: Player,
         name: String,
@@ -43,62 +36,49 @@ class CandidatesCommands(private val ctx: CommandContext) {
         val plugin = ctx.plugin
         val cm = ctx.cm
 
-        ctx.registerMenuRoute(
-            literals = listOf("admin", "candidates"),
+        ctx.registerAdminMenu(
+            "candidates",
             permission = Permission.anyOf(
                 Permission.of(Perms.ADMIN_CANDIDATES_REMOVE),
                 Permission.of(Perms.ADMIN_CANDIDATES_RESTORE),
                 Permission.of(Perms.ADMIN_CANDIDATES_PROCESS),
                 Permission.of(Perms.ADMIN_CANDIDATES_APPLYBAN)
-            ),
-            menuFactory = { AdminCandidatesMenu(plugin) }
-        )
+            )
+        ) { AdminCandidatesMenu(plugin) }
 
-        ctx.registerMenuRoute(
-            literals = listOf("admin", "candidates", "remove"),
-            permission = Permission.of(Perms.ADMIN_CANDIDATES_REMOVE),
-            menuFactory = { AdminCandidatesMenu(plugin) }
-        )
-        ctx.registerMenuRoute(
-            literals = listOf("admin", "candidates", "restore"),
-            permission = Permission.of(Perms.ADMIN_CANDIDATES_RESTORE),
-            menuFactory = { AdminCandidatesMenu(plugin) }
-        )
-        ctx.registerMenuRoute(
-            literals = listOf("admin", "candidates", "process"),
-            permission = Permission.of(Perms.ADMIN_CANDIDATES_PROCESS),
-            menuFactory = { AdminCandidatesMenu(plugin) }
-        )
-        ctx.registerMenuRoute(
-            literals = listOf("admin", "candidates", "applyban"),
-            permission = Permission.of(Perms.ADMIN_CANDIDATES_APPLYBAN),
-            menuFactory = { AdminApplyBanSearchMenu(plugin) }
-        )
-        ctx.registerMenuRoute(
-            literals = listOf("admin", "candidates", "applyban", "perm"),
-            permission = Permission.of(Perms.ADMIN_CANDIDATES_APPLYBAN),
-            menuFactory = { AdminApplyBanSearchMenu(plugin) }
-        )
-        ctx.registerMenuRoute(
-            literals = listOf("admin", "candidates", "applyban", "temp"),
-            permission = Permission.of(Perms.ADMIN_CANDIDATES_APPLYBAN),
-            menuFactory = { AdminApplyBanSearchMenu(plugin) }
-        )
-        ctx.registerMenuRoute(
-            literals = listOf("admin", "candidates", "applyban", "clear"),
-            permission = Permission.of(Perms.ADMIN_CANDIDATES_APPLYBAN),
-            menuFactory = { AdminApplyBanSearchMenu(plugin) }
-        )
+        ctx.registerAdminMenu(
+            "candidates", "remove",
+            permission = Permission.of(Perms.ADMIN_CANDIDATES_REMOVE)
+        ) { AdminCandidatesMenu(plugin) }
+        ctx.registerAdminMenu(
+            "candidates", "restore",
+            permission = Permission.of(Perms.ADMIN_CANDIDATES_RESTORE)
+        ) { AdminCandidatesMenu(plugin) }
+        ctx.registerAdminMenu(
+            "candidates", "process",
+            permission = Permission.of(Perms.ADMIN_CANDIDATES_PROCESS)
+        ) { AdminCandidatesMenu(plugin) }
+        ctx.registerAdminMenu(
+            "candidates", "applyban",
+            permission = Permission.of(Perms.ADMIN_CANDIDATES_APPLYBAN)
+        ) { AdminApplyBanSearchMenu(plugin) }
+        ctx.registerAdminMenu(
+            "candidates", "applyban", "perm",
+            permission = Permission.of(Perms.ADMIN_CANDIDATES_APPLYBAN)
+        ) { AdminApplyBanSearchMenu(plugin) }
+        ctx.registerAdminMenu(
+            "candidates", "applyban", "temp",
+            permission = Permission.of(Perms.ADMIN_CANDIDATES_APPLYBAN)
+        ) { AdminApplyBanSearchMenu(plugin) }
+        ctx.registerAdminMenu(
+            "candidates", "applyban", "clear",
+            permission = Permission.of(Perms.ADMIN_CANDIDATES_APPLYBAN)
+        ) { AdminApplyBanSearchMenu(plugin) }
 
         // Candidate status commands
         cm.command(
-            ctx.rootCommandBuilder()
-                .literal("admin")
-                .literal("candidates")
-                .literal("remove")
-                .permission(Permission.of(Perms.ADMIN_CANDIDATES_REMOVE))
-                .senderType(PlayerSource::class.java)
-                .required("player", stringParser(), onlinePlayerSuggestions)
+            ctx.adminPlayerCommand("candidates", "remove", permission = Permission.of(Perms.ADMIN_CANDIDATES_REMOVE))
+                .required("player", stringParser(), ctx.onlinePlayerSuggestions)
                 .handler { command ->
                     val admin = command.sender().source()
                     val name = command.get<String>("player")
@@ -107,13 +87,8 @@ class CandidatesCommands(private val ctx: CommandContext) {
         )
 
         cm.command(
-            ctx.rootCommandBuilder()
-                .literal("admin")
-                .literal("candidates")
-                .literal("restore")
-                .permission(Permission.of(Perms.ADMIN_CANDIDATES_RESTORE))
-                .senderType(PlayerSource::class.java)
-                .required("player", stringParser(), onlinePlayerSuggestions)
+            ctx.adminPlayerCommand("candidates", "restore", permission = Permission.of(Perms.ADMIN_CANDIDATES_RESTORE))
+                .required("player", stringParser(), ctx.onlinePlayerSuggestions)
                 .handler { command ->
                     val admin = command.sender().source()
                     val name = command.get<String>("player")
@@ -122,13 +97,8 @@ class CandidatesCommands(private val ctx: CommandContext) {
         )
 
         cm.command(
-            ctx.rootCommandBuilder()
-                .literal("admin")
-                .literal("candidates")
-                .literal("process")
-                .permission(Permission.of(Perms.ADMIN_CANDIDATES_PROCESS))
-                .senderType(PlayerSource::class.java)
-                .required("player", stringParser(), onlinePlayerSuggestions)
+            ctx.adminPlayerCommand("candidates", "process", permission = Permission.of(Perms.ADMIN_CANDIDATES_PROCESS))
+                .required("player", stringParser(), ctx.onlinePlayerSuggestions)
                 .handler { command ->
                     val admin = command.sender().source()
                     val name = command.get<String>("player")
@@ -138,34 +108,22 @@ class CandidatesCommands(private val ctx: CommandContext) {
 
         // Apply bans
         cm.command(
-            ctx.rootCommandBuilder()
-                .literal("admin")
-                .literal("candidates")
-                .literal("applyban")
-                .literal("perm")
-                .permission(Permission.of(Perms.ADMIN_CANDIDATES_APPLYBAN))
-                .senderType(PlayerSource::class.java)
-                .required("player", stringParser(), onlinePlayerSuggestions)
+            ctx.adminPlayerCommand("candidates", "applyban", "perm", permission = Permission.of(Perms.ADMIN_CANDIDATES_APPLYBAN))
+                .required("player", stringParser(), ctx.onlinePlayerSuggestions)
                 .handler { command ->
                     val admin = command.sender().source()
                     val name = command.get<String>("player")
                     resolveProfile(admin, name) { uuid, resolvedName ->
-                        plugin.scope.launch(plugin.mainDispatcher) {
-                            ctx.dispatch(admin, plugin.adminUseCases.candidates.setApplyBanPermanent(admin, uuid, resolvedName))
+                        ctx.launchAction(admin) {
+                            plugin.adminUseCases.candidates.setApplyBanPermanent(admin, uuid, resolvedName)
                         }
                     }
                 }
         )
 
         cm.command(
-            ctx.rootCommandBuilder()
-                .literal("admin")
-                .literal("candidates")
-                .literal("applyban")
-                .literal("temp")
-                .permission(Permission.of(Perms.ADMIN_CANDIDATES_APPLYBAN))
-                .senderType(PlayerSource::class.java)
-                .required("player", stringParser(), onlinePlayerSuggestions)
+            ctx.adminPlayerCommand("candidates", "applyban", "temp", permission = Permission.of(Perms.ADMIN_CANDIDATES_APPLYBAN))
+                .required("player", stringParser(), ctx.onlinePlayerSuggestions)
                 .required("days", integerParser())
                 .handler { command ->
                     val admin = command.sender().source()
@@ -177,28 +135,22 @@ class CandidatesCommands(private val ctx: CommandContext) {
                     val days = rawDays.coerceAtLeast(1)
                     val until = OffsetDateTime.now().plusDays(days.toLong())
                     resolveProfile(admin, name) { uuid, resolvedName ->
-                        plugin.scope.launch(plugin.mainDispatcher) {
-                            ctx.dispatch(admin, plugin.adminUseCases.candidates.setApplyBanTemp(admin, uuid, resolvedName, until))
+                        ctx.launchAction(admin) {
+                            plugin.adminUseCases.candidates.setApplyBanTemp(admin, uuid, resolvedName, until)
                         }
                     }
                 }
         )
 
         cm.command(
-            ctx.rootCommandBuilder()
-                .literal("admin")
-                .literal("candidates")
-                .literal("applyban")
-                .literal("clear")
-                .permission(Permission.of(Perms.ADMIN_CANDIDATES_APPLYBAN))
-                .senderType(PlayerSource::class.java)
-                .required("player", stringParser(), onlinePlayerSuggestions)
+            ctx.adminPlayerCommand("candidates", "applyban", "clear", permission = Permission.of(Perms.ADMIN_CANDIDATES_APPLYBAN))
+                .required("player", stringParser(), ctx.onlinePlayerSuggestions)
                 .handler { command ->
                     val admin = command.sender().source()
                     val name = command.get<String>("player")
                     resolveProfile(admin, name) { uuid, resolvedName ->
-                        plugin.scope.launch(plugin.mainDispatcher) {
-                            ctx.dispatch(admin, plugin.adminUseCases.candidates.clearApplyBan(admin, uuid, resolvedName))
+                        ctx.launchAction(admin) {
+                            plugin.adminUseCases.candidates.clearApplyBan(admin, uuid, resolvedName)
                         }
                     }
                 }

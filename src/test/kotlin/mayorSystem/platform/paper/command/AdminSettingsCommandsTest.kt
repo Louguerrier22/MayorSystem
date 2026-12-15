@@ -18,7 +18,10 @@ import mayorSystem.config.Messages
 import mayorSystem.elections.ElectionsCommands
 import mayorSystem.elections.ui.AdminSettingsTermMenu
 import mayorSystem.governance.GovernanceCommands
+import mayorSystem.maintenance.MaintenanceCommands
 import mayorSystem.messaging.MessagingCommands
+import mayorSystem.monitoring.MonitoringCommands
+import mayorSystem.monitoring.ui.AdminAuditMenu
 import mayorSystem.perks.PerksCommands
 import mayorSystem.security.Perms
 import mayorSystem.service.ActionResult
@@ -30,6 +33,8 @@ import org.bukkit.Server
 import org.bukkit.command.ConsoleCommandSender
 import org.bukkit.entity.Player
 import org.bukkit.plugin.PluginManager
+import org.bukkit.scheduler.BukkitScheduler
+import org.bukkit.scheduler.BukkitTask
 import org.incendo.cloud.Command
 import org.incendo.cloud.context.CommandContext as CloudContext
 import org.incendo.cloud.context.CommandInput
@@ -78,11 +83,13 @@ class AdminSettingsCommandsTest {
         }
         val context = CommandContext(plugin, manager)
         SystemCommands(context).register()
+        GovernanceCommands(context).register()
         ElectionsCommands(context).register()
         CandidatesCommands(context).register()
-        GovernanceCommands(context).register()
-        MessagingCommands(context).register()
         PerksCommands(context).register()
+        MessagingCommands(context).register()
+        MonitoringCommands(context).register()
+        MaintenanceCommands(context).register()
     }
 
     @BeforeTest
@@ -202,9 +209,79 @@ class AdminSettingsCommandsTest {
         verify(exactly = 2) { messages.msg(player, "admin.settings.value_min_adjusted", any()) }
     }
 
+    @Test
+    fun `monitoring and maintenance routes preserve order and sender restrictions`() {
+        val paths = listOf(
+            listOf("monitoring"), listOf("audit"), listOf("health"),
+            listOf("maintenance"), listOf("debug"), listOf("settings", "reload"), listOf("reload")
+        )
+        val registered = commands.map { it.components().map { component -> component.name() } }
+        assertEquals(paths.map { listOf("mayor", "admin") + it }, registered.takeLast(paths.size))
+        paths.forEach { assertTrue(adminRoute(*it.toTypedArray()).senderType().isEmpty) }
+        assertEquals(Permission.of(Perms.ADMIN_AUDIT_VIEW), adminRoute("audit").commandPermission())
+        assertEquals(Permission.of(Perms.ADMIN_HEALTH_VIEW), adminRoute("health").commandPermission())
+        assertEquals(adminRoute("settings", "reload").commandPermission(), adminRoute("reload").commandPermission())
+        assertEquals(PlayerSource::class.java, adminRoute("npc", "spawn").senderType().orElseThrow().type)
+        assertTrue(adminRoute("election", "start").senderType().isEmpty)
+    }
+
+    @Test
+    fun `audit menu keeps player and readiness feedback in order`() {
+        val console = mockk<ConsoleCommandSender>()
+        val consoleSource = mockk<Source>()
+        val gui = mockk<GuiManager>(relaxUnitFun = true)
+        every { consoleSource.source() } returns console
+        every { plugin.isReady() } returnsMany listOf(false, true)
+        every { plugin.gui } returns gui
+
+        val handler = adminRoute("audit").commandExecutionHandler()
+        handler.execute(CloudContext(consoleSource, manager))
+        handler.execute(CloudContext(source, manager))
+        handler.execute(CloudContext(source, manager))
+
+        verifyOrder {
+            messages.msg(console, "errors.player_only")
+            messages.msg(player, "public.loading")
+            gui.open(player, ofType<AdminAuditMenu>())
+        }
+        verify(exactly = 1) { gui.open(any(), any()) }
+    }
+
+    @Test
+    fun `reload aliases dispatch through the main scheduler and reply to the original sender`() {
+        val console = mockk<ConsoleCommandSender>()
+        val consoleSource = mockk<Source>()
+        val scheduler = mockk<BukkitScheduler>()
+        val tasks = mutableListOf<Runnable>()
+        every { consoleSource.source() } returns console
+        every { Bukkit.isPrimaryThread() } returns false
+        every { Bukkit.getScheduler() } returns scheduler
+        every { plugin.isEnabled } returns true
+        every { scheduler.runTask(plugin, capture(tasks)) } returns mockk<BukkitTask>()
+        coEvery { settingsActions.reload(any()) } returns ActionResult.Success("admin.reload_ok")
+
+        adminRoute("settings", "reload").commandExecutionHandler().execute(CloudContext(consoleSource, manager))
+        adminRoute("reload").commandExecutionHandler().execute(CloudContext(source, manager))
+
+        assertEquals(2, tasks.size)
+        coVerify(exactly = 0) { settingsActions.reload(any()) }
+        verify(exactly = 0) { messages.msg(any(), any()) }
+
+        tasks.forEach(Runnable::run)
+
+        coVerifyOrder {
+            settingsActions.reload(null)
+            messages.msg(console, "admin.reload_ok")
+            settingsActions.reload(player)
+            messages.msg(player, "admin.reload_ok")
+        }
+    }
+
+    private fun route(vararg path: String): Command<Source> = adminRoute("settings", *path)
+
     @Suppress("UNCHECKED_CAST")
-    private fun route(vararg path: String): Command<Source> = commands.single {
-        it.components().map { component -> component.name() } == listOf("mayor", "admin", "settings") + path
+    private fun adminRoute(vararg path: String): Command<Source> = commands.single {
+        it.components().map { component -> component.name() } == listOf("mayor", "admin") + path
     } as Command<Source>
 
     private fun execute(route: String, value: Any) {

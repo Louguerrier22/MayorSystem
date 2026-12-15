@@ -33,11 +33,7 @@ class MessagingCommands(private val ctx: CommandContext) {
             Permission.of(Perms.ADMIN_SETTINGS_EDIT)
         )
 
-        ctx.registerMenuRoute(
-            literals = listOf("admin", "messaging"),
-            permission = messagingPerm,
-            menuFactory = { AdminMessagingMenu(plugin) }
-        )
+        ctx.registerAdminMenu("messaging", permission = messagingPerm) { AdminMessagingMenu(plugin) }
 
         ctx.registerSettingsMenus("chat_prompts", permission = messagingPerm) { AdminSettingsChatPromptsMenu(plugin) }
         ctx.registerSettingsMenus("broadcasts", permission = messagingPerm) { AdminBroadcastSettingsMenu(plugin) }

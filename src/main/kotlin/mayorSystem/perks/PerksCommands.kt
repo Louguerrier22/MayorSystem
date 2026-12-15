@@ -8,13 +8,10 @@ import mayorSystem.perks.ui.AdminPerkRequestsMenu
 import mayorSystem.perks.ui.AdminPerksMenu
 import mayorSystem.perks.ui.AdminSettingsCustomRequestsMenu
 import mayorSystem.security.Perms
-import org.bukkit.Bukkit
-import org.incendo.cloud.paper.util.sender.PlayerSource
 import org.incendo.cloud.permission.Permission
 import org.incendo.cloud.parser.standard.IntegerParser.integerParser
 import org.incendo.cloud.parser.standard.StringParser.stringParser
 import org.incendo.cloud.suggestion.SuggestionProvider
-import kotlinx.coroutines.launch
 
 class PerksCommands(private val ctx: CommandContext) {
     private val perkSectionSuggestions = SuggestionProvider.blockingStrings<org.incendo.cloud.paper.util.sender.Source> { _, _ ->
@@ -50,8 +47,7 @@ class PerksCommands(private val ctx: CommandContext) {
     private val approveDenySuggestions = SuggestionProvider.suggestingStrings<org.incendo.cloud.paper.util.sender.Source>("approve", "deny")
 
     private val refreshTargetSuggestions = SuggestionProvider.blockingStrings<org.incendo.cloud.paper.util.sender.Source> { _, _ ->
-        val names = Bukkit.getOnlinePlayers().map { it.name }.sortedBy { it.lowercase() }
-        listOf("--all") + names
+        listOf("--all") + ctx.onlinePlayerNames()
     }
 
     private val customConditionSuggestions = SuggestionProvider.suggestingStrings<org.incendo.cloud.paper.util.sender.Source>(
@@ -62,38 +58,23 @@ class PerksCommands(private val ctx: CommandContext) {
         val plugin = ctx.plugin
         val cm = ctx.cm
 
-        ctx.registerMenuRoute(
-            literals = listOf("admin", "perks"),
+        ctx.registerAdminMenu(
+            "perks",
             permission = Permission.anyOf(
                 Permission.of(Perms.ADMIN_PERKS_CATALOG),
                 Permission.of(Perms.ADMIN_PERKS_REQUESTS),
                 Permission.of(Perms.ADMIN_PERKS_REFRESH)
-            ),
-            menuFactory = { AdminPerksMenu(plugin) }
-        )
+            )
+        ) { AdminPerksMenu(plugin) }
 
         // Refresh menu route
-        cm.command(
-            ctx.rootCommandBuilder()
-                .literal("admin")
-                .literal("perks")
-                .literal("refresh")
-                .permission(Permission.of(Perms.ADMIN_PERKS_REFRESH))
-                .handler { command ->
-                    val sender = command.sender().source()
-                    ctx.withPlayer(sender) { admin ->
-                        plugin.gui.open(admin, AdminPerkRefreshMenu(plugin))
-                    }
-                }
-        )
+        ctx.registerAdminMenu(
+            "perks", "refresh",
+            permission = Permission.of(Perms.ADMIN_PERKS_REFRESH)
+        ) { AdminPerkRefreshMenu(plugin) }
 
         cm.command(
-            ctx.rootCommandBuilder()
-                .literal("admin")
-                .literal("perks")
-                .literal("refresh")
-                .permission(Permission.of(Perms.ADMIN_PERKS_REFRESH))
-                .senderType(PlayerSource::class.java)
+            ctx.adminPlayerCommand("perks", "refresh", permission = Permission.of(Perms.ADMIN_PERKS_REFRESH))
                 .required("target", stringParser(), refreshTargetSuggestions)
                 .handler { command ->
                     val admin = command.sender().source()
@@ -101,8 +82,8 @@ class PerksCommands(private val ctx: CommandContext) {
 
                     val normalizedTarget = target.removePrefix("--")
                     if (normalizedTarget.equals("all", ignoreCase = true)) {
-                        plugin.scope.launch(plugin.mainDispatcher) {
-                            ctx.dispatch(admin, plugin.adminUseCases.perks.refreshPerksAll(admin))
+                        ctx.launchAction(admin) {
+                            plugin.adminUseCases.perks.refreshPerksAll(admin)
                         }
                         return@handler
                     }
@@ -114,74 +95,44 @@ class PerksCommands(private val ctx: CommandContext) {
                         return@handler
                     }
 
-                    plugin.scope.launch(plugin.mainDispatcher) {
-                        ctx.dispatch(admin, plugin.adminUseCases.perks.refreshPerksPlayer(admin, p))
+                    ctx.launchAction(admin) {
+                        plugin.adminUseCases.perks.refreshPerksPlayer(admin, p)
                     }
                 }
         )
 
         // Requests menu routes
-        ctx.registerMenuRoute(
-            literals = listOf("admin", "perks", "requests"),
-            permission = Permission.of(Perms.ADMIN_PERKS_REQUESTS),
-            menuFactory = { AdminPerkRequestsMenu(plugin) }
-        )
-        ctx.registerMenuRoute(
-            literals = listOf("admin", "perks", "requests", "approve"),
-            permission = Permission.of(Perms.ADMIN_PERKS_REQUESTS),
-            menuFactory = { AdminPerkRequestsMenu(plugin) }
-        )
-        ctx.registerMenuRoute(
-            literals = listOf("admin", "perks", "requests", "deny"),
-            permission = Permission.of(Perms.ADMIN_PERKS_REQUESTS),
-            menuFactory = { AdminPerkRequestsMenu(plugin) }
-        )
+        ctx.registerAdminMenu(
+            "perks", "requests",
+            permission = Permission.of(Perms.ADMIN_PERKS_REQUESTS)
+        ) { AdminPerkRequestsMenu(plugin) }
+        ctx.registerAdminMenu(
+            "perks", "requests", "approve",
+            permission = Permission.of(Perms.ADMIN_PERKS_REQUESTS)
+        ) { AdminPerkRequestsMenu(plugin) }
+        ctx.registerAdminMenu(
+            "perks", "requests", "deny",
+            permission = Permission.of(Perms.ADMIN_PERKS_REQUESTS)
+        ) { AdminPerkRequestsMenu(plugin) }
 
-        cm.command(
-            ctx.rootCommandBuilder()
-                .literal("admin")
-                .literal("perks")
-                .literal("requests")
-                .literal("approve")
-                .permission(Permission.of(Perms.ADMIN_PERKS_REQUESTS))
-                .senderType(PlayerSource::class.java)
-                .required("id", integerParser(), requestIdSuggestions)
-                .handler { command ->
-                    val admin = command.sender().source()
-                    val id = command.get<Int>("id")
-                    val term = plugin.termService.computeNow().second
-                    plugin.scope.launch(plugin.mainDispatcher) {
-                        ctx.dispatch(admin, plugin.adminUseCases.perks.setRequestStatus(admin, term, id, RequestStatus.APPROVED))
+        for ((action, status) in listOf("approve" to RequestStatus.APPROVED, "deny" to RequestStatus.DENIED)) {
+            cm.command(
+                ctx.adminPlayerCommand("perks", "requests", action, permission = Permission.of(Perms.ADMIN_PERKS_REQUESTS))
+                    .required("id", integerParser(), requestIdSuggestions)
+                    .handler { command ->
+                        val admin = command.sender().source()
+                        val id = command.get<Int>("id")
+                        val term = plugin.termService.computeNow().second
+                        ctx.launchAction(admin) {
+                            plugin.adminUseCases.perks.setRequestStatus(admin, term, id, status)
+                        }
                     }
-                }
-        )
-
-        cm.command(
-            ctx.rootCommandBuilder()
-                .literal("admin")
-                .literal("perks")
-                .literal("requests")
-                .literal("deny")
-                .permission(Permission.of(Perms.ADMIN_PERKS_REQUESTS))
-                .senderType(PlayerSource::class.java)
-                .required("id", integerParser(), requestIdSuggestions)
-                .handler { command ->
-                    val admin = command.sender().source()
-                    val id = command.get<Int>("id")
-                    val term = plugin.termService.computeNow().second
-                    plugin.scope.launch(plugin.mainDispatcher) {
-                        ctx.dispatch(admin, plugin.adminUseCases.perks.setRequestStatus(admin, term, id, RequestStatus.DENIED))
-                    }
-                }
-        )
+            )
+        }
 
         // /mayor admin customperk <id> <approve|deny>
         cm.command(
-            ctx.rootCommandBuilder()
-                .literal("admin")
-                .literal("customperk")
-                .permission(Permission.of(Perms.ADMIN_PERKS_REQUESTS))
-                .senderType(PlayerSource::class.java)
+            ctx.adminPlayerCommand("customperk", permission = Permission.of(Perms.ADMIN_PERKS_REQUESTS))
                 .required("id", integerParser(), requestIdSuggestions)
                 .required("action", stringParser(), approveDenySuggestions)
                 .handler { command ->
@@ -198,42 +149,32 @@ class PerksCommands(private val ctx: CommandContext) {
                         ctx.msg(admin, "admin.perks.request_action_invalid")
                         return@handler
                     }
-                    plugin.scope.launch(plugin.mainDispatcher) {
-                        ctx.dispatch(admin, plugin.adminUseCases.perks.setRequestStatus(admin, term, id, status))
+                    ctx.launchAction(admin) {
+                        plugin.adminUseCases.perks.setRequestStatus(admin, term, id, status)
                     }
                 }
         )
 
         // Catalog menu routes
-        ctx.registerMenuRoute(
-            literals = listOf("admin", "perks", "catalog"),
-            permission = Permission.of(Perms.ADMIN_PERKS_CATALOG),
-            menuFactory = { AdminPerkCatalogMenu(plugin) }
-        )
-        ctx.registerMenuRoute(
-            literals = listOf("admin", "perks", "catalog", "section"),
-            permission = Permission.of(Perms.ADMIN_PERKS_CATALOG),
-            menuFactory = { AdminPerkCatalogMenu(plugin) }
-        )
-        ctx.registerMenuRoute(
-            literals = listOf("admin", "perks", "catalog", "perk"),
-            permission = Permission.of(Perms.ADMIN_PERKS_CATALOG),
-            menuFactory = { AdminPerkCatalogMenu(plugin) }
-        )
-        ctx.registerMenuRoute(
-            literals = listOf("admin", "customperk"),
-            permission = Permission.of(Perms.ADMIN_PERKS_REQUESTS),
-            menuFactory = { AdminPerkRequestsMenu(plugin) }
-        )
+        ctx.registerAdminMenu(
+            "perks", "catalog",
+            permission = Permission.of(Perms.ADMIN_PERKS_CATALOG)
+        ) { AdminPerkCatalogMenu(plugin) }
+        ctx.registerAdminMenu(
+            "perks", "catalog", "section",
+            permission = Permission.of(Perms.ADMIN_PERKS_CATALOG)
+        ) { AdminPerkCatalogMenu(plugin) }
+        ctx.registerAdminMenu(
+            "perks", "catalog", "perk",
+            permission = Permission.of(Perms.ADMIN_PERKS_CATALOG)
+        ) { AdminPerkCatalogMenu(plugin) }
+        ctx.registerAdminMenu(
+            "customperk",
+            permission = Permission.of(Perms.ADMIN_PERKS_REQUESTS)
+        ) { AdminPerkRequestsMenu(plugin) }
 
         cm.command(
-            ctx.rootCommandBuilder()
-                .literal("admin")
-                .literal("perks")
-                .literal("catalog")
-                .literal("section")
-                .permission(Permission.of(Perms.ADMIN_PERKS_CATALOG))
-                .senderType(PlayerSource::class.java)
+            ctx.adminPlayerCommand("perks", "catalog", "section", permission = Permission.of(Perms.ADMIN_PERKS_CATALOG))
                 .required("section", stringParser(), perkSectionSuggestions)
                 .required("state", stringParser(), stateSuggestions)
                 .handler { command ->
@@ -253,20 +194,14 @@ class PerksCommands(private val ctx: CommandContext) {
                         return@handler
                     }
 
-                    plugin.scope.launch(plugin.mainDispatcher) {
-                        ctx.dispatch(admin, plugin.adminUseCases.perks.setPerkSectionEnabled(admin, section, next))
+                    ctx.launchAction(admin) {
+                        plugin.adminUseCases.perks.setPerkSectionEnabled(admin, section, next)
                     }
                 }
         )
 
         cm.command(
-            ctx.rootCommandBuilder()
-                .literal("admin")
-                .literal("perks")
-                .literal("catalog")
-                .literal("perk")
-                .permission(Permission.of(Perms.ADMIN_PERKS_CATALOG))
-                .senderType(PlayerSource::class.java)
+            ctx.adminPlayerCommand("perks", "catalog", "perk", permission = Permission.of(Perms.ADMIN_PERKS_CATALOG))
                 .required("section", stringParser(), perkSectionSuggestions)
                 .required("perk", stringParser(), perkSuggestions)
                 .required("state", stringParser(), stateSuggestions)
@@ -288,8 +223,8 @@ class PerksCommands(private val ctx: CommandContext) {
                         return@handler
                     }
 
-                    plugin.scope.launch(plugin.mainDispatcher) {
-                        ctx.dispatch(admin, plugin.adminUseCases.perks.setPerkEnabled(admin, section, perk, next))
+                    ctx.launchAction(admin) {
+                        plugin.adminUseCases.perks.setPerkEnabled(admin, section, perk, next)
                     }
                 }
         )

@@ -19,6 +19,7 @@ import org.incendo.cloud.paper.util.sender.Source
 import org.incendo.cloud.parser.standard.IntegerParser.integerParser
 import org.incendo.cloud.parser.standard.StringParser.stringParser
 import org.incendo.cloud.permission.Permission
+import org.incendo.cloud.suggestion.SuggestionProvider
 import java.time.Duration
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
@@ -55,6 +56,12 @@ class CommandContext(
         result.send(plugin, sender)
     }
 
+    internal fun launchAction(sender: CommandSender, action: suspend () -> ActionResult) {
+        plugin.scope.launch(plugin.mainDispatcher) {
+            dispatch(sender, action())
+        }
+    }
+
     fun withPlayer(sender: CommandSender, block: (Player) -> Unit) {
         val player = sender as? Player
         if (player == null) {
@@ -73,12 +80,8 @@ class CommandContext(
         cooldownKey: String? = null,
         cooldown: Duration? = null
     ) {
-        var builder = rootCommandBuilder()
-        for (literal in literals) {
-            builder = builder.literal(literal)
-        }
         cm.command(
-            builder
+            rootCommandBuilder().appendLiterals(literals)
                 .permission(permission)
                 .handler { command ->
                     withPlayer(command.sender().source()) { player ->
@@ -92,26 +95,44 @@ class CommandContext(
         )
     }
 
+    internal fun registerAdminMenu(
+        vararg literals: String,
+        permission: Permission,
+        menuFactory: (Player) -> Menu
+    ) {
+        registerMenuRoute(listOf("admin") + literals, permission, menuFactory)
+    }
+
     internal fun registerSettingsMenus(
         vararg names: String,
         permission: Permission = Permission.of(Perms.ADMIN_SETTINGS_EDIT),
         menuFactory: (Player) -> Menu
     ) {
         for (name in names) {
-            registerMenuRoute(listOf("admin", "settings", name), permission, menuFactory)
+            registerAdminMenu("settings", name, permission = permission, menuFactory = menuFactory)
         }
     }
+
+    internal fun adminCommand(
+        vararg literals: String,
+        permission: Permission
+    ): Command.Builder<Source> =
+        rootCommandBuilder().literal("admin").appendLiterals(literals.asList()).permission(permission)
+
+    internal fun adminPlayerCommand(
+        vararg literals: String,
+        permission: Permission
+    ): Command.Builder<PlayerSource> =
+        adminCommand(*literals, permission = permission).senderType(PlayerSource::class.java)
 
     internal fun settingsCommand(
         vararg literals: String,
         permission: Permission = Permission.of(Perms.ADMIN_SETTINGS_EDIT)
-    ): Command.Builder<PlayerSource> {
-        var builder = rootCommandBuilder().literal("admin").literal("settings")
-        for (literal in literals) {
-            builder = builder.literal(literal)
-        }
-        return builder.permission(permission).senderType(PlayerSource::class.java)
-    }
+    ): Command.Builder<PlayerSource> =
+        adminPlayerCommand("settings", *literals, permission = permission)
+
+    private fun Command.Builder<Source>.appendLiterals(literals: List<String>): Command.Builder<Source> =
+        literals.fold(this) { builder, literal -> builder.literal(literal) }
 
     internal fun registerBooleanSetting(
         name: String,
@@ -163,8 +184,8 @@ class CommandContext(
         successKey: String,
         placeholders: () -> Map<String, String> = { mapOf("value" to value.toString()) }
     ) {
-        plugin.scope.launch(plugin.mainDispatcher) {
-            dispatch(admin, plugin.adminUseCases.settings.updateSettingsConfig(admin, path, value, successKey, placeholders()))
+        launchAction(admin) {
+            plugin.adminUseCases.settings.updateSettingsConfig(admin, path, value, successKey, placeholders())
         }
     }
 
@@ -216,8 +237,13 @@ class CommandContext(
             ?: Bukkit.getOnlinePlayers().firstOrNull { it.name.equals(name, ignoreCase = true) }
     }
 
+    internal fun onlinePlayerNames(): List<String> =
+        Bukkit.getOnlinePlayers().map { it.name }.sortedBy { it.lowercase() }
+
+    internal val onlinePlayerSuggestions = SuggestionProvider.blockingStrings<Source> { _, _ -> onlinePlayerNames() }
+
     fun sendOnlinePlayers(to: Player) {
-        val names = Bukkit.getOnlinePlayers().map { it.name }.sortedBy { it.lowercase() }
+        val names = onlinePlayerNames()
         if (names.isEmpty()) {
             msg(to, "admin.online_players.none")
             return

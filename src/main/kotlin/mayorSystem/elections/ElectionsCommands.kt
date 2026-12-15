@@ -10,9 +10,7 @@ import mayorSystem.elections.ui.AdminForceElectSectionsMenu
 import mayorSystem.elections.ui.AdminSettingsTermMenu
 import mayorSystem.security.Perms
 import mayorSystem.util.ProfileResolver
-import org.bukkit.Bukkit
 import org.bukkit.entity.Player
-import org.incendo.cloud.paper.util.sender.PlayerSource
 import org.incendo.cloud.permission.Permission
 import org.incendo.cloud.parser.standard.StringParser.greedyStringParser
 import org.incendo.cloud.parser.standard.StringParser.stringParser
@@ -24,9 +22,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 class ElectionsCommands(private val ctx: CommandContext) {
-    private val onlinePlayerSuggestions = SuggestionProvider.blockingStrings<org.incendo.cloud.paper.util.sender.Source> { _, _ ->
-        Bukkit.getOnlinePlayers().map { it.name }.sortedBy { it.lowercase() }
-    }
     private val electionTimingSuggestions = SuggestionProvider.suggestingStrings<org.incendo.cloud.paper.util.sender.Source>(
         listOf("while_term", "after_term")
     )
@@ -68,93 +63,70 @@ class ElectionsCommands(private val ctx: CommandContext) {
         val plugin = ctx.plugin
         val cm = ctx.cm
 
-        ctx.registerMenuRoute(
-            literals = listOf("admin", "election"),
+        ctx.registerAdminMenu(
+            "election",
             permission = Permission.anyOf(
                 Permission.of(Perms.ADMIN_ELECTION_START),
                 Permission.of(Perms.ADMIN_ELECTION_END),
                 Permission.of(Perms.ADMIN_ELECTION_CLEAR),
                 Permission.of(Perms.ADMIN_ELECTION_ELECT),
                 Permission.of(Perms.ADMIN_ELECTION_FAKE_VOTES)
-            ),
-            menuFactory = { AdminElectionMenu(plugin) }
-        )
+            )
+        ) { AdminElectionMenu(plugin) }
 
         // Election start/end/clear
         cm.command(
-            ctx.rootCommandBuilder()
-                .literal("admin")
-                .literal("election")
-                .literal("start")
-                .permission(Permission.of(Perms.ADMIN_ELECTION_START))
+            ctx.adminCommand("election", "start", permission = Permission.of(Perms.ADMIN_ELECTION_START))
                 .handler { command ->
                     val sender = command.sender().source()
-                    plugin.scope.launch(plugin.mainDispatcher) {
-                        ctx.dispatch(sender, plugin.adminUseCases.elections.forceStartElectionNow(sender as? Player))
+                    ctx.launchAction(sender) {
+                        plugin.adminUseCases.elections.forceStartElectionNow(sender as? Player)
                     }
                 }
         )
 
         cm.command(
-            ctx.rootCommandBuilder()
-                .literal("admin")
-                .literal("election")
-                .literal("end")
-                .permission(Permission.of(Perms.ADMIN_ELECTION_END))
+            ctx.adminCommand("election", "end", permission = Permission.of(Perms.ADMIN_ELECTION_END))
                 .handler { command ->
                     val sender = command.sender().source()
-                    plugin.scope.launch(plugin.mainDispatcher) {
-                        ctx.dispatch(sender, plugin.adminUseCases.elections.forceEndElectionNow(sender as? Player))
+                    ctx.launchAction(sender) {
+                        plugin.adminUseCases.elections.forceEndElectionNow(sender as? Player)
                     }
                 }
         )
 
         cm.command(
-            ctx.rootCommandBuilder()
-                .literal("admin")
-                .literal("election")
-                .literal("clear")
-                .permission(Permission.of(Perms.ADMIN_ELECTION_CLEAR))
+            ctx.adminCommand("election", "clear", permission = Permission.of(Perms.ADMIN_ELECTION_CLEAR))
                 .handler { command ->
                     val sender = command.sender().source()
                     val term = plugin.termService.computeNow().second
-                    plugin.scope.launch(plugin.mainDispatcher) {
-                        ctx.dispatch(sender, plugin.adminUseCases.elections.clearAllOverridesForTerm(sender as? Player, term))
+                    ctx.launchAction(sender) {
+                        plugin.adminUseCases.elections.clearAllOverridesForTerm(sender as? Player, term)
                     }
                 }
         )
 
         // Elect menu routes
-        ctx.registerMenuRoute(
-            literals = listOf("admin", "election", "elect"),
-            permission = Permission.of(Perms.ADMIN_ELECTION_ELECT),
-            menuFactory = { AdminForceElectMenu(plugin) }
-        )
-        ctx.registerMenuRoute(
-            literals = listOf("admin", "election", "elect", "set"),
-            permission = Permission.of(Perms.ADMIN_ELECTION_ELECT),
-            menuFactory = { AdminForceElectMenu(plugin) }
-        )
-        ctx.registerMenuRoute(
-            literals = listOf("admin", "election", "elect", "now"),
-            permission = Permission.of(Perms.ADMIN_ELECTION_ELECT),
-            menuFactory = { AdminForceElectMenu(plugin) }
-        )
-        ctx.registerMenuRoute(
-            literals = listOf("admin", "election", "fakevotes"),
-            permission = Permission.of(Perms.ADMIN_ELECTION_FAKE_VOTES),
-            menuFactory = { AdminFakeVotesMenu(plugin, plugin.termService.computeNow().second) }
-        )
+        ctx.registerAdminMenu(
+            "election", "elect",
+            permission = Permission.of(Perms.ADMIN_ELECTION_ELECT)
+        ) { AdminForceElectMenu(plugin) }
+        ctx.registerAdminMenu(
+            "election", "elect", "set",
+            permission = Permission.of(Perms.ADMIN_ELECTION_ELECT)
+        ) { AdminForceElectMenu(plugin) }
+        ctx.registerAdminMenu(
+            "election", "elect", "now",
+            permission = Permission.of(Perms.ADMIN_ELECTION_ELECT)
+        ) { AdminForceElectMenu(plugin) }
+        ctx.registerAdminMenu(
+            "election", "fakevotes",
+            permission = Permission.of(Perms.ADMIN_ELECTION_FAKE_VOTES)
+        ) { AdminFakeVotesMenu(plugin, plugin.termService.computeNow().second) }
 
         cm.command(
-            ctx.rootCommandBuilder()
-                .literal("admin")
-                .literal("election")
-                .literal("elect")
-                .literal("set")
-                .permission(Permission.of(Perms.ADMIN_ELECTION_ELECT))
-                .senderType(PlayerSource::class.java)
-                .required("player", stringParser(), onlinePlayerSuggestions)
+            ctx.adminPlayerCommand("election", "elect", "set", permission = Permission.of(Perms.ADMIN_ELECTION_ELECT))
+                .required("player", stringParser(), ctx.onlinePlayerSuggestions)
                 .handler { command ->
                     val admin = command.sender().source()
                     val name = command.get<String>("player")
@@ -163,31 +135,19 @@ class ElectionsCommands(private val ctx: CommandContext) {
         )
 
         cm.command(
-            ctx.rootCommandBuilder()
-                .literal("admin")
-                .literal("election")
-                .literal("elect")
-                .literal("clear")
-                .permission(Permission.of(Perms.ADMIN_ELECTION_ELECT))
-                .senderType(PlayerSource::class.java)
+            ctx.adminPlayerCommand("election", "elect", "clear", permission = Permission.of(Perms.ADMIN_ELECTION_ELECT))
                 .handler { command ->
                     val admin = command.sender().source()
                     val electionTerm = plugin.termService.computeNow().second
-                    plugin.scope.launch(plugin.mainDispatcher) {
-                        ctx.dispatch(admin, plugin.adminUseCases.elections.clearForcedMayor(admin, electionTerm))
+                    ctx.launchAction(admin) {
+                        plugin.adminUseCases.elections.clearForcedMayor(admin, electionTerm)
                     }
                 }
         )
 
         cm.command(
-            ctx.rootCommandBuilder()
-                .literal("admin")
-                .literal("election")
-                .literal("elect")
-                .literal("now")
-                .permission(Permission.of(Perms.ADMIN_ELECTION_ELECT))
-                .senderType(PlayerSource::class.java)
-                .required("player", stringParser(), onlinePlayerSuggestions)
+            ctx.adminPlayerCommand("election", "elect", "now", permission = Permission.of(Perms.ADMIN_ELECTION_ELECT))
+                .required("player", stringParser(), ctx.onlinePlayerSuggestions)
                 .handler { command ->
                     val admin = command.sender().source()
                     val name = command.get<String>("player")
