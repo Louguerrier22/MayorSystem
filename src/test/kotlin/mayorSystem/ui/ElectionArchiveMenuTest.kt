@@ -10,7 +10,6 @@ import mayorSystem.MayorPlugin
 import mayorSystem.data.store.PastElection
 import mayorSystem.security.Perms
 import mayorSystem.ui.menus.hallFirstPageSlots
-import mayorSystem.ui.menus.hallMedals
 import mayorSystem.ui.menus.openElectionArchive
 import mayorSystem.util.PaperMainDispatcher
 import org.bukkit.Bukkit
@@ -28,14 +27,14 @@ import kotlin.test.assertTrue
 
 class ElectionArchiveMenuTest {
     @Test
-    fun `hall ranks form a centered pyramid with room for medals and navigation`() {
-        assertEquals(listOf(4, 12, 14, 20, 22, 24, 28, 30, 32, 34), hallFirstPageSlots)
-        val medals = hallMedals.map { it.first }
-        assertEquals(listOf(13, 21, 23), medals)
-        assertEquals(listOf("gold", "silver", "bronze"), hallMedals.map { it.third })
-        assertTrue(medals.none { it in hallFirstPageSlots })
-        val next = electionArchivePage((1..11).toList(), 1, hallFirstPageSlots.size)
-        assertEquals(listOf(11), next.entries)
+    fun `hall ranks fill centered rows and continue at rank seventeen`() {
+        assertEquals(listOf(4, 12, 13, 14, 20, 21, 22, 23, 24, 28, 29, 30, 31, 32, 33, 34), hallFirstPageSlots)
+        val leaders = (1..17).toList()
+        val first = electionArchivePage(leaders, 0, hallFirstPageSlots.size)
+        val next = electionArchivePage(leaders, 1, hallFirstPageSlots.size)
+        assertEquals((1..16).toList(), first.entries)
+        assertEquals(16, next.start)
+        assertEquals(listOf(17), next.entries)
     }
 
     @Test

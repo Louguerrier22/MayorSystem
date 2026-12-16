@@ -735,10 +735,6 @@ menus:
     stats:
       - "<gray>Elections won</gray> <white>%wins%</white>"
       - "<gray>Latest win</gray> <white>Term %term%</white>"
-    podium:
-      gold: "<gold>First Place</gold>"
-      silver: "<white>Second Place</white>"
-      bronze: "<#cd7f32>Third Place</#cd7f32>"
     empty:
       name: "<yellow>No past winners</yellow>"
       lore: ["<gray>Winners appear after their term ends.</gray>"]

@@ -14,7 +14,7 @@ Open `/mayor`. These are the default positions before any layout changes.
 
 Choose **Vote → Compare candidates** or open a candidate’s voting profile. During voting, players with `mayor.use` but no voting permission see **Browse candidates** in the Vote slot. That button and a locked ballot both lead to the picker. Choose two active candidates, or use `/mayor compare <first> <second>`.
 
-Open **Status** for completed elections and the Hall of Fame. The Hall ranks mayors by wins, then by most recent win. The first page arranges ten heads in a pyramid. First place sits at the top, second and third on the next row, then ranks 4–6 and 7–10. Gold, iron and copper ingots mark the top three from below.
+Open **Status** for completed elections and the Hall of Fame. The Hall ranks mayors by wins, then by most recent win. The first page displays player heads in four centered rows. First place sits alone, followed by ranks 2–4, 5–9 and 10–16. The next page starts at rank 17.
 
 The reminder bell glows when enabled. You get one private reminder in the last 24 hours of a round if you are online, eligible and have not voted.
 
