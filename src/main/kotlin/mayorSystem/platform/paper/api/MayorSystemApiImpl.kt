@@ -72,13 +72,13 @@ class MayorSystemApiImpl internal constructor(private val deps: MayorSystemApiDe
 
     override fun currentTerm(): TermSnapshot? {
         val term = currentTermIndexOrNull() ?: return null
-        return termSnapshot(term)
+        return termSnapshot(term, deps.settings.hideLiveResults && deps.store.winner(term) == null)
     }
 
     override fun electionTerm(): TermSnapshot? {
         if (!deps.hasTermService) return null
         val term = deps.termService.computeNow().second
-        return if (term < 0) null else termSnapshot(term)
+        return if (term < 0) null else termSnapshot(term, deps.settings.hideLiveResults)
     }
 
     override fun activePerkIds(): Set<String> {
@@ -116,11 +116,11 @@ class MayorSystemApiImpl internal constructor(private val deps: MayorSystemApiDe
         return if (term < 0) null else term
     }
 
-    private fun termSnapshot(term: Int): TermSnapshot {
+    private fun termSnapshot(term: Int, hideResults: Boolean = false): TermSnapshot {
         val times = deps.termService.timesFor(term)
         val now = Instant.now()
-        val voteCounts = deps.store.voteCounts(term)
-        val fakeVotes = deps.store.fakeVoteAdjustments(term)
+        val voteCounts = if (hideResults) emptyMap() else deps.store.voteCounts(term)
+        val fakeVotes = if (hideResults) emptyMap() else deps.store.fakeVoteAdjustments(term)
         val candidates = deps.store.candidates(term, includeRemoved = true).map { entry ->
             CandidateSnapshot(
                 uuid = entry.uuid,

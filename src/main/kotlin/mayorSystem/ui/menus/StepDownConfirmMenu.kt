@@ -41,7 +41,6 @@ class StepDownConfirmMenu(
 
         val entry = plugin.store.candidateEntry(term, candidate)
         val status = entry?.status ?: CandidateStatus.REMOVED
-        val votes = plugin.store.voteCounts(term)[candidate] ?: 0
         val bioRaw = plugin.store.candidateBio(term, candidate).trim()
         val bioSafe = mmSafe(bioRaw)
         val chosen = plugin.store.chosenPerks(term, candidate).toList()
@@ -49,7 +48,10 @@ class StepDownConfirmMenu(
         val lore = buildList {
             add(g("menus.step_down_confirm.profile.lore.term", mapOf("term" to (term + 1).toString())))
             add(g("menus.step_down_confirm.profile.lore.status", mapOf("status" to status.name)))
-            add(g("menus.step_down_confirm.profile.lore.votes", mapOf("votes" to votes.toString())))
+            if (!plugin.settings.hideLiveResults) {
+                val votes = plugin.store.voteCounts(term)[candidate] ?: 0
+                add(g("menus.step_down_confirm.profile.lore.votes", mapOf("votes" to votes.toString())))
+            }
             add("")
             if (bioRaw.isBlank()) {
                 add(g("menus.step_down_confirm.profile.lore.bio_none"))

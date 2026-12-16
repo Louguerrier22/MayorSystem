@@ -22,6 +22,37 @@ import org.bukkit.scheduler.BukkitScheduler
 
 class GuiManagerTest {
     @Test
+    fun `hiding results closes tracked ranking inventory but leaves unrelated views open`() {
+        val plugin = mockk<MayorPlugin>(relaxed = true)
+        every { plugin.name } returns "MayorSystem"
+        val player = mockk<Player>(relaxed = true)
+        val viewer = UUID.randomUUID()
+        val ranking = mockk<Inventory>()
+        val gui = GuiManager(plugin)
+        mockkStatic(Bukkit::class)
+        try {
+            every { Bukkit.getPlayer(viewer) } returns player
+            every { player.openInventory.topInventory } returns ranking
+            var expected = 0
+            for (menu in listOf(
+                mockk<mayorSystem.ui.menus.ElectionRankingMenu>(),
+                mockk<mayorSystem.ui.menus.StatusMenu>(),
+                mockk<mayorSystem.ui.menus.CandidateMenu>(),
+                mockk<mayorSystem.ui.menus.CandidatePerksViewMenu>(),
+                mockk<mayorSystem.ui.menus.StepDownConfirmMenu>(),
+                mockk<mayorSystem.ui.menus.MainMenu>()
+            )) {
+                gui.track(ranking, menu, viewer)
+                gui.closeLiveResults()
+                if (menu !is mayorSystem.ui.menus.MainMenu) expected++
+                verify(exactly = expected) { player.closeInventory() }
+            }
+        } finally {
+            unmockkStatic(Bukkit::class)
+        }
+    }
+
+    @Test
     fun `empty and hidden slots cannot move items or dispatch actions after layout changes`() {
         val plugin = mockk<MayorPlugin>(relaxed = true)
         every { plugin.name } returns "MayorSystem"

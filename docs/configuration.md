@@ -22,6 +22,9 @@ The check covers YAML syntax, known setting values, GUI slot groups and supporte
 - `term.length`, `term.vote_window`, `term.first_term_start`, `term.perks_per_term`: base election schedule.
 - `term.bonus_term.*`: bonus term schedule and extra perk count.
 - `apply.playtime_minutes`, `apply.cost`: candidate requirements.
+- `election.hide_live_results` hides vote totals and rankings in public menus, placeholders and holograms. The election API returns zero for votes and adjustments until a winner takes office. Authorized staff can still inspect totals with admin tools.
+- `election.anonymous_voting` keeps participation private in player announcements and admin doctor reports. The voter still sees their own choice. Database operators and anyone with backup access can link voters to candidates because the store keeps UUIDs for duplicate prevention and vote changes.
+- Both options default to false. Either one suppresses individual vote announcements. Enabling them cannot retract messages already sent.
 - `election.allow_vote_change`, `election.tie_policy`, `election.mayor_stepdown`, `election.stepdown.allow_reapply`: election rules.
 
 ## Rewards And Perks

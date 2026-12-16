@@ -147,6 +147,49 @@ class ConfigPreflightTest {
     }
 
     @Test
+    fun `full reload retires the former hologram before installing the next name`() = runBlocking {
+        val plugin = mockk<MayorPlugin>(relaxed = true)
+        every { plugin.dataFolder } returns directory.toFile()
+        every { plugin.getResource(any()) } answers { javaClass.getResourceAsStream("/${firstArg<String>()}") }
+        val config = org.bukkit.configuration.file.YamlConfiguration()
+        config.set("hologram.leaderboard.name", "A")
+        config.set("hologram.leaderboard.update_interval_ticks", 0)
+        every { plugin.config } returns config
+        every { plugin.isReady() } returns false
+        val runtime = MayorRuntime(plugin)
+        runtime.services.mainDispatcher = PaperMainDispatcher(plugin)
+        runtime.services.scope = this
+        runtime.services.termService = mockk(relaxed = true)
+        runtime.services.gui = mockk(relaxed = true)
+        runtime.services.settings = Settings.from(config)
+        val board = mayorSystem.hologram.LeaderboardHologramService(plugin)
+        runtime.services.leaderboardHologram = board
+        val provider = mockk<mayorSystem.hologram.LeaderboardHologramProvider>(relaxed = true)
+        every { provider.isAvailable(plugin) } returns true
+        board.javaClass.getDeclaredField("provider").apply {
+            isAccessible = true
+            set(board, provider)
+        }
+        every { plugin.installConfig(any()) } answers {
+            config.set("hologram.leaderboard.name", firstArg<org.bukkit.configuration.file.FileConfiguration>().getString("hologram.leaderboard.name"))
+            error("Stop at the configuration boundary")
+        }
+        mockkStatic(Bukkit::class)
+        try {
+            every { Bukkit.isPrimaryThread() } returns true
+            for ((previous, next) in listOf("A" to "B", "B" to "C")) {
+                board.setActive(true)
+                file("config.yml").writeText("hologram:\n  leaderboard:\n    name: $next\nelection:\n  hide_live_results: ${next == "C"}")
+                runtime.reloadEverythingVerified()
+                assertEquals(next, config.getString("hologram.leaderboard.name"))
+                verify(exactly = 1) { provider.remove(previous) }
+            }
+        } finally {
+            unmockkStatic(Bukkit::class)
+        }
+    }
+
+    @Test
     fun `rejected full reload leaves each live authority installed`() = runBlocking {
         val plugin = mockk<MayorPlugin>()
         val caller = Thread.currentThread()

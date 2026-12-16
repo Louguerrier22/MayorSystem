@@ -202,10 +202,10 @@ class MayorRuntime(private val plugin: MayorPlugin) {
     }
 
     private fun applyConfiguration(prepared: ConfigPreflight.Ready) {
+        installSettings(prepared.settings, prepared.config.getString("hologram.leaderboard.name"))
         plugin.installConfig(prepared.config)
         externalPerks.seedExternalPerkSectionsIfMissing()
 
-        services.settings = prepared.settings
         MayorBroadcasts.setTitleName(services.settings.titleName)
         MayorBroadcasts.setCommandRoot(plugin, services.settings.titleCommand, services.settings.titleCommandAliasEnabled)
         applyTexts(prepared)
@@ -251,8 +251,15 @@ class MayorRuntime(private val plugin: MayorPlugin) {
         }
     }
 
+    private fun installSettings(settings: Settings, nextName: String? = plugin.config.getString("hologram.leaderboard.name")) {
+        val conceal = services.hasTermService() && !services.settings.hideLiveResults && settings.hideLiveResults
+        services.settings = settings
+        if (conceal) services.gui.closeLiveResults()
+        if (services.hasLeaderboardHologram()) services.leaderboardHologram.beforeSettingsChange(conceal, nextName)
+    }
+
     fun reloadSettingsOnly() {
-        services.settings = Settings.from(plugin.config, plugin.logger)
+        installSettings(Settings.from(plugin.config, plugin.logger))
         MayorBroadcasts.setTitleName(services.settings.titleName)
         MayorBroadcasts.setCommandRoot(plugin, services.settings.titleCommand, services.settings.titleCommandAliasEnabled)
         if (services.hasDisplayRewardTags()) {

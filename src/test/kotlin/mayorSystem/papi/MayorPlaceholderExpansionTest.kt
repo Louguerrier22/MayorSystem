@@ -59,6 +59,24 @@ class MayorPlaceholderExpansionTest {
         assertEquals("Alice", expansion.onPlaceholderRequest(null, "leaderboard_1_name"))
         assertEquals("Citizen Alice", expansion.onPlaceholderRequest(null, "leaderboard_1_display_name"))
         assertEquals("9", expansion.onPlaceholderRequest(null, "leaderboard_1_votes"))
+        every { plugin.settings.hideLiveResults } returns true
+        for (field in listOf("votes", "name", "display_name", "uuid")) {
+            assertEquals("", expansion.onPlaceholderRequest(null, "leaderboard_1_$field"))
+        }
+    }
+
+    @Test
+    fun `a privacy change during a lookup suppresses the result`() {
+        val plugin = mockk<MayorPlugin>(relaxed = true)
+        val expansion = MayorPlaceholderExpansion(plugin)
+        val entry = CandidateEntry(UUID.randomUUID(), "Alice", CandidateStatus.ACTIVE)
+        every { plugin.isReady() } returns true
+        every { plugin.termService } returns termService
+        every { termService.computeNow() } returns (0 to 1)
+        every { plugin.settings.hideLiveResults } returns false andThen true
+        every { plugin.store.topCandidates(1, 1, false) } returns listOf(entry to 9)
+        every { Bukkit.isPrimaryThread() } returns false
+        assertEquals("", expansion.onPlaceholderRequest(null, "leaderboard_1_votes"))
     }
 
     @Test

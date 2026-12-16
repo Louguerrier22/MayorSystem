@@ -26,6 +26,7 @@ npc:
 
 hologram:
   leaderboard:
+    hidden: "<gray>Results are hidden until the election ends.</gray>"
     lines:
       - "<gold><bold>%title_name% Election Leaderboard</bold></gold>"
       - "<gray>Term #%mayorsystem_leaderboard_term%</gray>"

@@ -34,7 +34,7 @@ import mayorSystem.ui.GuiManager
 import mayorSystem.util.PaperMainDispatcher
 
 class MayorServices {
-    lateinit var settings: Settings
+    @Volatile lateinit var settings: Settings
     lateinit var messages: Messages
     lateinit var guiTexts: GuiTexts
     lateinit var store: MayorStore

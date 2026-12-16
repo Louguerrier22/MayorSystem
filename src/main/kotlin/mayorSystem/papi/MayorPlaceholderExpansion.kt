@@ -57,6 +57,7 @@ class MayorPlaceholderExpansion(private val plugin: MayorPlugin) : PlaceholderEx
             val field = parts.drop(2).joinToString("_").lowercase()
             val entries = leaderboard(term, pos.coerceAtMost(LeaderboardLimits.MAX_ENTRIES))
             val entry = entries.getOrNull(pos - 1) ?: return ""
+            if (!plugin.isReady() || plugin.settings.hideLiveResults) return ""
             return when (field) {
                 "name" -> entry.candidate.lastKnownName
                 "display_name" -> entry.displayName
@@ -70,7 +71,7 @@ class MayorPlaceholderExpansion(private val plugin: MayorPlugin) : PlaceholderEx
     }
 
     private fun leaderboard(term: Int, limit: Int): List<LeaderboardEntrySnapshot> {
-        if (term < 0) return emptyList()
+        if (term < 0 || plugin.settings.hideLiveResults) return emptyList()
         val safeLimit = limit.coerceIn(1, LeaderboardLimits.MAX_ENTRIES)
         val now = System.currentTimeMillis()
         val cached = snapshot

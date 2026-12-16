@@ -62,6 +62,7 @@ menus:
         entry: <gray>#%rank%</gray> <white>%name%</white> <dark_gray>-</dark_gray> <gold>%votes%</gold>
         live: <gray>Election is LIVE for term:</gray> <white>#%term%</white>
         no_candidates: <gray>No candidates yet.</gray>
+        hidden: <gray>Results are hidden until the election ends.</gray>
         top_hint: <dark_gray>(top 3 by votes)</dark_gray>
     none: None
   election_ranking:

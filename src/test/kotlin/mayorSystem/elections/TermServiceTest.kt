@@ -552,6 +552,24 @@ class TermServiceTest {
     }
 
     @Test
+    fun `private elections never announce individual votes`() {
+        val viewer = mockk<Player>(relaxed = true)
+        val sent = mutableListOf<Component>()
+        every { viewer.sendMessage(capture(sent)) } just runs
+        every { Bukkit.getOnlinePlayers() } returns mutableSetOf(viewer)
+        for (option in listOf("hide_live_results", "anonymous_voting")) {
+            val service = termService(
+                "election.$option" to true,
+                "election.broadcast.enabled" to true,
+                "election.broadcast.vote.mode" to "CHAT",
+                "election.broadcast.vote.chat_lines" to listOf("%player_name% voted for %candidate_name%")
+            )
+            service.broadcastVoteActivity(0, UUID.randomUUID(), "Alice", UUID.randomUUID(), "Bob")
+            assertTrue(sent.isEmpty(), option)
+        }
+    }
+
+    @Test
     fun `vote broadcast keeps legacy name placeholders raw and adds display placeholders`() {
         val voterUuid = UUID.fromString("00000000-0000-0000-0000-000000000888")
         val candidateUuid = UUID.fromString("00000000-0000-0000-0000-000000000889")

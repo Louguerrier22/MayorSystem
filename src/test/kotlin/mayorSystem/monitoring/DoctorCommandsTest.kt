@@ -56,6 +56,15 @@ class DoctorCommandsTest {
     private val commands = mutableListOf<Command<out Source>>()
     private val results = mutableListOf<Pair<String, Map<String, String>>>()
 
+    @Test
+    fun `anonymous election hides participation even from audit viewers`() {
+        permissions.add(Perms.ADMIN_AUDIT_VIEW)
+        every { settings.anonymousVoting } returns true
+        assertEquals("vote.restricted", execute()[1])
+        verify(exactly = 0) { store.hasVoted(any(), any()) }
+        verify(exactly = 0) { store.votedFor(any(), any()) }
+    }
+
     @BeforeTest
     fun setUp() {
         mockkStatic(Bukkit::class)
@@ -93,6 +102,7 @@ class DoctorCommandsTest {
         every { settings.isDisabled(SystemGateOption.ACTIONS) } returns false
         every { settings.isPaused(SystemGateOption.ACTIONS) } returns false
         every { settings.publicEnabled } returns true
+        every { settings.anonymousVoting } returns false
         every { settings.allowVoteChange } returns false
         every { settings.stepdownAllowReapply } returns false
         every { settings.applyPlaytimeMinutes } returns 2

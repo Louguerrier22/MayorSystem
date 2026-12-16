@@ -51,6 +51,7 @@ class MayorSystemApiImplTest {
             reloadPerks = {}
         )
         every { settings.isBlocked(SystemGateOption.PERKS) } returns false
+        every { settings.hideLiveResults } returns false
         every { settings.displayReward } returns displayReward()
         every { termService.computeNow() } returns (3 to 4)
         every { termService.timesFor(any()) } answers {
@@ -130,6 +131,16 @@ class MayorSystemApiImplTest {
         assertEquals("Bob", electionTerm.candidates.single().lastKnownName)
         assertEquals(6, electionTerm.candidates.single().votes)
         assertEquals(2, electionTerm.candidates.single().fakeVoteAdjustment)
+        every { settings.hideLiveResults } returns true
+        val hidden = assertNotNull(api().electionTerm()).candidates.single()
+        assertEquals(0, hidden.votes)
+        assertEquals(0, hidden.fakeVoteAdjustment)
+        every { termService.computeNow() } returns (4 to 5)
+        val awaitingWinner = assertNotNull(api().currentTerm()).candidates.single()
+        assertEquals(0, awaitingWinner.votes)
+        assertEquals(0, awaitingWinner.fakeVoteAdjustment)
+        every { store.winner(4) } returns candidate
+        assertEquals(6, assertNotNull(api().currentTerm()).candidates.single().votes)
     }
 
     @Test

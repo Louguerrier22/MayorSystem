@@ -37,7 +37,6 @@ class CandidatePerksViewMenu(
         val status = entry?.status ?: CandidateStatus.REMOVED
 
         val online = Bukkit.getPlayer(candidate) != null
-        val votes = plugin.store.voteCounts(term)[candidate] ?: 0
 
         val statusLine = when (status) {
             CandidateStatus.ACTIVE -> g("menus.candidate_perks_view.status.active")
@@ -62,7 +61,10 @@ class CandidatePerksViewMenu(
             add(g("menus.candidate_perks_view.head.lore.term", mapOf("term" to (term + 1).toString())))
             add(g("menus.candidate_perks_view.head.lore.status", mapOf("status" to statusLine)))
             add(g("menus.candidate_perks_view.head.lore.online", mapOf("online" to if (online) g("menus.common.yes") else g("menus.common.no"))))
-            add(g("menus.candidate_perks_view.head.lore.votes", mapOf("votes" to votes.toString())))
+            if (!plugin.settings.hideLiveResults) {
+                val votes = plugin.store.voteCounts(term)[candidate] ?: 0
+                add(g("menus.candidate_perks_view.head.lore.votes", mapOf("votes" to votes.toString())))
+            }
             add(g("menus.candidate_perks_view.head.lore.perks", mapOf("count" to perks.size.toString())))
             add("")
             add(g("menus.candidate_perks_view.head.lore.bio_header"))

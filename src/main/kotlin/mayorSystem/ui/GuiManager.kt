@@ -90,6 +90,19 @@ class GuiManager(private val plugin: MayorPlugin) : Listener {
         open[inv] = OpenMenu(menu, viewer, fingerprint, scope)
     }
 
+    internal fun closeLiveResults() {
+        for ((inventory, session) in open.toMap()) {
+            when (session.menu) {
+                is mayorSystem.ui.menus.StatusMenu, is mayorSystem.ui.menus.ElectionRankingMenu,
+                is mayorSystem.ui.menus.CandidateMenu, is mayorSystem.ui.menus.CandidatePerksViewMenu,
+                is mayorSystem.ui.menus.StepDownConfirmMenu -> {
+                    val player = org.bukkit.Bukkit.getPlayer(session.viewer) ?: continue
+                    if (player.openInventory.topInventory == inventory) player.closeInventory()
+                }
+            }
+        }
+    }
+
     fun reopenIfViewing(viewer: UUID, menu: Menu) {
         val player = org.bukkit.Bukkit.getPlayer(viewer) ?: return
         val top = player.openInventory.topInventory

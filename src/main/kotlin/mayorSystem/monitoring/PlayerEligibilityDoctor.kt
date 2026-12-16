@@ -32,7 +32,7 @@ internal class PlayerEligibilityDoctor(private val plugin: MayorPlugin) {
     private fun access(sender: CommandSender, settings: Settings): Access {
         val reward = settings.displayReward
         return Access(
-            sender.hasPermission(Perms.ADMIN_AUDIT_VIEW),
+            !settings.anonymousVoting && sender.hasPermission(Perms.ADMIN_AUDIT_VIEW),
             sender.hasPermission(Perms.ADMIN_CANDIDATES_APPLYBAN),
             sender.hasPermission(reward.adminViewPermission) || sender.hasPermission(reward.adminEditPermission) ||
                 sender.hasPermission(Perms.ADMIN_SETTINGS_EDIT)

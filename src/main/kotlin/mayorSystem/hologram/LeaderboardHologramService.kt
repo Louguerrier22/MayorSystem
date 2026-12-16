@@ -44,6 +44,10 @@ class LeaderboardHologramService(private val plugin: MayorPlugin) : Listener {
         setActive(false)
     }
 
+    internal fun beforeSettingsChange(hideResults: Boolean, nextName: String?) {
+        if (active && (hideResults || hologramName() != hologramName(nextName))) setActive(false)
+    }
+
     fun onReload() {
         reloadProvider()
         if (shouldBeActive()) {
@@ -188,10 +192,8 @@ class LeaderboardHologramService(private val plugin: MayorPlugin) : Listener {
         return Base64.getUrlEncoder().withoutPadding().encodeToString(digest)
     }
 
-    private fun hologramName(): String {
-        val raw = plugin.config.getString("hologram.leaderboard.name")?.trim()
-        return if (raw.isNullOrBlank()) "mayorsystem_leaderboard" else raw
-    }
+    private fun hologramName(raw: String? = plugin.config.getString("hologram.leaderboard.name")): String =
+        raw?.trim()?.takeIf { it.isNotEmpty() } ?: "mayorsystem_leaderboard"
 
     private fun resolveLocation(): Location? {
         val mode = plugin.showcase.mode()
@@ -225,6 +227,9 @@ class LeaderboardHologramService(private val plugin: MayorPlugin) : Listener {
         val times = if (term >= 0) plugin.termService.timesFor(term) else null
         val maxEntries = plugin.config.getInt("hologram.leaderboard.max_entries", 3)
             .coerceIn(1, LeaderboardLimits.MAX_ENTRIES)
+        if (isOpen && plugin.settings.hideLiveResults) {
+            return listOf(plugin.messages.get("hologram.leaderboard.hidden") ?: "Results hidden")
+        }
         val entries = if (isOpen && term >= 0) {
             plugin.store.topCandidates(term, maxEntries, includeRemoved = false)
         } else {

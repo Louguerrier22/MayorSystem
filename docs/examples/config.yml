@@ -109,6 +109,8 @@ apply:
 election:
   # If true, players can change their vote any time before voting closes.
   allow_vote_change: true
+  hide_live_results: false
+  anonymous_voting: false
 
   # Optional UX: announce when elections become open.
   # Uses store flags to avoid spamming every tick/restart.

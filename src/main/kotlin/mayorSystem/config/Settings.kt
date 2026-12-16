@@ -49,6 +49,8 @@ data class Settings(
     val chatPromptMaxBioChars: Int,
     val chatPromptMaxTitleChars: Int,
     val chatPromptMaxDescChars: Int,
+    val hideLiveResults: Boolean = false,
+    val anonymousVoting: Boolean = false,
 
 ) {
     fun titleNameLower(): String = titleName.lowercase()
@@ -203,6 +205,8 @@ data class Settings(
                 customRequestsLimitPerTerm = customRequestsLimit,
                 customRequestCondition = customCondition,
                 allowVoteChange = allowVoteChange,
+                hideLiveResults = cfg.getBoolean("election.hide_live_results", false),
+                anonymousVoting = cfg.getBoolean("election.anonymous_voting", false),
                 tiePolicy = tiePolicy,
                 stepdownAllowReapply = stepdownAllowReapply,
                 mayorStepdownPolicy = mayorStepdownPolicy,

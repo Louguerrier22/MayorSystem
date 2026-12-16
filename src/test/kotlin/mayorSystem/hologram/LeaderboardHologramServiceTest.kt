@@ -32,6 +32,35 @@ import org.bukkit.configuration.file.YamlConfiguration
 
 class LeaderboardHologramServiceTest {
 
+    @Test
+    fun `rename and privacy activation clear the old board before loading a new store`() {
+        val config = YamlConfiguration()
+        config.set("hologram.leaderboard.name", "original")
+        config.set("hologram.leaderboard.update_interval_ticks", 0)
+        val plugin = mockPlugin(config)
+        every { plugin.isReady() } returns false
+        val service = LeaderboardHologramService(plugin)
+        val provider = mockk<LeaderboardHologramProvider>(relaxed = true)
+        every { provider.isAvailable(plugin) } returns true
+        LeaderboardHologramService::class.java.getDeclaredField("provider").apply {
+            isAccessible = true
+            set(service, provider)
+        }
+        service.setActive(true)
+        service.beforeSettingsChange(false, "original")
+        verify(exactly = 0) { provider.remove(any()) }
+        service.beforeSettingsChange(false, "renamed")
+        verify(exactly = 1) { provider.remove("original") }
+        config.set("hologram.leaderboard.name", "renamed")
+        service.setActive(true)
+        service.beforeSettingsChange(true, "renamed")
+        verify(exactly = 1) { provider.remove("renamed") }
+        service.setActive(true)
+        service.beforeSettingsChange(true, "new-name")
+        verify(exactly = 2) { provider.remove("renamed") }
+        verify(exactly = 0) { provider.remove("new-name") }
+    }
+
     @BeforeTest
     fun setUpBukkit() {
         mockkStatic(Bukkit::class)

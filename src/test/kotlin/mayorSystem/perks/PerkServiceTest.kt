@@ -236,6 +236,41 @@ class PerkServiceTest {
         return effect
     }
 
+    @Test
+    fun `console command dispatch observes current switch and explicit root exceptions`() {
+        val plugin = plugin()
+        val config = org.bukkit.configuration.file.YamlConfiguration()
+        every { plugin.config } returns config
+        val service = PerkService(plugin)
+        val run = PerkService::class.java.getDeclaredMethod("runCommands", List::class.java, Boolean::class.javaPrimitiveType)
+        run.isAccessible = true
+        val sent = mutableListOf<String>()
+        val console = mockk<org.bukkit.command.ConsoleCommandSender>()
+        io.mockk.mockkStatic(org.bukkit.Bukkit::class)
+        try {
+            every { org.bukkit.Bukkit.getConsoleSender() } returns console
+            every { org.bukkit.Bukkit.dispatchCommand(console, capture(sent)) } returns true
+            val commands = listOf("say hello", "plugins", "bukkit:PL", "/Plugins")
+            fun dispatch() = run.invoke(service, commands, false)
+            config.set("perks.command_execution.enable_console_commands", false)
+            dispatch()
+            kotlin.test.assertTrue(sent.isEmpty())
+            config.set("perks.command_execution.enable_console_commands", true)
+            dispatch()
+            kotlin.test.assertEquals(listOf("say hello"), sent)
+            sent.clear()
+            config.set("perks.command_execution.allow_roots", listOf("plugins"))
+            dispatch()
+            kotlin.test.assertEquals(commands - "bukkit:PL", sent)
+            sent.clear()
+            config.set("perks.command_execution.allow_roots", emptyList<String>())
+            dispatch()
+            kotlin.test.assertEquals(listOf("say hello"), sent)
+        } finally {
+            io.mockk.unmockkStatic(org.bukkit.Bukkit::class)
+        }
+    }
+
     private fun plugin(): MayorPlugin =
         mockk(relaxed = true) {
             every { name } returns "MayorSystem"

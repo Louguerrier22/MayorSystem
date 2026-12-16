@@ -110,9 +110,11 @@ class StatusMenu(plugin: MayorPlugin) : Menu(plugin, "status") {
         }
 
         val leaderLore = mutableListOf<String>()
-        val totalRanked = plugin.store.candidates(safeElectionTerm, includeRemoved = false).size
-        val canOpenRanking = electionOpen && totalRanked > 3
-        if (electionOpen) {
+        val hidden = plugin.settings.hideLiveResults
+        val canOpenRanking = electionOpen && !hidden && plugin.store.candidates(safeElectionTerm, includeRemoved = false).size > 3
+        if (electionOpen && hidden) {
+            leaderLore += g("menus.status.election.lore.hidden")
+        } else if (electionOpen) {
             leaderLore += g("menus.status.election.lore.live", mapOf("term" to (safeElectionTerm + 1).toString()))
             leaderLore += g("menus.status.election.lore.top_hint")
             leaderLore += ""

@@ -44,13 +44,15 @@ class CandidateMenu(plugin: MayorPlugin) : Menu(plugin, "candidate") {
 
         val allowed = plugin.settings.perksAllowed(term)
         val chosen = if (isCandidate) plugin.store.chosenPerks(term, player.uniqueId) else emptySet()
-        val votes = if (isCandidate) (plugin.store.voteCounts(term)[player.uniqueId] ?: 0) else 0
 
         val headLore = mutableListOf<String>()
         headLore += g("menus.candidate.profile.lore.term", mapOf("term" to (term + 1).toString()))
         headLore += g("menus.candidate.profile.lore.status", mapOf("status" to roleLabel))
         if (isCandidate) {
-            headLore += g("menus.candidate.profile.lore.votes", mapOf("votes" to votes.toString()))
+            if (!plugin.settings.hideLiveResults) {
+                val votes = plugin.store.voteCounts(term)[player.uniqueId] ?: 0
+                headLore += g("menus.candidate.profile.lore.votes", mapOf("votes" to votes.toString()))
+            }
             headLore += g("menus.candidate.profile.lore.perks", mapOf("selected" to chosen.size.toString(), "allowed" to allowed.toString()))
             headLore += ""
             headLore += g("menus.candidate.profile.lore.pick_hint")

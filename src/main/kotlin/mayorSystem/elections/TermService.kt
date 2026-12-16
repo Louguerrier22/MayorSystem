@@ -193,6 +193,7 @@ class TermService(private val plugin: MayorPlugin) {
         if (termIndex < 0) return
         if (!plugin.config.getBoolean("election.broadcast.enabled", true)) return
 
+        if (plugin.settings.anonymousVoting || plugin.settings.hideLiveResults) return
         val mode = broadcastMode("election.broadcast.vote.mode", BroadcastMode.CHAT)
         if (mode == BroadcastMode.DISABLED) return
 
