@@ -7,12 +7,17 @@ Most server-owner setup can be done from in-game menus instead of editing files 
 - Status menu
 - Election ranking menu
 - Vote menu and vote confirm menu
+- Candidate comparison menu, opened with `/mayor compare <first> <second>`
 - Candidate menu
 - Candidate perk catalog, section, and selected-perks menus
 - Candidate custom perk request menu
 - Apply menus
 - Step-down confirm menus
 - Mayor profile menu
+
+The comparison menu shows bios and selected perks without vote totals. Use its page buttons for longer perk lists. Set the labels under `menus.candidate_comparison` and move slots under `layouts.candidate_comparison` in [gui.yml](examples/gui.yml).
+
+A runoff starts with a fresh ballot. Open Vote again if the round changed while you were choosing a candidate. Removing a finalist frees their current voters to choose again, even when normal vote changes are disabled.
 
 ## Admin Menus
 - Admin home

@@ -13,6 +13,8 @@ MayorSystem is a fully customizable Paper 1.21.4+ mayor election plugin for serv
 - Scheduled election terms with configurable vote windows.
 - Candidate applications with playtime and economy requirements.
 - Voting, vote changes, fake vote adjustments, and force-election tools.
+- [Election history, Hall of Fame, candidate comparisons and opt-in reminders](docs/commands/player.md).
+- [Optional runoffs, endorsements, consecutive term limits and voting privacy](docs/configuration.md#optional-election-rules).
 - Mayor perk catalog with sections, pick limits, custom perk requests, and bonus terms.
 - Optional Mayor NPC and leaderboard hologram displays.
 - Optional LuckPerms rank reward and DeluxeTags tag reward for the current mayor.

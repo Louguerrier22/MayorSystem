@@ -36,7 +36,7 @@ class AdminCandidatesMenu(plugin: MayorPlugin) : Menu(plugin, "admin_candidates"
         val term = plugin.termService.computeCached(now).second
 
         val candidates = plugin.store.candidates(term, includeRemoved = true)
-        val votes = plugin.store.voteCounts(term)
+        val votes = plugin.store.displayedVoteCounts(term)
         val slots = contentSlots(inv)
         val totalPages = menuPageCount(candidates.size, slots.size)
         page = page.coerceIn(0, totalPages - 1)

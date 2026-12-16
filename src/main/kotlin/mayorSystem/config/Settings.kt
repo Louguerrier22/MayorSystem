@@ -51,6 +51,10 @@ data class Settings(
     val chatPromptMaxDescChars: Int,
     val hideLiveResults: Boolean = false,
     val anonymousVoting: Boolean = false,
+    val runoffEnabled: Boolean = false,
+    val runoffDuration: Duration = Duration.ofHours(24),
+    val endorsementsEnabled: Boolean = false,
+    val consecutiveTermLimit: Int = 0,
 
 ) {
     fun titleNameLower(): String = titleName.lowercase()
@@ -213,7 +217,14 @@ data class Settings(
                 chatPromptTimeoutSeconds = chatPromptTimeoutSeconds,
                 chatPromptMaxBioChars = chatPromptMaxBioChars,
                 chatPromptMaxTitleChars = chatPromptMaxTitleChars,
-                chatPromptMaxDescChars = chatPromptMaxDescChars
+                chatPromptMaxDescChars = chatPromptMaxDescChars,
+                runoffEnabled = cfg.getBoolean("election.runoff.enabled", false),
+                runoffDuration = parseDuration(cfg, "election.runoff.duration", "PT24H", log)
+                    .coerceIn(Duration.ofSeconds(1), Duration.ofDays(7)),
+                endorsementsEnabled = cfg.getBoolean("election.endorsements.enabled", false),
+                consecutiveTermLimit = if (cfg.getBoolean("election.term_limits.enabled", false)) {
+                    cfg.getInt("election.term_limits.consecutive", 2).coerceAtLeast(1)
+                } else 0
             )
         }
 

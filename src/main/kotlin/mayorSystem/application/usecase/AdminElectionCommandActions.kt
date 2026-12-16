@@ -5,6 +5,8 @@ import java.util.UUID
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import mayorSystem.MayorPlugin
+import mayorSystem.data.CandidateStatus
+import mayorSystem.data.store.RegistrationMode
 import mayorSystem.config.SystemGateOption
 import mayorSystem.data.repository.ElectionRepository
 import mayorSystem.data.repository.MayorStoreElectionRepository
@@ -56,14 +58,20 @@ class AdminElectionCommandActions(
         support.requirePerms(actor, Perms.ADMIN_ELECTION_END)?.let { return it }
         return support.serializedResult(KEY_ELECTION) {
             runCatching {
+                val running = plugin.termService.pendingRunoff()
                 val ok = plugin.termService.forceEndElectionNow()
                 if (ok) {
                     plugin.termService.invalidateScheduleCache()
                     support.log(actor, "ELECTION_FORCE_END", details = mapOf("ok" to "true"))
-                    ActionResult.Success("admin.election.ended")
+                    val key = if (running == null && plugin.termService.pendingRunoff() != null) "admin.election.runoff_opened"
+                        else "admin.election.ended"
+                    ActionResult.Success(key)
                 } else {
                     support.log(actor, "ELECTION_FORCE_END", details = mapOf("ok" to "false"))
-                    ActionResult.Failure("admin.election.end_failed")
+                    if (running != null && plugin.termService.isElectionOpen(Instant.now(), running.term)) {
+                        ActionResult.Rejected("admin.election.runoff_still_open")
+                    }
+                    else ActionResult.Failure("admin.election.end_failed")
                 }
             }.getOrElse {
                 support.logFailure("Failed to force-end election.", it)
@@ -163,11 +171,20 @@ class AdminElectionCommandActions(
         support.requirePerms(actor, Perms.ADMIN_ELECTION_ELECT)?.let { return it }
         return support.serializedResult("$KEY_ELECTION:forced:$term") {
             runCatching {
-                validateForceElectSelection(actor, term, uuid, name, perks)?.let { return@runCatching it }
-                withContext(Dispatchers.IO) {
-                    electionRepository.registerForcedCandidate(term, uuid, name, perks)
+                val rejected = withContext(plugin.mainDispatcher) {
+                    plugin.termService.withElectionWrite {
+                        val denial = validateForceElectSelection(actor, term, uuid, name, perks)
+                        if (denial != null) return@withElectionWrite denial
+                        val termLimit = plugin.settings.consecutiveTermLimit
+                        withContext(Dispatchers.IO) {
+                            if (termLimit == 0) electionRepository.registerForcedCandidate(term, uuid, name, perks)
+                            else plugin.store.registerEligibleCandidate(term, uuid, name, perks, RegistrationMode.FORCE, termLimit)
+                        }
+                        saveForcedMayorConfig(term, uuid, name)
+                        null
+                    }
                 }
-                saveForcedMayorConfig(term, uuid, name)
+                if (rejected != null) return@runCatching rejected
                 support.log(
                     actor,
                     "ELECTION_FORCED_MAYOR_SET",
@@ -285,6 +302,14 @@ class AdminElectionCommandActions(
             return@withContext ActionResult.Rejected("admin.election.term_changed")
         }
 
+        if (plugin.settings.consecutiveTermLimit > 0 &&
+            plugin.store.reachedTermLimit(term, uuid, plugin.settings.consecutiveTermLimit)
+        ) return@withContext ActionResult.Rejected("admin.election.force_term_limit")
+        val round = plugin.store.runoff(term)
+        if (round != null && (uuid !in round.finalists || plugin.store.candidateEntry(term, uuid)?.status != CandidateStatus.ACTIVE)) {
+            return@withContext ActionResult.Rejected("admin.election.force_runoff_ineligible")
+        }
+
         val allowed = plugin.settings.perksAllowed(term)
         if (perks.size != allowed) {
             return@withContext ActionResult.Rejected(
@@ -333,6 +358,7 @@ class AdminElectionCommandActions(
             plugin.config.set("admin.mayor_vacant", null)
             plugin.config.set("admin.election_terminal_vacant", null)
             plugin.config.set("admin.last_open_event", null)
+            plugin.config.set("admin.election_generation", java.util.UUID.randomUUID().toString())
             plugin.config.set("admin.pause", null)
             plugin.config.set("pause.enabled", false)
             plugin.config.set(FIRST_TERM_START_PATH, RESET_FIRST_TERM_START)

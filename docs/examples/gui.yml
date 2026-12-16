@@ -240,6 +240,7 @@ menus:
     header:
       name: <gold>Vote</gold>
       lore:
+        runoff: <yellow>Runoff ballot</yellow> <gray>· Cast a fresh vote among the finalists.</gray>
         closes: <gray>Voting closes:</gray> <white>%time%</white>
         page: <gray>Page:</gray> <white>%page%/%total_pages%</white>
         perk_sort_none: <gray>Perk sort:</gray> <dark_gray>no perks selected</dark_gray>
@@ -667,6 +668,23 @@ menus:
       name: <red>Section unavailable</red>
       lore: <gray>%reason%</gray>
       default_reason: Section unavailable.
+  candidate_comparison:
+    title: "Compare Candidates"
+    title_page: "Compare Candidates (%page%/%pages% pages)"
+    perks: "<gray>Selected perks: <white>%count%</white></gray>"
+    bio: "<yellow>Bio</yellow>"
+    no_bio: "<gray>No bio provided.</gray>"
+    bio_line: "<gray>%line%</gray>"
+    bio_more: "<gray>More in the candidate's profile.</gray>"
+    previous: "<yellow>Previous Page</yellow>"
+    next: "<yellow>Next Page</yellow>"
+    unavailable: "<yellow>These candidates are no longer available to compare.</yellow>"
+    unknown_perk:
+      name: "<yellow>Unavailable perk</yellow>"
+      lore:
+        id: "<gray>Perk: <white>%id%</white></gray>"
+        reason: "<gray>This perk is no longer available.</gray>"
+
   candidate_perks_view:
     default_candidate: Candidate
     title: <gradient:#56ab2f:#a8e063>✨ Candidate</gradient> <gray>• %candidate%</gray>
@@ -1599,6 +1617,7 @@ layouts:
   admin_settings_pause_options: []
   admin_settings_term: []
   candidate: []
+  candidate_comparison: []
   candidate_perks_view: []
   mayor_profile: []
   status: []

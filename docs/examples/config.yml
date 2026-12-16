@@ -151,9 +151,9 @@ election:
         # These are the body lines only.
         # MayorSystem wraps them with a bold/gold header + footer so they stand out.
         - "<yellow><bold>Elections are now OPEN!</bold></yellow> <gray>(Term #%term%)</gray>"
-        - "<gray>Vote now: <yellow>/mayor vote</yellow> or open the %title_name% menu.</gray>"
+        - "<gray>Vote now: <yellow>/%title_command% vote</yellow> or open the %title_name% menu.</gray>"
       title: "<yellow><bold>Elections Open!</bold></yellow>"
-      subtitle: "<gray>Vote now with <yellow>/mayor</yellow></gray>"
+      subtitle: "<gray>Vote now with <yellow>/%title_command%</yellow></gray>"
 
     elected:
       # Defaults use the formatted mayor display name. Use %mayor_name% for the raw winner name.
@@ -164,13 +164,26 @@ election:
       title: "<green><bold>New %title_name%!</bold></green>"
       subtitle: "<yellow>%mayor_display_name%</yellow> <gray>(Term #%term%)</gray>"
 
+    runoff:
+      mode: "CHAT"
+      chat_lines:
+        - "<yellow><bold>Runoff voting is open for term #%term%.</bold></yellow>"
+        - "<gray>Finalists:</gray> <white>%finalists%</white>"
+        - "<gray>Cast a fresh ballot with <yellow>/%title_command% vote</yellow>. A second tie uses the configured tie policy.</gray>"
+      title: "<yellow><bold>Runoff voting is open</bold></yellow>"
+      subtitle: "<gray>Cast a fresh ballot with <yellow>/%title_command% vote</yellow></gray>"
+    runoff_vacant:
+      chat_lines:
+        - "<yellow>The runoff for term #%term% ended without an eligible finalist. The office is vacant.</yellow>"
+      title: "<yellow><bold>The office is vacant</bold></yellow>"
+      subtitle: "<gray>No eligible finalist remained for term #%term%.</gray>"
     no_candidates:
       chat_lines:
-        - "<red>Election extended</red> <gray>(no players applied)</gray> <gray>(Term #%term%)</gray> <yellow>Apply now:</yellow> <white>/mayor apply</white>"
+        - "<red>Election extended</red> <gray>(no players applied)</gray> <gray>(Term #%term%)</gray> <yellow>Apply now:</yellow> <white>/%title_command% apply</white>"
       # Legacy key still accepted for backwards compatibility.
-      chat: "<red>Election extended</red> <gray>(no players applied)</gray> <gray>(Term #%term%)</gray> <yellow>Apply now:</yellow> <white>/mayor apply</white>"
+      chat: "<red>Election extended</red> <gray>(no players applied)</gray> <gray>(Term #%term%)</gray> <yellow>Apply now:</yellow> <white>/%title_command% apply</white>"
       title: "<red><bold>Election Extended</bold></red>"
-      subtitle: "<gray>No players applied.</gray> <yellow>Apply now: /mayor apply</yellow>"
+      subtitle: "<gray>No players applied.</gray> <yellow>Apply now: /%title_command% apply</yellow>"
 
     title:
       fade_in_ms: 500
@@ -183,6 +196,14 @@ election:
   # - EARLIEST_APPLICATION
   # - ALPHABETICAL
   tie_policy: "SEEDED_RANDOM"
+  runoff:
+    enabled: false
+    duration: "PT24H"
+  endorsements:
+    enabled: false
+  term_limits:
+    enabled: false
+    consecutive: 2
 
   # Candidate step-down rules.
   stepdown:
@@ -501,8 +522,8 @@ showcase:
 
 # ---------------------------------------------------------------------------
 # Mayor NPC (statue)
-# Spawn with: /mayor admin npc spawn
-# Remove with: /mayor admin npc remove
+# Spawn with: /%title_command% admin npc spawn
+# Remove with: /%title_command% admin npc remove
 # ---------------------------------------------------------------------------
 npc:
   mayor:
@@ -539,8 +560,8 @@ npc:
 
 # ---------------------------------------------------------------------------
 # Leaderboard Hologram (DecentHolograms / FancyHolograms)
-# Spawn with: /mayor admin hologram spawn
-# Remove with: /mayor admin hologram remove
+# Spawn with: /%title_command% admin hologram spawn
+# Remove with: /%title_command% admin hologram remove
 # NOTE: In SWITCHING mode, the hologram uses the Mayor NPC location.
 # ---------------------------------------------------------------------------
 hologram:

@@ -70,7 +70,8 @@ class MayorSystemApiImplTest {
         every { store.winner(any()) } returns null
         every { store.winnerName(any()) } returns null
         every { store.candidates(any(), any()) } returns emptyList()
-        every { store.voteCounts(any()) } returns emptyMap()
+        every { store.runoff(any()) } returns null
+        every { store.displayedVoteCounts(any()) } returns emptyMap()
         every { store.fakeVoteAdjustments(any()) } returns emptyMap()
         every { store.chosenPerks(any(), any()) } returns emptySet()
         every { store.candidateBio(any(), any()) } returns ""
@@ -117,7 +118,7 @@ class MayorSystemApiImplTest {
         every { termService.computeNow() } returns (3 to 4)
         every { termService.isElectionOpen(any(), 4) } returns true
         every { store.candidates(4, true) } returns listOf(CandidateEntry(candidate, "Bob", CandidateStatus.ACTIVE))
-        every { store.voteCounts(4) } returns mapOf(candidate to 6)
+        every { store.displayedVoteCounts(4) } returns mapOf(candidate to 6)
         every { store.fakeVoteAdjustments(4) } returns mapOf(candidate to 2)
         every { store.chosenPerks(4, candidate) } returns setOf("mining")
         every { store.candidateBio(4, candidate) } returns "Ready"

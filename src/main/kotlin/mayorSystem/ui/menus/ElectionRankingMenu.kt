@@ -216,8 +216,8 @@ class ElectionRankingMenu(
 
     private fun rankedCandidates(): List<RankedCandidate> {
         if (plugin.settings.hideLiveResults) return emptyList()
-        val votes = plugin.store.voteCounts(term)
-        return plugin.store.candidates(term, includeRemoved = false)
+        val votes = plugin.store.displayedVoteCounts(term)
+        return plugin.voteAccess.roundCandidates(term)
             .map { entry ->
                 val display = plugin.playerDisplayNames.resolve(entry.uuid, entry.lastKnownName)
                 RankedCandidate(

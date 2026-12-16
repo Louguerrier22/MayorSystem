@@ -6,6 +6,9 @@ import mayorSystem.data.CandidateStatus
 import mayorSystem.data.CustomPerkRequest
 import mayorSystem.data.RequestStatus
 import mayorSystem.config.TiePolicy
+import mayorSystem.domain.election.BallotReceipt
+import mayorSystem.domain.election.ElectionDecision
+import mayorSystem.domain.election.RunoffRound
 import java.time.Instant
 import java.time.OffsetDateTime
 import java.util.UUID
@@ -24,8 +27,10 @@ interface StoreBackend {
     fun winner(termIndex: Int): UUID?
     fun winnerName(termIndex: Int): String?
     fun highestWinnerTermOrNull(): Int?
+    fun pastElections(beforeTerm: Int, vacantTerms: Set<Int>): List<PastElection>
     fun setWinner(termIndex: Int, uuid: UUID, lastKnownName: String)
     fun commitWinner(termIndex: Int, uuid: UUID, lastKnownName: String)
+    fun commitElectionWinner(term: Int, winner: CandidateEntry, limit: Int, forced: Boolean): Boolean
     fun clearWinner(termIndex: Int)
 
     fun electionOpenAnnounced(termIndex: Int): Boolean
@@ -37,7 +42,25 @@ interface StoreBackend {
     fun hasActiveCandidate(termIndex: Int, excluding: UUID?): Boolean
     fun isCandidate(termIndex: Int, uuid: UUID): Boolean
     fun setCandidate(termIndex: Int, uuid: UUID, name: String)
-    fun registerCandidate(term: Int, uuid: UUID, name: String, perks: Set<String>, mode: RegistrationMode)
+    fun registerCandidate(term: Int, uuid: UUID, name: String, perks: Set<String>, mode: RegistrationMode, termLimit: Int = 0)
+    fun reachedTermLimit(term: Int, candidate: UUID, limit: Int): Boolean
+    fun runoff(term: Int): RunoffRound?
+    fun latestVacantRunoff(): RunoffRound?
+    fun pendingRunoff(afterTerm: Int): RunoffRound?
+    fun startRunoff(round: RunoffRound)
+    fun settleVacantRunoff(term: Int, limit: Int = 0)
+    fun pendingCleanupTerm(): Int?
+    fun claimPerkEnd(term: Int): Boolean
+    fun finishTermCleanup(term: Int)
+    fun displayedVoteCounts(term: Int): Map<UUID, Int>
+    fun roundChoice(term: Int, voter: UUID, runoff: Boolean): UUID?
+    fun castBallot(term: Int, voter: UUID, candidate: UUID, runoff: Boolean, allowChange: Boolean, limit: Int): BallotReceipt?
+    fun endorse(term: Int, endorser: UUID, candidate: UUID, limit: Int): Boolean
+    fun endorsementCount(term: Int, candidate: UUID): Int
+    fun decideElection(
+        term: Int, tiePolicy: TiePolicy, seed: Long, limit: Int, offerRunoff: Boolean, logDecision: ((String) -> Unit)?
+    ): ElectionDecision
+
     fun candidateBio(termIndex: Int, candidate: UUID): String
     fun setCandidateBio(termIndex: Int, candidate: UUID, bio: String)
     fun candidateAppliedAt(termIndex: Int, candidate: UUID): Instant?

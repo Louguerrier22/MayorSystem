@@ -46,7 +46,7 @@ class BedrockMenusTest {
         every { plugin.guiTexts.get(any(), any(), Locale.FRENCH) } answers { firstArg<String>() }
         every { plugin.server.scheduler.runTask(plugin, capture(queued)) } returns mockk()
         every { plugin.voteAccess.currentElectionTerm(any()) } returns 4
-        every { plugin.store.candidates(4, false) } returns entries.reversed()
+        every { plugin.voteAccess.roundCandidates(4) } returns entries.reversed()
         every { plugin.settings } returns mockk<Settings>(relaxed = true)
     }
 

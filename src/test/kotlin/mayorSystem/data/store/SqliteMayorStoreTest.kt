@@ -4,6 +4,8 @@ import io.mockk.every
 import io.mockk.mockk
 import java.io.File
 import java.sql.DriverManager
+import java.time.Instant
+import mayorSystem.domain.election.RunoffRound
 import java.util.UUID
 import java.util.Collections
 import java.util.concurrent.CountDownLatch
@@ -37,9 +39,124 @@ class SqliteMayorStoreTest {
                 val id = UUID.randomUUID()
                 assertFailsWith<java.sql.SQLException> { store.commitWinner(1, id, "Alice") }
                 assertNull(store.winner(1))
+                assertNull(store.pendingCleanupTerm())
                 assertFalse(store.hasEverBeenMayor(id))
             }
         }
+    }
+
+    @Test
+    fun `runoff ballots survive restart separately and stop at a second tie`() {
+        val folder = createTempDirectory("mayor-runoff-").toFile()
+        val plugin = mockPlugin(folder)
+        val a = UUID.randomUUID()
+        val b = UUID.randomUUID()
+        val c = UUID.randomUUID()
+        val voter = UUID.randomUUID()
+        val another = UUID.randomUUID()
+        val term = 2
+        val round = RunoffRound(term, Instant.EPOCH, Instant.EPOCH.plusSeconds(60), setOf(a, b))
+        try {
+            val original = SqliteMayorStore(plugin)
+            try {
+                original.load()
+                original.setCandidate(term, a, "A")
+                original.setCandidate(term, b, "B")
+                original.setCandidate(term, c, "C")
+                original.vote(term, voter, a)
+                original.vote(term, another, b)
+                assertTrue(original.endorse(term, voter, b, 0))
+                assertTrue(original.endorse(term, voter, c, 0))
+                assertFalse(original.endorse(term, c, c, 0))
+                assertEquals(0, original.endorsementCount(term, b))
+                assertEquals(setOf(a, b), original.decideElection(term, TiePolicy.ALPHABETICAL, 0, 0, true, null).finalists)
+                assertEquals(3, original.topCandidates(term, 3, false).size)
+                val vacancy = round.copy(term = 1)
+                original.setCandidate(1, a, "A")
+                original.setCandidate(1, b, "B")
+                original.startRunoff(vacancy)
+                assertFailsWith<IllegalStateException> { original.settleVacantRunoff(1) }
+                original.setCandidateStatus(1, a, CandidateStatus.REMOVED)
+                original.setCandidateStatus(1, b, CandidateStatus.REMOVED)
+                original.settleVacantRunoff(1)
+                original.startRunoff(round)
+                assertEquals(mapOf(a to 0, b to 0), original.topCandidates(term, 3, false).associate { it.first.uuid to it.second })
+                assertFalse(original.endorse(term, another, b, 0))
+                assertNull(original.castBallot(term, voter, b, runoff = false, allowChange = true, limit = 0))
+                assertNull(original.castBallot(term, voter, c, runoff = true, allowChange = true, limit = 0))
+                assertNull(original.castBallot(term, voter, b, runoff = true, allowChange = false, limit = 0)?.previous)
+                assertEquals(b, original.roundChoice(term, voter, true))
+                assertEquals(b to 1, original.topCandidates(term, 1, false).single().let { it.first.uuid to it.second })
+                assertNull(original.castBallot(term, voter, a, runoff = true, allowChange = false, limit = 0))
+                assertEquals(a, original.castBallot(term, another, a, runoff = true, allowChange = false, limit = 0)?.candidate?.uuid)
+            } finally {
+                original.shutdown()
+            }
+            val reopened = SqliteMayorStore(plugin)
+            try {
+                reopened.load()
+                assertEquals(round.copy(term = 1), reopened.latestVacantRunoff())
+                assertEquals(0, reopened.pendingCleanupTerm())
+                assertTrue(reopened.claimPerkEnd(0))
+                assertFalse(reopened.claimPerkEnd(0))
+                reopened.finishTermCleanup(0)
+                assertNull(reopened.pendingCleanupTerm())
+                assertEquals(round, reopened.pendingRunoff(-1))
+                assertEquals(a, reopened.votedFor(term, voter))
+                assertEquals(b, reopened.roundChoice(term, voter, true))
+                assertEquals(1, reopened.endorsementCount(term, c))
+                assertFailsWith<IllegalStateException> { reopened.startRunoff(round) }
+                val secondTie = reopened.decideElection(term, TiePolicy.ALPHABETICAL, 0, 0, true, null)
+                assertTrue(secondTie.finalists.isEmpty())
+                assertEquals(a, secondTie.winner?.uuid)
+                reopened.setCandidateStepdown(term, a)
+                assertNull(reopened.roundChoice(term, another, true))
+                assertEquals(b, reopened.castBallot(term, another, b, true, false, 0)?.candidate?.uuid)
+                assertFalse(reopened.commitElectionWinner(term, checkNotNull(secondTie.winner), 0, forced = true))
+                assertFailsWith<IllegalStateException> { reopened.registerCandidate(term, a, "A", emptySet(), RegistrationMode.FORCE) }
+                assertEquals(a, reopened.votedFor(term, voter))
+                assertNull(reopened.castBallot(term, voter, a, runoff = true, allowChange = true, limit = 0))
+                assertFalse(reopened.commitElectionWinner(term, checkNotNull(secondTie.winner), 0, forced = false))
+                val eligible = checkNotNull(reopened.decideElection(term, TiePolicy.ALPHABETICAL, 0, 0, true, null).winner)
+                assertEquals(b, eligible.uuid)
+                assertTrue(reopened.commitElectionWinner(term, eligible, 0, forced = false))
+                assertEquals(4L, reopened.pastElections(term + 1, emptySet()).first().ballots)
+                reopened.clearWinner(term)
+                assertNull(reopened.pendingRunoff(-1))
+                assertNull(reopened.castBallot(term, voter, b, runoff = true, allowChange = true, limit = 0))
+                reopened.resetTermData()
+                assertNull(reopened.runoff(term))
+                assertNull(reopened.latestVacantRunoff())
+                assertEquals(0, reopened.endorsementCount(term, c))
+            } finally {
+                reopened.shutdown()
+            }
+        } finally {
+            folder.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `the store excludes a term-limited candidate from application ballot endorsement and resolution`() = withStore { store ->
+        val incumbent = UUID.randomUUID()
+        val challenger = UUID.randomUUID()
+        val voter = UUID.randomUUID()
+        val term = 3
+        store.setWinner(1, incumbent, "Incumbent")
+        store.setWinner(2, incumbent, "Incumbent")
+        assertFailsWith<IllegalStateException> {
+            store.registerCandidate(term, incumbent, "Incumbent", emptySet(), RegistrationMode.NEW, termLimit = 2)
+        }
+        store.setCandidate(term, incumbent, "Incumbent")
+        store.setCandidate(term, challenger, "Challenger")
+        store.setFakeVoteAdjustment(term, incumbent, 100)
+        assertNull(store.castBallot(term, voter, incumbent, runoff = false, allowChange = true, limit = 2))
+        assertFalse(store.endorse(term, voter, incumbent, 2))
+        assertEquals(challenger, store.decideElection(term, TiePolicy.INCUMBENT, 0, 2, true, null).winner?.uuid)
+        assertEquals(incumbent, store.decideElection(term, TiePolicy.INCUMBENT, 0, 0, false, null).winner?.uuid)
+        store.clearWinner(2)
+        assertNull(store.winner(2))
+        assertTrue(store.reachedTermLimit(term, incumbent, 2))
     }
 
     @Test
@@ -362,6 +479,8 @@ class SqliteMayorStoreTest {
     fun `direct lookups keep removed candidates visible but only active candidates eligible`() = withStore { store ->
         val plugin = mockk<MayorPlugin>()
         every { plugin.store } returns mockk()
+        every { plugin.store.runoff(7) } returns null
+        every { plugin.settings.consecutiveTermLimit } returns 0
         every { plugin.store.candidateEntry(7, any()) } answers { store.candidateEntry(7, secondArg()) }
         val access = VoteAccessService(plugin)
         val candidate = UUID.randomUUID()

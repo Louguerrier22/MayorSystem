@@ -67,13 +67,29 @@ After verification, set `data.store.type: mysql` and configure the new connectio
 
 ### What the snapshot contains
 
-Snapshot format 1 covers the election schema in MayorSystem 1.1.10. It includes all nine tables: `meta`, `terms`, `term_flags`, `candidates`, `candidate_perks`, `votes`, `fake_votes`, `requests`, and `apply_bans`. It preserves UUID spelling, Unicode text, empty strings, SQL nulls, and unknown keys in `meta`. Keep separate backups of server configuration, log files, and economy data.
+Format 1 stores the original nine tables, `meta`, `terms`, `term_flags`, `candidates`, `candidate_perks`, `votes`, `fake_votes`, `requests`, and `apply_bans`. It preserves UUID spelling, Unicode text, empty strings, SQL nulls, and unknown keys in `meta`. Keep separate backups of server configuration, log files, and economy data.
+
+Format 2 adds `runoff_rounds`, `runoff_finalists`, `runoff_votes`, `endorsements` and `vacated_winners`. The tool writes format 1 while these five tables are empty and format 2 once any has records. The current tool accepts both formats.
+
+Ballots and endorsements link player UUIDs to candidates, even with anonymous voting enabled. Restrict database and backup access. Apply your server’s retention policy to live data, backups, logs and any exports. The player's reminder preference and last reminder receipt live in their Minecraft player data, outside the election snapshot.
 
 The snapshot is a SQLite file with a format marker and an election-data checksum. Restore it with the tool before pointing a server at the data. Restrict access because snapshots contain player identifiers and election data. Keep copies in your existing encrypted backup system. The checksum detects data changes and provides a way to compare copies. It does not authenticate a snapshot from another party.
 
 The tool refuses unknown table layouts, malformed UUIDs, and text values above 16 Mi characters. MySQL restores must also fit the plugin's MySQL column lengths and key collation. A value the destination would truncate or merge causes the restore to fail.
 
+### Downgrading the plugin
+
+Stop every writer and back up the latest database with the current tool. Run this check on that new snapshot before returning to the previous nine-table version.
+
+```sh
+java -jar MayorSystem-1.1.10-all.jar verify-rollback backups/elections-2026-12-15.sqlite
+```
+
+Only proceed after the check passes. Restore the verified snapshot into a fresh destination with the current tool and point the older plugin at that destination. Keep the upgraded database and matching configuration intact. Never start the previous version directly on the upgraded database. It ignores runoffs and its backup tool rejects extra tables. A pending term cleanup or format 2 snapshot blocks this downgrade. Continue with the current version and preserve the data.
+
 ### Recovery
+
+If a server stops during an election transition, the next schedule check resumes pending cleanup. The plugin records a claim before running perk end commands to avoid double execution. After an interruption, check external effects manually because a command may have stopped after the claim.
 
 Existing snapshot files and SQLite destinations are refused. MySQL must begin with an empty database. If a MySQL restore fails while inserting or checking rows, its data transaction rolls back. MySQL can leave the empty tables it already created. Use a different empty database for a retry. If the connection drops around commit, keep writers stopped and back up the destination to a new snapshot to check its row count and SHA-256 against the original before deciding whether to retry.
 

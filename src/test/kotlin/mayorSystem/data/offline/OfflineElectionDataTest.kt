@@ -25,6 +25,56 @@ class OfflineElectionDataTest {
     lateinit var directory: Path
 
     @Test
+    fun `legacy rollback waits for term cleanup to finish`() {
+        val source = seedSqlite(extended = false)
+        connectSqlite(source.file).use { db ->
+            db.createStatement().use {
+                it.executeUpdate("INSERT INTO meta VALUES ('mayorsystem.pending_cleanup', '0:claimed')")
+            }
+        }
+        val snapshot = directory.resolve("partial.sqlite")
+        val report = OfflineElectionData.backup(source, snapshot)
+        assertEquals(report, OfflineElectionData.verify(snapshot))
+        assertFailsWith<OfflineFailure> { OfflineElectionData.verify(snapshot, forRollback = true) }
+    }
+
+    @Test
+    fun `legacy snapshots restore and can be expanded without changing old rows`() {
+        val source = seedSqlite(extended = false)
+        val snapshot = directory.resolve("legacy.sqlite")
+        val destination = ElectionDatabase.Sqlite(directory.resolve("upgraded.db"))
+        val original = OfflineElectionData.backup(source, snapshot)
+        assertEquals(original, OfflineElectionData.restore(snapshot, destination))
+
+        connectSqlite(destination.file).use { connection ->
+            val legacy = rows(connection)
+            ElectionSchema.initializeSqlite(connection)
+            assertEquals(legacy, rows(connection))
+            connection.createStatement().use { statement ->
+                statement.executeUpdate("UPDATE candidates SET bio = 'older writer'")
+                val a = UUID.randomUUID()
+                val b = UUID.randomUUID()
+                val voter = UUID.randomUUID()
+                val start = "2026-06-01T00:00:00Z"
+                val end = "2026-06-02T00:00:00Z"
+                statement.executeUpdate("INSERT INTO runoff_rounds VALUES (1, '$start', '$end', 0)")
+                statement.executeUpdate("INSERT INTO runoff_finalists VALUES (1, '$a'), (1, '$b')")
+                statement.executeUpdate("INSERT INTO runoff_votes VALUES (1, '$voter', '$a')")
+                statement.executeUpdate("INSERT INTO endorsements VALUES (1, '$voter', '$b')")
+                statement.executeUpdate("UPDATE terms SET winner_name = 'old writer updated term' WHERE term = 1")
+            }
+        }
+
+        val extendedSnapshot = directory.resolve("extended.sqlite")
+        val restored = ElectionDatabase.Sqlite(directory.resolve("extended.db"))
+        val extended = OfflineElectionData.backup(destination, extendedSnapshot)
+        assertEquals(original.rows + 5, extended.rows)
+        assertFailsWith<OfflineFailure> { OfflineElectionData.verify(extendedSnapshot, forRollback = true) }
+        assertEquals(extended, OfflineElectionData.restore(extendedSnapshot, restored))
+        assertEquals(extended, OfflineElectionData.backup(restored, directory.resolve("verified.sqlite")))
+    }
+
+    @Test
     fun `all election rows survive a snapshot and restore and the restored backend can write`() {
         val source = seedSqlite()
         val snapshot = directory.resolve("backup #1.sqlite")
@@ -34,6 +84,7 @@ class OfflineElectionDataTest {
         val before = OfflineElectionData.backup(source, snapshot)
         assertEquals(11L, before.rows)
         assertEquals(before, OfflineElectionData.verify(snapshot))
+        assertEquals(before, OfflineElectionData.verify(snapshot, forRollback = true))
         assertEquals(before, OfflineElectionData.restore(snapshot, ElectionDatabase.Sqlite(restored)))
         assertContentEquals(original, Files.readAllBytes(source.file))
         connectSqlite(source.file).use { old ->
@@ -175,6 +226,20 @@ class OfflineElectionDataTest {
         val mysql = ElectionDatabase.Mysql("127.0.0.1", checkNotNull(port), "mayor_restore", "parity", password, true)
         val failure = ElectionDatabase.Mysql("127.0.0.1", port, "mayor_failed", "parity", password, true)
         val source = seedSqlite()
+        val first = UUID.randomUUID()
+        val second = UUID.randomUUID()
+        val voter = UUID.randomUUID()
+        val ruleTables = listOf("runoff_rounds", "runoff_finalists", "runoff_votes", "endorsements", "vacated_winners")
+        connectSqlite(source.file).use { connection ->
+            connection.createStatement().use { statement ->
+                statement.executeUpdate("INSERT INTO candidates (term, uuid, name, status) VALUES (2, '$first', 'A', 'ACTIVE'), (2, '$second', 'B', 'ACTIVE')")
+                statement.executeUpdate("INSERT INTO runoff_rounds VALUES (2, '2026-06-01T00:00:00Z', '2026-06-02T00:00:00Z', 0)")
+                statement.executeUpdate("INSERT INTO runoff_finalists VALUES (2, '$first'), (2, '$second')")
+                statement.executeUpdate("INSERT INTO runoff_votes VALUES (2, '$voter', '$first')")
+                statement.executeUpdate("INSERT INTO endorsements VALUES (2, '$voter', '$second')")
+                statement.executeUpdate("INSERT INTO vacated_winners VALUES (0, '$first')")
+            }
+        }
         val snapshot = directory.resolve("backup.sqlite")
         val fromMysql = directory.resolve("from-mysql.sqlite")
         val restored = directory.resolve("loop.db")
@@ -198,7 +263,7 @@ class OfflineElectionDataTest {
         OfflineElectionData.backup(source, oversized)
         assertFailsWith<SQLException> { OfflineElectionData.restore(oversized, failure) }
         failure.connect(readOnly = true).use { connection ->
-            for (table in tables) {
+            for (table in tables + ruleTables) {
                 connection.createStatement().use { statement ->
                     statement.executeQuery("SELECT COUNT(*) FROM `$table`").use {
                         assertTrue(it.next())
@@ -213,7 +278,7 @@ class OfflineElectionDataTest {
         }
         val afterMysqlWrite = directory.resolve("after-mysql-write.sqlite")
         val sqliteRollback = directory.resolve("mysql-rollback.db")
-        assertEquals(12L, OfflineElectionData.backup(mysql, afterMysqlWrite).rows)
+        assertEquals(before.rows + 1, OfflineElectionData.backup(mysql, afterMysqlWrite).rows)
         OfflineElectionData.restore(afterMysqlWrite, ElectionDatabase.Sqlite(sqliteRollback))
         connectSqlite(sqliteRollback).use { connection ->
             assertTrue(rows(connection).getValue("terms").contains(listOf("9", null, "new write")))
@@ -250,12 +315,12 @@ class OfflineElectionDataTest {
         }
     }
 
-    private fun seedSqlite(): ElectionDatabase.Sqlite {
+    private fun seedSqlite(extended: Boolean = true): ElectionDatabase.Sqlite {
         val path = directory.resolve("source #.db")
         val candidate = UUID.randomUUID().toString()
         val voter = UUID.randomUUID().toString()
         connectSqlite(path).use { connection ->
-            ElectionSchema.initializeSqlite(connection)
+            ElectionSchema.initializeSqlite(connection, includeElectionRules = extended)
             connection.createStatement().use {
                 it.executeUpdate("INSERT INTO meta VALUES ('future_key', 'value'), ('optional', NULL)")
                 it.executeUpdate("INSERT INTO terms VALUES (1, '$candidate', 'Winner'), (2, NULL, NULL)")

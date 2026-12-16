@@ -415,7 +415,7 @@ abstract class Menu @JvmOverloads constructor(protected val plugin: MayorPlugin,
         id = id,
         displayNameMm = g("menus.$menuId.unknown_perk.name"),
         loreMm = listOf(
-            g("menus.$menuId.unknown_perk.lore.id", mapOf("id" to id)),
+            g("menus.$menuId.unknown_perk.lore.id", mapOf("id" to mmSafe(id))),
             g("menus.$menuId.unknown_perk.lore.reason")
         ),
         adminLoreMm = emptyList(),

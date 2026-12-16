@@ -49,7 +49,7 @@ class StepDownConfirmMenu(
             add(g("menus.step_down_confirm.profile.lore.term", mapOf("term" to (term + 1).toString())))
             add(g("menus.step_down_confirm.profile.lore.status", mapOf("status" to status.name)))
             if (!plugin.settings.hideLiveResults) {
-                val votes = plugin.store.voteCounts(term)[candidate] ?: 0
+                val votes = plugin.store.displayedVoteCounts(term)[candidate] ?: 0
                 add(g("menus.step_down_confirm.profile.lore.votes", mapOf("votes" to votes.toString())))
             }
             add("")

@@ -9,6 +9,11 @@ import mayorSystem.data.CandidateEntry
 import mayorSystem.data.CandidateStatus
 import mayorSystem.data.CustomPerkRequest
 import mayorSystem.data.RequestStatus
+import mayorSystem.domain.election.BallotReceipt
+import mayorSystem.domain.election.ElectionDecision
+import mayorSystem.domain.election.RunoffRound
+import mayorSystem.domain.election.electionLeaders
+import mayorSystem.domain.election.reachedConsecutiveTermLimit
 import mayorSystem.util.LeaderboardLimits
 import java.sql.Connection
 import java.sql.PreparedStatement
@@ -58,11 +63,17 @@ sealed class JdbcMayorStore(
         private set
 
     private val winners = ConcurrentHashMap<Int, UUID>()
+    private val vacatedWinners = mutableMapOf<Int, UUID>()
     private val winnerNames = ConcurrentHashMap<Int, String>()
     private val termFlags = ConcurrentHashMap<Int, TermFlags>()
     private val candidatesByTerm = ConcurrentHashMap<Int, ConcurrentHashMap<UUID, CandidateRecord>>()
     private val votesByTerm = ConcurrentHashMap<Int, ConcurrentHashMap<UUID, UUID>>()
     private val voteCountsByTerm = ConcurrentHashMap<Int, ConcurrentHashMap<UUID, Int>>()
+    private val runoffRounds = sortedMapOf<Int, RunoffRound>()
+    private var latestVacancy: Int? = null
+    private val settledRunoffs = mutableSetOf<Int>()
+    private val runoffVotes = mutableMapOf<Int, MutableMap<UUID, UUID>>()
+    private val endorsements = mutableMapOf<Int, MutableMap<UUID, UUID>>()
     private val fakeVotesByTerm = ConcurrentHashMap<Int, ConcurrentHashMap<UUID, Int>>()
     private val requestsByTerm = ConcurrentHashMap<Int, ConcurrentHashMap<Int, RequestRecord>>()
     private val requestNextId = ConcurrentHashMap<Int, AtomicInteger>()
@@ -113,14 +124,75 @@ sealed class JdbcMayorStore(
 
     override fun highestWinnerTermOrNull(): Int? = readState { winners.keys.maxOrNull() }
 
+    override fun pastElections(beforeTerm: Int, vacantTerms: Set<Int>): List<PastElection> {
+        val records = readState {
+            val terms = hashSetOf<Int>()
+            for (keys in listOf(winners.keys, vacatedWinners.keys, candidatesByTerm.keys, voteCountsByTerm.keys, vacantTerms)) {
+                keys.filterTo(terms) { it >= 0 && it < beforeTerm }
+            }
+            terms.map { term ->
+                PastElection(
+                    term = term,
+                    winner = (winners[term] ?: vacatedWinners[term])?.let {
+                        PastElection.Winner(it, winnerNames[term] ?: candidatesByTerm[term]?.get(it)?.name)
+                    },
+                    candidates = candidatesByTerm[term]?.size ?: 0,
+                    ballots = (voteCountsByTerm[term]?.values?.sumOf(Int::toLong) ?: 0L) + runoffVotes[term].orEmpty().size
+                )
+            }
+        }
+        return records.sortedByDescending(PastElection::term)
+    }
+
     override fun setWinner(termIndex: Int, uuid: UUID, lastKnownName: String) = writeState {
         recordWinner(termIndex, uuid, lastKnownName)
         enqueueWrite { saveWinner(it, termIndex, uuid, lastKnownName) }
     }
 
     override fun commitWinner(termIndex: Int, uuid: UUID, lastKnownName: String) = mutationLock.withLock {
-        commitWrite { saveWinner(it, termIndex, uuid, lastKnownName) }
+        commitSettlement(termIndex) { saveWinner(it, termIndex, uuid, lastKnownName) }
         stateLock.write { recordWinner(termIndex, uuid, lastKnownName) }
+    }
+
+    private var pendingCleanup: Int? = null
+
+    override fun pendingCleanupTerm(): Int? = readState { pendingCleanup }
+
+    private fun commitSettlement(term: Int, settle: (Connection) -> Unit) {
+        check(pendingCleanup == null) { "Previous term cleanup is incomplete" }
+        commitWrite { connection ->
+            settle(connection)
+            if (term > 0) {
+                connection.prepareStatement("INSERT INTO meta (`key`, value) VALUES ('mayorsystem.pending_cleanup', ?)").use {
+                    it.setString(1, (term - 1).toString())
+                    it.executeUpdate()
+                }
+            }
+        }
+        if (term > 0) stateLock.write { pendingCleanup = term - 1 }
+    }
+
+    override fun claimPerkEnd(term: Int): Boolean = mutationLock.withLock {
+        check(pendingCleanup == term)
+        var claimed = false
+        commitWrite { connection ->
+            connection.prepareStatement("UPDATE meta SET value=? WHERE `key`='mayorsystem.pending_cleanup' AND value=?").use {
+                it.setString(1, "$term:claimed")
+                it.setString(2, term.toString())
+                claimed = it.executeUpdate() == 1
+            }
+        }
+        claimed
+    }
+
+    override fun finishTermCleanup(term: Int) = mutationLock.withLock {
+        check(pendingCleanup == term)
+        commitWrite { connection ->
+            connection.createStatement().use {
+                check(it.executeUpdate("DELETE FROM meta WHERE `key`='mayorsystem.pending_cleanup'") == 1)
+            }
+        }
+        stateLock.write { pendingCleanup = null }
     }
 
     private fun recordWinner(term: Int, uuid: UUID, name: String) {
@@ -163,17 +235,48 @@ sealed class JdbcMayorStore(
         }
     }
 
-    override fun clearWinner(termIndex: Int) = writeState {
-        winners.remove(termIndex)
-        winnerNames.remove(termIndex)
-        enqueueWrite { c ->
-            c.prepareStatement(
-                "UPDATE terms SET winner_uuid=NULL, winner_name=NULL WHERE term=?"
-            ).use {
+    override fun commitElectionWinner(term: Int, winner: CandidateEntry, limit: Int, forced: Boolean): Boolean =
+        mutationLock.withLock {
+            check(healthy && initialized.get())
+            if (winners.containsKey(term) || term in settledRunoffs || reachedTermLimitLocked(term, winner.uuid, limit)) return@withLock false
+            val round = runoffRounds[term]
+            if (round != null && winner.uuid !in round.finalists) return@withLock false
+            if ((!forced || round != null) && candidatesByTerm[term]?.get(winner.uuid)?.status != CandidateStatus.ACTIVE) return@withLock false
+            commitSettlement(term) { connection ->
+                saveWinner(connection, term, winner.uuid, winner.lastKnownName)
+                if (round != null) persistRunoffSettlement(connection, term)
+            }
+            stateLock.write {
+                recordWinner(term, winner.uuid, winner.lastKnownName)
+                if (round != null) settledRunoffs.add(term)
+            }
+            true
+        }
+
+    override fun clearWinner(termIndex: Int) = mutationLock.withLock {
+        check(healthy && initialized.get())
+        val winner = winners[termIndex] ?: return@withLock
+        commitWrite { connection ->
+            connection.prepareStatement("DELETE FROM vacated_winners WHERE term=?").use {
+                it.setInt(1, termIndex)
+                it.executeUpdate()
+            }
+            connection.prepareStatement("INSERT INTO vacated_winners (term, winner_uuid) VALUES (?, ?)").use {
+                it.setInt(1, termIndex)
+                it.setString(2, winner.toString())
+                it.executeUpdate()
+            }
+            connection.prepareStatement("UPDATE terms SET winner_uuid=NULL, winner_name=NULL WHERE term=?").use {
                 it.setInt(1, termIndex)
                 it.executeUpdate()
             }
         }
+        stateLock.write {
+            vacatedWinners[termIndex] = winner
+            winners.remove(termIndex)
+            winnerNames.remove(termIndex)
+        }
+        Unit
     }
 
     // ------------------------------------------------------------------------
@@ -238,10 +341,14 @@ sealed class JdbcMayorStore(
     )
 
     override fun registerCandidate(
-        term: Int, uuid: UUID, name: String, perks: Set<String>, mode: RegistrationMode
+        term: Int, uuid: UUID, name: String, perks: Set<String>, mode: RegistrationMode, termLimit: Int
     ) = mutationLock.withLock {
         check(healthy && initialized.get() && !executor.isShutdown) { "Registration requires an active store" }
+        check(!reachedTermLimitLocked(term, uuid, termLimit)) { "Candidate reached the consecutive term limit" }
+        check(mode == RegistrationMode.FORCE || term !in runoffRounds) { "Runoff candidate list is closed" }
+        check(runoffRounds[term]?.let { uuid in it.finalists } != false) { "Candidate did not qualify for the runoff" }
         val previous = candidatesByTerm[term]?.get(uuid)
+        check(term !in runoffRounds || previous?.status == CandidateStatus.ACTIVE) { "Finalist is no longer active" }
         when (mode) {
             RegistrationMode.NEW -> check(previous == null) { "Candidate already registered" }
             RegistrationMode.REAPPLY -> check(previous?.status == CandidateStatus.REMOVED && previous.stepdown)
@@ -273,42 +380,33 @@ sealed class JdbcMayorStore(
         candidatesByTerm[termIndex]?.get(candidate)?.appliedAt
     }
 
-    override fun setCandidateStatus(termIndex: Int, uuid: UUID, status: CandidateStatus) = writeState {
-        val rec = candidatesByTerm[termIndex]?.get(uuid) ?: return@writeState
-        rec.status = status
-        rec.stepdown = false
+    override fun setCandidateStatus(termIndex: Int, uuid: UUID, status: CandidateStatus) =
+        updateCandidateStatus(termIndex, uuid, status, stepdown = false)
 
-        if (status == CandidateStatus.REMOVED) {
-            removeVotesForCandidate(termIndex, uuid)
+    override fun setCandidateStepdown(termIndex: Int, uuid: UUID) =
+        updateCandidateStatus(termIndex, uuid, CandidateStatus.REMOVED, stepdown = true)
+
+    private fun updateCandidateStatus(term: Int, uuid: UUID, status: CandidateStatus, stepdown: Boolean) = writeState {
+        val record = candidatesByTerm[term]?.get(uuid) ?: return@writeState
+        record.status = status
+        record.stepdown = stepdown
+        val refund = status == CandidateStatus.REMOVED && term !in settledRunoffs
+        val runoff = term in runoffRounds
+        if (refund) {
+            if (runoff) runoffVotes[term]?.values?.removeAll { it == uuid }
+            else removeVotesForCandidate(term, uuid)
         }
-        val snapshot = rec.copy()
-        enqueueWrite { c ->
-            runInTransaction(c) {
-                upsertCandidateDb(c, termIndex, snapshot)
-                if (status == CandidateStatus.REMOVED) {
-                    c.prepareStatement("DELETE FROM votes WHERE term=? AND candidate_uuid=?").use {
-                        it.setInt(1, termIndex)
+        val snapshot = record.copy()
+        enqueueWrite { connection ->
+            runInTransaction(connection) {
+                upsertCandidateDb(connection, term, snapshot)
+                if (refund) {
+                    val table = if (runoff) "runoff_votes" else "votes"
+                    connection.prepareStatement("DELETE FROM $table WHERE term=? AND candidate_uuid=?").use {
+                        it.setInt(1, term)
                         it.setString(2, uuid.toString())
                         it.executeUpdate()
                     }
-                }
-            }
-        }
-    }
-
-    override fun setCandidateStepdown(termIndex: Int, uuid: UUID) = writeState {
-        val rec = candidatesByTerm[termIndex]?.get(uuid) ?: return@writeState
-        rec.status = CandidateStatus.REMOVED
-        rec.stepdown = true
-        removeVotesForCandidate(termIndex, uuid)
-        val snapshot = rec.copy()
-        enqueueWrite { c ->
-            runInTransaction(c) {
-                upsertCandidateDb(c, termIndex, snapshot)
-                c.prepareStatement("DELETE FROM votes WHERE term=? AND candidate_uuid=?").use {
-                    it.setInt(1, termIndex)
-                    it.setString(2, uuid.toString())
-                    it.executeUpdate()
                 }
             }
         }
@@ -341,23 +439,8 @@ sealed class JdbcMayorStore(
     }
 
     override fun vote(termIndex: Int, voter: UUID, candidate: UUID) = writeState {
-        val votes = votesByTerm.computeIfAbsent(termIndex) { ConcurrentHashMap() }
-        val counts = voteCountsByTerm.computeIfAbsent(termIndex) { ConcurrentHashMap() }
-        val prev = votes[voter]
-        if (prev == candidate) {
-            return@writeState
-        }
-
-        votes[voter] = candidate
-        if (prev != null && prev != candidate) {
-            val next = (counts[prev] ?: 1) - 1
-            if (next <= 0) {
-                counts.remove(prev)
-            } else {
-                counts[prev] = next
-            }
-        }
-        counts[candidate] = (counts[candidate] ?: 0) + 1
+        if (termIndex in runoffRounds || votesByTerm[termIndex]?.get(voter) == candidate) return@writeState
+        updateVoteCache(termIndex, voter, candidate)
 
         enqueueWrite { c ->
             c.prepareStatement(voteUpsert).use {
@@ -366,6 +449,156 @@ sealed class JdbcMayorStore(
                 it.setString(3, candidate.toString())
                 it.executeUpdate()
             }
+        }
+    }
+
+    private fun updateVoteCache(termIndex: Int, voter: UUID, candidate: UUID) {
+        val votes = votesByTerm.computeIfAbsent(termIndex) { ConcurrentHashMap() }
+        val counts = voteCountsByTerm.computeIfAbsent(termIndex) { ConcurrentHashMap() }
+        val previous = votes.put(voter, candidate)
+        if (previous != null) {
+            val count = (counts[previous] ?: 1) - 1
+            if (count <= 0) counts.remove(previous) else counts[previous] = count
+        }
+        counts[candidate] = (counts[candidate] ?: 0) + 1
+        ranking = null
+    }
+
+    override fun reachedTermLimit(term: Int, candidate: UUID, limit: Int): Boolean = readState {
+        reachedTermLimitLocked(term, candidate, limit)
+    }
+
+    private fun reachedTermLimitLocked(term: Int, candidate: UUID, limit: Int): Boolean =
+        reachedConsecutiveTermLimit(term, candidate, limit) { winners[it] ?: vacatedWinners[it] }
+
+    override fun runoff(term: Int): RunoffRound? = readState { runoffRounds[term] }
+
+    override fun latestVacantRunoff(): RunoffRound? = readState { latestVacancy?.let(runoffRounds::get) }
+
+    override fun pendingRunoff(afterTerm: Int): RunoffRound? = readState {
+        if (runoffRounds.isEmpty()) return@readState null
+        val resolved = maxOf(afterTerm, winners.keys.maxOrNull() ?: -1)
+        runoffRounds.values.firstOrNull { it.term > resolved && it.term !in settledRunoffs }
+    }
+
+    override fun startRunoff(round: RunoffRound) = mutationLock.withLock {
+        check(healthy && initialized.get() && !winners.containsKey(round.term) && round.term !in runoffRounds)
+        check(round.finalists.all { candidatesByTerm[round.term]?.get(it)?.status == CandidateStatus.ACTIVE })
+        commitWrite { connection ->
+            connection.prepareStatement("INSERT INTO runoff_rounds (term, opens_at, closes_at) VALUES (?, ?, ?)").use {
+                it.setInt(1, round.term)
+                it.setString(2, round.opensAt.toString())
+                it.setString(3, round.closesAt.toString())
+                it.executeUpdate()
+            }
+            connection.prepareStatement("INSERT INTO runoff_finalists (term, candidate_uuid) VALUES (?, ?)").use {
+                for (candidate in round.finalists) {
+                    it.setInt(1, round.term)
+                    it.setString(2, candidate.toString())
+                    it.addBatch()
+                }
+                it.executeBatch()
+            }
+        }
+        stateLock.write {
+            runoffRounds[round.term] = round.copy(finalists = round.finalists.toSet())
+            ranking = null
+        }
+    }
+
+    override fun settleVacantRunoff(term: Int, limit: Int) = mutationLock.withLock {
+        check(healthy && initialized.get() && term in runoffRounds)
+        if (term in settledRunoffs) return@withLock
+        check(runoffRounds.getValue(term).finalists.none {
+            candidatesByTerm[term]?.get(it)?.status == CandidateStatus.ACTIVE && !reachedTermLimitLocked(term, it, limit)
+        }) { "A finalist is eligible again" }
+        commitSettlement(term) { persistRunoffSettlement(it, term, vacant = true) }
+        stateLock.write {
+            settledRunoffs.add(term)
+            latestVacancy = maxOf(latestVacancy ?: -1, term)
+        }
+        Unit
+    }
+
+    private fun persistRunoffSettlement(connection: Connection, term: Int, vacant: Boolean = false) {
+        connection.prepareStatement("UPDATE runoff_rounds SET settled=? WHERE term=?").use {
+            it.setInt(1, if (vacant) 2 else 1)
+            it.setInt(2, term)
+            check(it.executeUpdate() == 1) { "Runoff round is missing" }
+        }
+    }
+
+    override fun roundChoice(term: Int, voter: UUID, runoff: Boolean): UUID? = readState {
+        if (runoff) runoffVotes[term]?.get(voter) else votesByTerm[term]?.get(voter)
+    }
+
+    override fun castBallot(
+        term: Int, voter: UUID, candidate: UUID, runoff: Boolean, allowChange: Boolean, limit: Int
+    ): BallotReceipt? = mutationLock.withLock {
+        check(healthy && initialized.get())
+        val round = runoffRounds[term]
+        if (winners.containsKey(term) || term in settledRunoffs || runoff != (round != null)) return@withLock null
+        if (round != null && candidate !in round.finalists) return@withLock null
+        val entry = candidatesByTerm[term]?.get(candidate) ?: return@withLock null
+        if (entry.status != CandidateStatus.ACTIVE || reachedTermLimitLocked(term, candidate, limit)) return@withLock null
+
+        val previous = if (runoff) runoffVotes[term]?.get(voter) else votesByTerm[term]?.get(voter)
+        if (previous != null && !allowChange) return@withLock null
+        if (previous != candidate) {
+            commitWrite { connection ->
+                if (runoff) {
+                    replaceSupport(connection, "runoff_votes", "voter_uuid", term, voter, candidate)
+                } else {
+                    connection.prepareStatement(voteUpsert).use {
+                        it.setInt(1, term)
+                        it.setString(2, voter.toString())
+                        it.setString(3, candidate.toString())
+                        it.executeUpdate()
+                    }
+                }
+            }
+            stateLock.write {
+                if (runoff) {
+                    runoffVotes.getOrPut(term, ::mutableMapOf)[voter] = candidate
+                    ranking = null
+                } else {
+                    updateVoteCache(term, voter, candidate)
+                }
+            }
+        }
+        BallotReceipt(CandidateEntry(entry.uuid, entry.name, entry.status), previous)
+    }
+
+    override fun endorse(term: Int, endorser: UUID, candidate: UUID, limit: Int): Boolean = mutationLock.withLock {
+        check(healthy && initialized.get())
+        val entry = candidatesByTerm[term]?.get(candidate) ?: return@withLock false
+        if (endorser == candidate || winners.containsKey(term) || term in runoffRounds || entry.status != CandidateStatus.ACTIVE ||
+            reachedTermLimitLocked(term, candidate, limit)
+        ) return@withLock false
+        if (endorsements[term]?.get(endorser) != candidate) {
+            commitWrite { replaceSupport(it, "endorsements", "endorser_uuid", term, endorser, candidate) }
+            stateLock.write { endorsements.getOrPut(term, ::mutableMapOf)[endorser] = candidate }
+        }
+        true
+    }
+
+    override fun endorsementCount(term: Int, candidate: UUID): Int = readState {
+        endorsements[term]?.values?.count { it == candidate } ?: 0
+    }
+
+    private fun replaceSupport(
+        connection: Connection, table: String, actorColumn: String, term: Int, actor: UUID, candidate: UUID
+    ) {
+        connection.prepareStatement("DELETE FROM $table WHERE term=? AND $actorColumn=?").use {
+            it.setInt(1, term)
+            it.setString(2, actor.toString())
+            it.executeUpdate()
+        }
+        connection.prepareStatement("INSERT INTO $table (term, $actorColumn, candidate_uuid) VALUES (?, ?, ?)").use {
+            it.setInt(1, term)
+            it.setString(2, actor.toString())
+            it.setString(3, candidate.toString())
+            it.executeUpdate()
         }
     }
 
@@ -382,6 +615,7 @@ sealed class JdbcMayorStore(
     }
 
     override fun setFakeVoteAdjustment(termIndex: Int, candidate: UUID, amount: Int) = writeState {
+        check(termIndex !in runoffRounds) { "First-round vote adjustments are closed" }
         val fake = fakeVotesByTerm.computeIfAbsent(termIndex) { ConcurrentHashMap() }
         if (amount == 0) {
             fake.remove(candidate)
@@ -418,40 +652,30 @@ sealed class JdbcMayorStore(
         seededRngSeed: Long,
         logDecision: ((String) -> Unit)?
     ): CandidateEntry? = readState {
-        val eligible = candidatesByTerm[termIndex]?.values
-            ?.map { CandidateEntry(it.uuid, it.name, it.status) }
-            ?.filter { it.status == CandidateStatus.ACTIVE }
-            ?: emptyList()
+        selectElection(termIndex, tiePolicy, incumbent, seededRngSeed, 0, false, logDecision).winner
+    }
 
-        if (eligible.isEmpty()) return@readState null
+    override fun decideElection(
+        term: Int, tiePolicy: TiePolicy, seed: Long, limit: Int, offerRunoff: Boolean, logDecision: ((String) -> Unit)?
+    ): ElectionDecision = readState {
+        selectElection(term, tiePolicy, winners[term - 1], seed, limit, offerRunoff, logDecision)
+    }
 
-        val counts = combinedVoteCounts(termIndex)
-        val max = eligible.maxOf { counts[it.uuid] ?: 0 }
-
-        if (max <= 0) {
-            return@readState resolveTie(
-                termIndex = termIndex,
-                candidates = eligible,
-                tiePolicy = tiePolicy,
-                incumbent = incumbent,
-                seededRngSeed = seededRngSeed,
-                logDecision = logDecision,
-                reason = "no votes"
-            )
-        }
-
-        val top = eligible.filter { (counts[it.uuid] ?: 0) == max }
-        if (top.size == 1) return@readState top.first()
-
-        resolveTie(
-            termIndex = termIndex,
-            candidates = top,
-            tiePolicy = tiePolicy,
-            incumbent = incumbent,
-            seededRngSeed = seededRngSeed,
-            logDecision = logDecision,
-            reason = "tied top votes=$max"
-        )
+    private fun selectElection(
+        term: Int, tiePolicy: TiePolicy, incumbent: UUID?, seed: Long, limit: Int,
+        offerRunoff: Boolean, logDecision: ((String) -> Unit)?
+    ): ElectionDecision {
+        val round = runoffRounds[term]
+        val eligible = candidatesByTerm[term]?.values.orEmpty()
+            .filter { it.status == CandidateStatus.ACTIVE && !reachedTermLimitLocked(term, it.uuid, limit) }
+            .filter { round == null || it.uuid in round.finalists }
+            .map { CandidateEntry(it.uuid, it.name, it.status) }
+        val counts = displayedVoteCountsLocked(term)
+        val leaders = electionLeaders(eligible, counts)
+        if (leaders.size <= 1) return ElectionDecision(winner = leaders.firstOrNull())
+        if (round == null && offerRunoff) return ElectionDecision(finalists = leaders.mapTo(mutableSetOf()) { it.uuid })
+        val reason = if (counts.getOrDefault(leaders.first().uuid, 0) <= 0) "no votes" else "tied top votes"
+        return ElectionDecision(winner = resolveTie(term, leaders, tiePolicy, incumbent, seed, logDecision, reason))
     }
 
     private fun resolveTie(
@@ -497,16 +721,24 @@ sealed class JdbcMayorStore(
         return chosen
     }
 
+    override fun displayedVoteCounts(term: Int): Map<UUID, Int> = readState { displayedVoteCountsLocked(term) }
+
+    private fun displayedVoteCountsLocked(term: Int): Map<UUID, Int> =
+        if (term in runoffRounds) runoffVotes[term]?.values.orEmpty().groupingBy { it }.eachCount()
+        else combinedVoteCounts(term)
+
     override fun topCandidates(term: Int, limit: Int, includeRemoved: Boolean): List<Pair<CandidateEntry, Int>> = readState {
         val cached = ranking
         if (cached != null && cached.term == term && cached.includeRemoved == includeRemoved &&
             limit <= LeaderboardLimits.MAX_ENTRIES
         ) return@readState cached.entries.take(limit)
 
-        val votes = combinedVoteCounts(term)
+        val votes = displayedVoteCountsLocked(term)
+        val round = runoffRounds[term]
         val entries = candidatesByTerm[term]?.values.orEmpty()
             .asSequence()
             .filter { includeRemoved || it.status != CandidateStatus.REMOVED }
+            .filter { round == null || it.uuid in round.finalists }
             .map { CandidateEntry(it.uuid, it.name, it.status) to (votes[it.uuid] ?: 0) }
             .sortedWith(compareByDescending<Pair<CandidateEntry, Int>> { it.second }
                 .thenBy { it.first.lastKnownName.lowercase() })
@@ -782,11 +1014,18 @@ sealed class JdbcMayorStore(
     override fun resetTermData() = writeState {
         winners.clear()
         winnerNames.clear()
+        vacatedWinners.clear()
         termFlags.clear()
         candidatesByTerm.clear()
         votesByTerm.clear()
         voteCountsByTerm.clear()
         fakeVotesByTerm.clear()
+        runoffRounds.clear()
+        settledRunoffs.clear()
+        pendingCleanup = null
+        latestVacancy = null
+        runoffVotes.clear()
+        endorsements.clear()
         requestsByTerm.clear()
         requestNextId.clear()
         everMayors.clear()
@@ -799,6 +1038,14 @@ sealed class JdbcMayorStore(
                 c.prepareStatement("DELETE FROM votes").use { it.executeUpdate() }
                 c.prepareStatement("DELETE FROM fake_votes").use { it.executeUpdate() }
                 c.prepareStatement("DELETE FROM requests").use { it.executeUpdate() }
+                c.createStatement().use { statement ->
+                    statement.executeUpdate("DELETE FROM meta WHERE `key`='mayorsystem.pending_cleanup'")
+                    statement.executeUpdate("DELETE FROM runoff_votes")
+                    statement.executeUpdate("DELETE FROM runoff_finalists")
+                    statement.executeUpdate("DELETE FROM runoff_rounds")
+                    statement.executeUpdate("DELETE FROM endorsements")
+                    statement.executeUpdate("DELETE FROM vacated_winners")
+                }
             }
         }
     }
@@ -846,6 +1093,48 @@ sealed class JdbcMayorStore(
     protected fun loadAll(c: Connection) = stateLock.write {
         ranking = null
         c.createStatement().use { st ->
+            st.executeQuery("SELECT value FROM meta WHERE `key`='mayorsystem.pending_cleanup'").use { rows ->
+                pendingCleanup = if (rows.next()) rows.getString(1).removeSuffix(":claimed").toInt().also {
+                    check(it in 0 until Int.MAX_VALUE)
+                } else null
+            }
+            val finalists = mutableMapOf<Int, MutableSet<UUID>>()
+            st.executeQuery("SELECT term, candidate_uuid FROM runoff_finalists").use { rows ->
+                while (rows.next()) finalists.getOrPut(rows.getInt(1), ::mutableSetOf).add(UUID.fromString(rows.getString(2)))
+            }
+            st.executeQuery("SELECT term, opens_at, closes_at, settled FROM runoff_rounds").use { rows ->
+                while (rows.next()) {
+                    val term = rows.getInt(1)
+                    val settlement = rows.getInt(4)
+                    check(settlement in 0..2) { "Unknown runoff settlement" }
+                    if (settlement != 0) settledRunoffs.add(term)
+                    if (settlement == 2) latestVacancy = maxOf(latestVacancy ?: -1, term)
+                    val candidates = checkNotNull(finalists.remove(term)) { "Runoff finalists are missing" }
+                    runoffRounds[term] = RunoffRound(term, Instant.parse(rows.getString(2)), Instant.parse(rows.getString(3)), candidates)
+                }
+            }
+            check(finalists.isEmpty()) { "Runoff finalists have no election round" }
+            st.executeQuery("SELECT term, voter_uuid, candidate_uuid FROM runoff_votes").use { rows ->
+                while (rows.next()) {
+                    val term = rows.getInt(1)
+                    val finalist = UUID.fromString(rows.getString(3))
+                    check(runoffRounds[term]?.finalists?.contains(finalist) == true) { "Runoff ballot has no finalist" }
+                    runoffVotes.getOrPut(term, ::mutableMapOf)[UUID.fromString(rows.getString(2))] = finalist
+                }
+            }
+            st.executeQuery("SELECT term, endorser_uuid, candidate_uuid FROM endorsements").use { rows ->
+                while (rows.next()) {
+                    endorsements.getOrPut(rows.getInt(1), ::mutableMapOf)[UUID.fromString(rows.getString(2))] =
+                        UUID.fromString(rows.getString(3))
+                }
+            }
+            st.executeQuery("SELECT term, winner_uuid FROM vacated_winners").use { rows ->
+                while (rows.next()) {
+                    val winner = UUID.fromString(rows.getString(2))
+                    vacatedWinners[rows.getInt(1)] = winner
+                    everMayors.add(winner)
+                }
+            }
             st.executeQuery("SELECT term, winner_uuid, winner_name FROM terms").use { rs ->
                 while (rs.next()) {
                     val term = rs.getInt("term")
@@ -963,6 +1252,10 @@ sealed class JdbcMayorStore(
                     applyBans[uuid] = ban
                 }
             }
+        }
+        pendingCleanup?.let { previous ->
+            val term = previous + 1
+            check(winners.containsKey(term) || vacatedWinners.containsKey(term) || latestVacancy == term) { "Missing settlement for pending term cleanup" }
         }
     }
 

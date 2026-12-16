@@ -4,12 +4,14 @@ import io.mockk.every
 import io.mockk.mockk
 import java.io.File
 import java.net.URLClassLoader
+import java.time.Instant
 import java.time.OffsetDateTime
 import java.util.UUID
 import kotlin.io.path.createTempDirectory
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import mayorSystem.MayorPlugin
+import mayorSystem.domain.election.RunoffRound
 import org.bukkit.configuration.file.YamlConfiguration
 
 object StorageCompatibility {
@@ -82,6 +84,7 @@ object StorageCompatibility {
         val candidate = UUID.randomUUID()
         val voter = UUID.randomUUID()
         val until = OffsetDateTime.now().plusDays(1)
+        val runoff = RunoffRound(term + 100, Instant.EPOCH, Instant.EPOCH.plusSeconds(60), setOf(candidate, voter))
         open(previous) {
             setCandidate(term, candidate, "Alice")
             setCandidate(term, voter, "Bob")
@@ -108,8 +111,15 @@ object StorageCompatibility {
             setApplyBanTemp(candidate, "Alice", until)
             setRequestCommands(term, 1, listOf("start"), listOf("end"))
             assertEquals(2, addRequest(term, candidate, "New", "Second"))
+            setCandidate(runoff.term, candidate, "Alice")
+            setCandidate(runoff.term, voter, "Bob")
+            assertTrue(endorse(runoff.term, voter, candidate, 0))
+            startRunoff(runoff)
+            val ballot = checkNotNull(castBallot(runoff.term, voter, candidate, true, false, 0))
+            assertTrue(commitElectionWinner(runoff.term, ballot.candidate, 0, false))
         }
         open(previous) {
+            assertEquals(candidate, winner(runoff.term))
             assertTrue(isPerksLocked(term, candidate))
             assertEquals("New bio", candidateBio(term, candidate))
             assertEquals("Alice", winnerName(term))
@@ -123,6 +133,13 @@ object StorageCompatibility {
             setFakeVoteAdjustment(term, candidate, 0)
         }
         open(current) {
+            assertEquals(runoff.term - 1, pendingCleanupTerm())
+            assertTrue(claimPerkEnd(runoff.term - 1))
+            finishTermCleanup(runoff.term - 1)
+            assertEquals(runoff, runoff(runoff.term))
+            assertEquals(null, pendingRunoff(-1))
+            assertEquals(1, endorsementCount(runoff.term, candidate))
+            assertEquals(candidate, roundChoice(runoff.term, voter, true))
             assertEquals(null, activeApplyBan(candidate))
             assertEquals(mapOf(candidate to 1), voteCounts(term))
         }

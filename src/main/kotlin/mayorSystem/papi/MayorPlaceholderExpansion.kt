@@ -84,13 +84,14 @@ class MayorPlaceholderExpansion(private val plugin: MayorPlugin) : PlaceholderEx
         if (term < 0 || rankingsHidden()) return emptyList()
         val safeLimit = limit.coerceIn(1, LeaderboardLimits.MAX_ENTRIES)
         val now = System.currentTimeMillis()
+        val runoff = plugin.store.runoff(term) != null
         val cached = snapshot
-        if (cached != null && cached.term == term && now - cached.createdAt < cacheTtlMs && cached.entries.size >= safeLimit) {
+        if (!runoff && cached != null && cached.term == term && now - cached.createdAt < cacheTtlMs && cached.entries.size >= safeLimit) {
             return cached.entries
         }
         val previousDisplayNames = synchronized(lock) {
             val current = snapshot
-            if (current != null && current.term == term && now - current.createdAt < cacheTtlMs && current.entries.size >= safeLimit) {
+            if (!runoff && current != null && current.term == term && now - current.createdAt < cacheTtlMs && current.entries.size >= safeLimit) {
                 return current.entries
             }
             current?.entries
@@ -106,10 +107,10 @@ class MayorPlaceholderExpansion(private val plugin: MayorPlugin) : PlaceholderEx
         }
         synchronized(lock) {
             val current = snapshot
-            if (current != null && current.term == term && now - current.createdAt < cacheTtlMs && current.entries.size >= safeLimit) {
+            if (!runoff && current != null && current.term == term && now - current.createdAt < cacheTtlMs && current.entries.size >= safeLimit) {
                 return current.entries
             }
-            snapshot = LeaderboardSnapshot(term = term, entries = entries, createdAt = now)
+            snapshot = if (runoff) null else LeaderboardSnapshot(term = term, entries = entries, createdAt = now)
             return entries
         }
     }

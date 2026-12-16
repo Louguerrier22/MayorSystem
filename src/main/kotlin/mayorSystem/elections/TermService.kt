@@ -9,6 +9,7 @@ import mayorSystem.data.store.RegistrationMode
 import mayorSystem.config.Settings
 import mayorSystem.data.MayorStore
 import mayorSystem.domain.election.MAX_CURRENT_TERM
+import mayorSystem.domain.election.RunoffRound
 import mayorSystem.domain.election.termAtAnchor
 import mayorSystem.data.CandidateEntry
 import mayorSystem.data.CandidateStatus
@@ -90,6 +91,8 @@ class TermService internal constructor(
      */
     private val stateLock = Mutex()
     private val tickRunning = AtomicBoolean(false)
+
+    internal suspend fun <T> withElectionWrite(action: suspend () -> T): T = stateLock.withLock { action() }
 
     // ---------------------------------------------------------------------
     // Election-open broadcast (optional UX)
@@ -323,6 +326,7 @@ class TermService internal constructor(
 
     private fun computeTimeline(now: Instant, persistPause: Boolean = true): Pair<Int, Int> {
         val effectiveNow = effectiveNow(now, persistPause)
+        pendingRunoff()?.let { return (it.term - 1) to it.term }
         val anchor0 = termStart(0)
 
         // before term #1 begins
@@ -382,7 +386,14 @@ class TermService internal constructor(
      * Compute term timeline for a specific term index (0-based).
      * IMPORTANT: respects term_start_override schedule shifts.
      */
+    internal fun pendingRunoff(): RunoffRound? = if (plugin.hasStore() && plugin.store.isReady()) {
+        plugin.store.pendingRunoff(latestTerminalVacantTerm() ?: -1)
+    } else null
+
     fun timesFor(termIndex: Int): TermTimes {
+        pendingRunoff()?.takeIf { it.term == termIndex }?.let {
+            return TermTimes(it.closesAt, it.closesAt.plus(plugin.settings.termLength), it.opensAt, it.closesAt)
+        }
         val termLen = plugin.settings.termLength
         val termStart = termStart(termIndex)
         val termEnd = termStart.plus(termLen)
@@ -400,6 +411,9 @@ class TermService internal constructor(
         isElectionOpen(now, electionTermIndex, persistPause = true)
 
     internal fun isElectionOpen(now: Instant, electionTermIndex: Int, persistPause: Boolean): Boolean {
+        val runoff = pendingRunoff()
+        if (runoff != null) return runoff.term == electionTermIndex && runoff.isOpen(effectiveNow(now, persistPause))
+        if (plugin.hasStore() && plugin.store.isReady() && plugin.store.runoff(electionTermIndex) != null) return false
         return when (getElectionOverride(electionTermIndex)) {
             "OPEN" -> true
             "CLOSED" -> false
@@ -495,7 +509,7 @@ class TermService internal constructor(
             val now = Instant.now()
             selfHealScheduleState(now, allowActivationRecovery = false)
             val electionTerm = compute(now).second
-            if (electionTerm < 0) return@withLock false
+            if (electionTerm < 0 || pendingRunoff() != null) return@withLock false
             forceStartElectionNowInternal(now, electionTerm)
         }
     }
@@ -513,7 +527,7 @@ class TermService internal constructor(
             val currentMayor = plugin.store.winner(currentTerm)
             if (currentMayor == null || currentMayor != mayorUuid) return@withLock false
 
-            val opened = forceStartElectionNowInternal(now, electionTerm)
+            val opened = pendingRunoff() != null || forceStartElectionNowInternal(now, electionTerm)
             if (!opened) return@withLock false
 
             if (policy == MayorStepdownPolicy.NO_MAYOR) {
@@ -557,16 +571,15 @@ class TermService internal constructor(
         return stateLock.withLock {
             val now = Instant.now()
             selfHealScheduleState(now, allowActivationRecovery = false)
-            val (currentTerm, electionTerm) = compute(now)
+            val (currentTerm, nextTerm) = compute(now)
+            if (pendingRunoff()?.let { effectiveNow(now) < it.closesAt } == true) return@withLock false
+            val electionTerm = resolutionTerm(currentTerm, nextTerm, latestPersistedWinnerTerm())
             if (electionTerm < 0) return@withLock false
-
-            // Force the upcoming term to begin right now.
             safeFinalizeElectionForTerm(
                 electionTerm = electionTerm,
-                currentTermAtCall = currentTerm,
+                currentTermAtCall = electionTerm - 1,
                 forcedTermStart = now
             )
-            true
         }
     }
 
@@ -583,9 +596,19 @@ class TermService internal constructor(
             selfHealScheduleState(now, allowActivationRecovery = false)
             val (currentTerm, electionTerm) = compute(now)
             if (electionTerm < 0) return@withLock false
+            val round = plugin.store.runoff(electionTerm)
+            if (round != null && (uuid !in round.finalists || plugin.store.candidateEntry(electionTerm, uuid)?.status != CandidateStatus.ACTIVE)) {
+                return@withLock false
+            }
 
+            val termLimit = plugin.settings.consecutiveTermLimit
+            if (termLimit > 0 && plugin.store.reachedTermLimit(electionTerm, uuid, termLimit)) return@withLock false
             withContext(Dispatchers.IO) {
-                plugin.store.registerCandidate(electionTerm, uuid, name, perks, RegistrationMode.FORCE)
+                if (termLimit == 0) {
+                    plugin.store.registerCandidate(electionTerm, uuid, name, perks, RegistrationMode.FORCE)
+                } else {
+                    plugin.store.registerEligibleCandidate(electionTerm, uuid, name, perks, RegistrationMode.FORCE, termLimit)
+                }
             }
 
             // Store forced mayor for audit / UI visibility (optional, but nice).
@@ -599,7 +622,6 @@ class TermService internal constructor(
                 currentTermAtCall = currentTerm,
                 forcedTermStart = now
             )
-            true
         }
     }
 
@@ -618,6 +640,9 @@ class TermService internal constructor(
         if (term < 0) return false
         return stateLock.withLock {
             val terminalCleared = isTerminalVacant(term)
+            if (terminalCleared && plugin.hasStore() && plugin.store.isReady() && plugin.store.runoff(term) != null) {
+                return@withLock false
+            }
             plugin.config.set("admin.election_override.$term", null)
             plugin.config.set("admin.forced_mayor.$term", null)
             plugin.config.set("admin.term_start_override.$term", null)
@@ -673,6 +698,14 @@ class TermService internal constructor(
             val recovered = selfHealScheduleState(now, allowActivationRecovery = true)
             val currentTerm = recovered.currentTerm
             val nextElectionTerm = recovered.nextElectionTerm
+            val runoff = pendingRunoff()
+            if (runoff != null) {
+                val electionNow = effectiveNow(now)
+                if (electionNow >= runoff.closesAt) {
+                    safeFinalizeElectionForTerm(runoff.term, runoff.term - 1, electionNow)
+                }
+                return
+            }
 
             observeElectionOpen(now, nextElectionTerm)
 
@@ -726,6 +759,18 @@ class TermService internal constructor(
             configChanged = true
         }
 
+        val recovering = if (plugin.hasStore() && plugin.store.isReady()) plugin.store.pendingCleanupTerm() else null
+        if (recovering != null) endPreviousTerm(recovering, settled = true)
+        if (plugin.hasStore() && plugin.store.isReady()) {
+            val vacancy = plugin.store.latestVacantRunoff()
+            if (vacancy != null && !isTerminalVacant(vacancy.term) &&
+                vacancy.term > (latestPersistedWinnerTerm() ?: -1) && vacancy.term > (latestTerminalVacantTerm() ?: -1)
+            ) {
+                applyVacantRunoff(vacancy)
+                refreshAnalytics()
+            }
+        }
+
         var provisionalCurrent = computeTimeline(now).first
         var latestWinnerTerm = latestPersistedWinnerTerm()
         var latestTerminalVacantTerm = latestTerminalVacantTerm()
@@ -768,7 +813,8 @@ class TermService internal constructor(
                 reconcileScheduleToLatestWinner(
                     now = now,
                     currentTerm = currentTerm,
-                    latestWinnerTerm = latestWinnerTerm
+                    latestWinnerTerm = latestWinnerTerm,
+                    cleanedTerm = recovering
                 )
             } else {
                 reconcileScheduleToTerminalVacant(
@@ -776,6 +822,7 @@ class TermService internal constructor(
                     currentTerm = currentTerm,
                     terminalTerm = latestResolvedTerm
                 )
+                if (recovering != null) acknowledgeCleanup(recovering)
             }
             val recomputed = computeTimeline(now)
             return ScheduleRecoveryState(
@@ -785,6 +832,7 @@ class TermService internal constructor(
             )
         }
 
+        if (recovering != null) acknowledgeCleanup(recovering)
         if (allowActivationRecovery && currentTerm >= 0) {
             recoverCurrentTermActivationIfNeeded(currentTerm)
         }
@@ -987,19 +1035,29 @@ class TermService internal constructor(
         electionTerm: Int,
         currentTermAtCall: Int,
         forcedTermStart: Instant?
-    ) {
-        try {
+    ): Boolean {
+        return try {
             finalizeElectionForTerm(
                 electionTerm = electionTerm,
                 currentTermAtCall = currentTermAtCall,
                 forcedTermStart = forcedTermStart
             )
-        } catch (t: Throwable) {
+            true
+        } catch (t: kotlinx.coroutines.CancellationException) {
+            throw t
+        } catch (t: Exception) {
             plugin.logger.log(Level.SEVERE, "Failed to finalize election for term=$electionTerm", t)
+            false
         }
     }
 
-    internal data class ElectionPreview(val term: Int, val winner: CandidateEntry?, val forced: Boolean)
+    internal data class ElectionPreview(
+        val term: Int,
+        val winner: CandidateEntry?,
+        val forced: Boolean,
+        val finalists: Set<UUID> = emptySet(),
+        val runoffOpen: Boolean = false
+    )
 
     internal fun previewTimeline(now: Instant, latest: Int?): Pair<Int, Int> =
         resolveTimeline(computeTimeline(now, persistPause = false), latest)
@@ -1008,11 +1066,22 @@ class TermService internal constructor(
         val store = plugin.store
         val latest = withContext(Dispatchers.IO) { store.highestWinnerTermOrNull() }
         if (store !== plugin.store) return null
-        val term = previewTimeline(now, latest).second
+        val runoff = pendingRunoff()
+        val (current, next) = previewTimeline(now, latest)
+        val term = resolutionTerm(current, next, latest)
         val settings = plugin.settings
         val forced = getForcedMayor(term)
-        val result = withContext(Dispatchers.IO) { selectWinner(term, store, settings, forced) }
+        val openRunoff = runoff?.isOpen(effectiveNow(now, persistPause = false)) == true
+        val result = withContext(Dispatchers.IO) {
+            selectWinner(term, store, settings, forced).copy(runoffOpen = openRunoff)
+        }
         return result.takeIf { store === plugin.store && settings === plugin.settings }
+    }
+
+    private fun resolutionTerm(current: Int, next: Int, latest: Int?): Int {
+        val unresolved = (plugin.settings.runoffEnabled || plugin.settings.consecutiveTermLimit > 0) &&
+            current >= 0 && (latest == null || current > latest) && !isTerminalVacant(current) && !isMayorVacant(current)
+        return pendingRunoff()?.term ?: if (unresolved) current else next
     }
 
     private fun selectWinner(
@@ -1023,16 +1092,61 @@ class TermService internal constructor(
         logDecision: ((String) -> Unit)? = null
     ): ElectionPreview {
         forced?.let { (id, name) ->
-            return ElectionPreview(electionTerm, CandidateEntry(id, name, CandidateStatus.ACTIVE), forced = true)
+            val round = store.runoff(electionTerm)
+            val finalist = round == null || (id in round.finalists && store.candidateEntry(electionTerm, id)?.status == CandidateStatus.ACTIVE)
+            if (finalist && (settings.consecutiveTermLimit == 0 || !store.reachedTermLimit(electionTerm, id, settings.consecutiveTermLimit))) {
+                return ElectionPreview(electionTerm, CandidateEntry(id, name, CandidateStatus.ACTIVE), forced = true)
+            }
         }
-        val winner = store.pickWinner(
-            termIndex = electionTerm,
-            tiePolicy = settings.tiePolicy,
-            incumbent = if (electionTerm > 0) store.winner(electionTerm - 1) else null,
-            seededRngSeed = (electionTerm.toLong() * 1000003L) xor settings.firstTermStart.toEpochSecond(),
-            logDecision = logDecision
+        val seed = (electionTerm.toLong() * 1000003L) xor settings.firstTermStart.toEpochSecond()
+        if (!settings.runoffEnabled && settings.consecutiveTermLimit == 0 && store.runoff(electionTerm) == null) {
+            val incumbent = if (electionTerm > 0) store.winner(electionTerm - 1) else null
+            return ElectionPreview(electionTerm, store.pickWinner(electionTerm, settings.tiePolicy, incumbent, seed, logDecision), forced = false)
+        }
+        val decision = store.decideElection(
+            electionTerm, settings.tiePolicy, seed, settings.consecutiveTermLimit, settings.runoffEnabled, logDecision
         )
-        return ElectionPreview(electionTerm, winner, forced = false)
+        return ElectionPreview(electionTerm, decision.winner, forced = false, finalists = decision.finalists)
+    }
+
+    private suspend fun openRunoff(term: Int, finalists: Set<UUID>) {
+        val now = effectiveNow(Instant.now())
+        val round = RunoffRound(term, now, now.plus(plugin.settings.runoffDuration), finalists)
+        withContext(Dispatchers.IO) { plugin.store.startRunoff(round) }
+        clearElectionOverride(term)
+        clearForcedMayor(term)
+        plugin.saveConfig()
+        invalidateScheduleCache()
+        publishLifecycle(ElectionExtendedEvent(term))
+        if (plugin.settings.isBlocked(SystemGateOption.BROADCASTS)) return
+        if (!plugin.config.getBoolean("election.broadcast.enabled", true)) return
+        val names = plugin.store.candidates(term, includeRemoved = false)
+            .filter { it.uuid in finalists }.map { rawPlayerName(it.lastKnownName) }.sorted()
+        sendAnnouncement("runoff", broadcastMode("election.broadcast.runoff.mode", BroadcastMode.CHAT)) { raw ->
+            replaceBuiltins(raw, term + 1, extraPlaceholders = mapOf("finalists" to names.joinToString(", ")))
+        }
+    }
+
+    private suspend fun endPreviousTerm(term: Int, settled: Boolean) {
+        if (!plugin.settings.isBlocked(SystemGateOption.PERKS)) {
+            val runEnd = !settled || withContext(Dispatchers.IO) { plugin.store.claimPerkEnd(term) }
+            if (runEnd) {
+                try {
+                    plugin.perks.clearPerks(term)
+                } catch (failure: Exception) {
+                    plugin.logger.log(Level.SEVERE, "Failed to clear perks for term=$term", failure)
+                }
+            } else {
+                plugin.logger.warning("Interrupted perk cleanup for term=$term. Check external effects. End commands will not be replayed.")
+                plugin.perks.rebuildActiveEffectsForTerm(term + 1)
+            }
+        }
+        publishWinnerCustomPerksToPublic(term)
+        withContext(Dispatchers.IO) { plugin.store.clearUnapprovedRequests(term) }
+    }
+
+    private suspend fun acknowledgeCleanup(term: Int) {
+        if (term >= 0) withContext(Dispatchers.IO) { plugin.store.finishTermCleanup(term) }
     }
 
     private suspend fun finalizeElectionForTerm(
@@ -1040,42 +1154,59 @@ class TermService internal constructor(
         currentTermAtCall: Int,
         forcedTermStart: Instant?
     ) {
-        val previousTerm = electionTerm - 1
-        val previousMayorUuid = if (currentTermAtCall >= 0) plugin.store.winner(currentTermAtCall) else null
-
-        // 1) End the previous term (if any): clear perks + publish winning custom perks + purge requests
-        if (previousTerm >= 0 && previousTerm == currentTermAtCall) {
-            if (!plugin.settings.isBlocked(SystemGateOption.PERKS)) {
-                // Clear perks first so custom onEnd commands still exist before we purge requests.
-                // Guardrail: NEVER let a perk crash the election pipeline.
-                try {
-                    plugin.perks.clearPerks(previousTerm)
-                } catch (t: Throwable) {
-                    plugin.logger.log(Level.SEVERE, "Failed to clear perks for term=$previousTerm", t)
-                }
-            }
-
-            // Publish winning custom perk(s) from the term that just ended, then wipe unapproved requests.
-            publishWinnerCustomPerksToPublic(previousTerm)
-            withContext(Dispatchers.IO) {
-                plugin.store.clearUnapprovedRequests(previousTerm)
-            }
-        }
-
-        // 2) Choose winner for the upcoming term
         val selection = selectWinner(electionTerm, plugin.store, plugin.settings, getForcedMayor(electionTerm)) {
             plugin.logger.info(it)
         }
+        if (selection.finalists.isNotEmpty()) {
+            openRunoff(electionTerm, selection.finalists)
+            return
+        }
+        val runoff = plugin.store.runoff(electionTerm)
+        val previousTerm = electionTerm - 1
+        val previousMayorUuid = if (currentTermAtCall >= 0) plugin.store.winner(currentTermAtCall) else null
+
         val winnerEntry = selection.winner
-        if (selection.forced && winnerEntry != null) {
+        if (selection.forced && winnerEntry != null && runoff == null) {
             withContext(Dispatchers.IO) {
                 plugin.store.setCandidate(electionTerm, winnerEntry.uuid, winnerEntry.lastKnownName)
             }
         }
 
+        if (winnerEntry != null) {
+            val committed = withContext(Dispatchers.IO) {
+                val limit = plugin.settings.consecutiveTermLimit
+                if (runoff == null && !plugin.settings.runoffEnabled && limit == 0) {
+                    plugin.store.commitWinner(electionTerm, winnerEntry.uuid, winnerEntry.lastKnownName)
+                    true
+                } else {
+                    plugin.store.commitElectionWinner(electionTerm, winnerEntry, limit, selection.forced)
+                }
+            }
+            check(committed) { "Winner eligibility changed before the election was committed" }
+        } else if (runoff != null) {
+            val limit = plugin.settings.consecutiveTermLimit
+            withContext(Dispatchers.IO) { plugin.store.settleVacantRunoff(electionTerm, limit) }
+        }
+
+        val settled = winnerEntry != null || runoff != null
+        if (previousTerm >= 0 && (settled || previousTerm == currentTermAtCall)) {
+            endPreviousTerm(previousTerm, settled)
+        }
+
         if (winnerEntry == null) {
             val termHuman = electionTerm + 1
             val mode = broadcastMode()
+            if (runoff != null) {
+                applyVacantRunoff(runoff)
+                acknowledgeCleanup(previousTerm)
+                publishLifecycle(ElectionFinalizedEvent(electionTerm, ElectionFinalizedEvent.Outcome.VACANT))
+                if (!plugin.settings.isBlocked(SystemGateOption.BROADCASTS) && plugin.config.getBoolean("election.broadcast.enabled", true)) {
+                    sendAnnouncement("runoff_vacant", broadcastMode("election.broadcast.runoff.mode", BroadcastMode.CHAT)) {
+                        replaceBuiltins(it, termHuman)
+                    }
+                }
+                return
+            }
             val chatLines = plugin.config.getStringList("election.broadcast.no_candidates.chat_lines").ifEmpty {
                 plugin.config.getString("election.broadcast.no_candidates.chat")?.let { listOf(it) } ?: emptyList()
             }
@@ -1119,10 +1250,6 @@ class TermService internal constructor(
             return
         }
 
-        // 3) Mark winner
-        withContext(Dispatchers.IO) {
-            plugin.store.commitWinner(electionTerm, winnerEntry.uuid, winnerEntry.lastKnownName)
-        }
         setTerminalVacant(electionTerm, false)
         setMayorVacant(electionTerm, false)
 
@@ -1151,13 +1278,12 @@ class TermService internal constructor(
             }
         }
 
-        // Public-perks publishing + schedule overrides + admin flags all live in config.yml,
-        // so we persist once at the end.
         clearElectionOverride(electionTerm)
         clearForcedMayor(electionTerm)
         plugin.saveConfig()
         invalidateScheduleCache()
 
+        acknowledgeCleanup(previousTerm)
         publishLifecycle(ElectionFinalizedEvent(electionTerm, ElectionFinalizedEvent.Outcome.ELECTED))
         completeTermActivation(
             termIndex = electionTerm,
@@ -1488,14 +1614,16 @@ class TermService internal constructor(
     private suspend fun reconcileScheduleToLatestWinner(
         now: Instant,
         currentTerm: Int,
-        latestWinnerTerm: Int
+        latestWinnerTerm: Int,
+        cleanedTerm: Int?
     ) {
         val rebased = alignScheduleToResolvedTerm(now, latestWinnerTerm)
-        clearPerksForScheduleRecovery(currentTerm, latestWinnerTerm) {
+        if (currentTerm != cleanedTerm) clearPerksForScheduleRecovery(currentTerm, latestWinnerTerm) {
             "Failed to clear perks while reconciling stale term state"
         }
         setMayorVacant(latestWinnerTerm, false)
         saveReconciledSchedule(latestWinnerTerm, rebased)
+        if (cleanedTerm != null) acknowledgeCleanup(cleanedTerm)
 
         val winnerUuid = plugin.store.winner(latestWinnerTerm)
         if (winnerUuid != null) {
@@ -1536,8 +1664,18 @@ class TermService internal constructor(
         )
     }
 
-    private fun alignScheduleToResolvedTerm(now: Instant, resolvedTerm: Int): Boolean {
-        val requestedStart = effectiveNow(now).minusMillis(1)
+    private fun applyVacantRunoff(round: RunoffRound) {
+        setTerminalVacant(round.term, true)
+        setMayorVacant(round.term, true)
+        val rebased = alignScheduleToResolvedTerm(round.closesAt, round.term, round.closesAt)
+        saveReconciledSchedule(round.term, rebased)
+    }
+
+    private fun alignScheduleToResolvedTerm(
+        now: Instant,
+        resolvedTerm: Int,
+        requestedStart: Instant = effectiveNow(now).minusMillis(1)
+    ): Boolean {
         val resolvedStart = resolveTermStartOverride(resolvedTerm, requestedStart)
         val appliedStart = resolvedStart?.start ?: requestedStart
         val rebased = if (resolvedStart != null) {
@@ -1697,7 +1835,7 @@ class TermService internal constructor(
             plugin.config.set("$perkBase.source_candidate", winnerUuid.toString())
         }
 
-        // Remove published custom perks from the player's custom request pool.
+        plugin.saveConfig()
         withContext(Dispatchers.IO) {
             plugin.store.removeRequests(endedTerm, requests.map { it.id }.toSet())
         }

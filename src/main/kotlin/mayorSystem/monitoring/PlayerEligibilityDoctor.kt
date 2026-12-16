@@ -47,6 +47,7 @@ internal class PlayerEligibilityDoctor(private val plugin: MayorPlugin) {
         if (plugin.store !== store || plugin.settings !== settings || !player.isOnline) return null
         val (currentTerm, electionTerm) = plugin.termService.previewTimeline(now, latest)
         val access = access(sender, settings)
+        val runoff = store.runoff(electionTerm)
         val actionBlock = when {
             settings.isDisabled(SystemGateOption.ACTIONS) -> "disabled"
             !settings.publicEnabled && !Perms.isAdmin(player) -> "public_closed"
@@ -59,12 +60,16 @@ internal class PlayerEligibilityDoctor(private val plugin: MayorPlugin) {
             !player.hasPermission(Perms.VOTE) -> Line("vote.permission")
             actionBlock != null -> Line("vote.$actionBlock")
             !access.vote -> Line("vote.restricted")
-            else -> withContext(Dispatchers.IO) { checkVoting(store, id, electionTerm, settings.allowVoteChange) }
+            else -> withContext(Dispatchers.IO) {
+                checkVoting(store, id, electionTerm, settings.allowVoteChange, runoff != null, settings.consecutiveTermLimit)
+            }
         }
         val apply = when {
             !player.hasPermission(Perms.APPLY) -> Line("apply.permission")
             actionBlock != null -> Line("apply.$actionBlock")
             !access.apply -> Line("apply.restricted")
+            runoff != null -> Line("apply.runoff_closed")
+            settings.consecutiveTermLimit > 0 && store.reachedTermLimit(electionTerm, id, settings.consecutiveTermLimit) -> Line("apply.term_limit")
             else -> checkApplication(player, electionTerm, settings, now, store)
         }
         val isMayor = access.rewards && currentTerm >= 0 && withContext(Dispatchers.IO) { store.winner(currentTerm) == id }
@@ -77,10 +82,20 @@ internal class PlayerEligibilityDoctor(private val plugin: MayorPlugin) {
         ) + checkRewards(player, settings, access.rewards, isMayor)
     }
 
-    private fun checkVoting(store: MayorStore, id: UUID, term: Int, allowChange: Boolean): Line {
-        if (!allowChange && store.hasVoted(term, id)) return Line("vote.already_voted")
-        val currentChoice = if (allowChange) store.votedFor(term, id) else null
-        return if (store.hasActiveCandidate(term, currentChoice)) {
+    private fun checkVoting(store: MayorStore, id: UUID, term: Int, allowChange: Boolean, runoff: Boolean, limit: Int): Line {
+        val currentChoice = if (runoff) {
+            store.roundChoice(term, id, runoff = true)
+        } else {
+            if (!allowChange && store.hasVoted(term, id)) return Line("vote.already_voted")
+            if (allowChange) store.votedFor(term, id) else null
+        }
+        if (!allowChange && currentChoice != null) return Line("vote.already_voted")
+        val available = if (runoff || limit > 0) {
+            plugin.voteAccess.roundCandidates(term).any { it.status == CandidateStatus.ACTIVE && it.uuid != currentChoice }
+        } else {
+            store.hasActiveCandidate(term, currentChoice)
+        }
+        return if (available) {
             Line("vote.eligible")
         } else if (currentChoice != null) {
             Line("vote.no_other_candidates")

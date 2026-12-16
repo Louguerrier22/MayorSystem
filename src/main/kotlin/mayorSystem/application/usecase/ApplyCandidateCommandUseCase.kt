@@ -23,6 +23,12 @@ class ApplyCandidateCommandUseCase(
             return
         }
 
+        val ruleDenial = plugin.voteAccess.applicationRuleDenial(electionTerm, player.uniqueId)
+        if (ruleDenial != null) {
+            feedback.msg(player, ruleDenial)
+            return
+        }
+
         val playTicks = player.getStatistic(Statistic.PLAY_ONE_MINUTE)
         val minTicks = s.applyPlaytimeMinutes * 60 * 20
         if (playTicks < minTicks) {

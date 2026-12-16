@@ -15,6 +15,9 @@ object ElectionStorageTool {
         restore --offline <snapshot.sqlite> sqlite <new-target.db>
         restore --offline <snapshot.sqlite> mysql <host> <port> <empty-database>
         verify <snapshot.sqlite>
+        verify-rollback <snapshot.sqlite>
+
+        Before downgrading, verify-rollback must pass. Restore to a fresh destination.
 
         --offline confirms that all servers using the source or destination are stopped.
         MySQL uses MAYORSYSTEM_MYSQL_USER and prompts for a password. For unattended
@@ -61,9 +64,9 @@ object ElectionStorageTool {
                 OfflineElectionData.restore(Path.of(args[2]), endpoint(args.drop(3)))
             }
 
-            "verify" -> {
+            "verify", "verify-rollback" -> {
                 offlineCheck(args.size == 2, usage)
-                OfflineElectionData.verify(Path.of(args[1]))
+                OfflineElectionData.verify(Path.of(args[1]), forRollback = args.first() == "verify-rollback")
             }
 
             else -> throw OfflineFailure(usage)

@@ -83,6 +83,7 @@ class DoctorCommandsTest {
         every { plugin.settings } returns settings
         every { plugin.config } returns config
         every { plugin.store } returns store
+        every { store.runoff(any()) } returns null
         every { plugin.voteAccess } returns VoteAccessService(plugin)
         every { Bukkit.isPrimaryThread() } returns true
         every { plugin.mainDispatcher } returns mayorSystem.util.PaperMainDispatcher(plugin)
@@ -104,6 +105,7 @@ class DoctorCommandsTest {
         every { settings.publicEnabled } returns true
         every { settings.anonymousVoting } returns false
         every { settings.allowVoteChange } returns false
+        every { settings.consecutiveTermLimit } returns 0
         every { settings.stepdownAllowReapply } returns false
         every { settings.applyPlaytimeMinutes } returns 2
         every { settings.applyCost } returns 0.0
@@ -147,6 +149,9 @@ class DoctorCommandsTest {
         config.set("pause.options", listOf("SCHEDULE"))
         config.set("term.first_term_start", "2099-01-01T00:00:00Z")
         every { plugin.settings } returns Settings.from(config)
+        every { plugin.hasStore() } returns true
+        every { store.isReady() } returns true
+        every { store.pendingRunoff(any()) } returns null
         every { plugin.termService } returns mayorSystem.elections.TermService(plugin)
         every { plugin.saveConfig() } returns Unit
         every { store.highestWinnerTermOrNull() } returns null

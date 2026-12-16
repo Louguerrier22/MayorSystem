@@ -227,13 +227,17 @@ internal class ConfigPreflight(private val directory: File, private val resource
         choices("data.store.sqlite.journal_mode", listOf("DELETE", "TRUNCATE", "PERSIST", "MEMORY", "WAL", "OFF"), trim = true)
         choices("data.store.sqlite.synchronous", listOf("OFF", "NORMAL", "FULL", "EXTRA"), trim = true)
         choices("election.tie_policy", TiePolicy.entries.map { it.name })
+        integer("election.term_limits.consecutive", 1..Int.MAX_VALUE)
+        check("election.runoff.duration", "Expected an ISO-8601 duration from 1 second to 7 days.") { value ->
+            value is String && runCatching { java.time.Duration.parse(value) in java.time.Duration.ofSeconds(1)..java.time.Duration.ofDays(7) }.getOrDefault(false)
+        }
         choices("election.mayor_stepdown", MayorStepdownPolicy.entries.map { it.name })
         choices("custom_requests.request_condition", CustomRequestCondition.entries.map { it.name })
         choices("sell_bonus.stack_mode", listOf("MAX", "PRODUCT"), trim = true)
         choices("showcase.mode", ShowcaseMode.entries.map { it.name }, trim = true)
         choices("npc.mayor.provider", listOf("auto", "citizens", "fancynpcs", "disabled"), trim = true)
         choices("hologram.leaderboard.provider", listOf("auto", "decentholograms", "fancyholograms", "disabled"), trim = true)
-        for (path in listOf("election.broadcast.mode", "election.broadcast.vote.mode", "election.broadcast.apply.mode")) {
+        for (path in listOf("election.broadcast.mode", "election.broadcast.vote.mode", "election.broadcast.apply.mode", "election.broadcast.runoff.mode")) {
             choices(path, listOf("DISABLED", "NONE", "OFF", "CHAT", "TITLE", "BOTH"))
         }
         check("display_reward.default_mode", "Expected a supported reward mode.") {
@@ -330,7 +334,7 @@ internal class ConfigPreflight(private val directory: File, private val resource
                 "admin_display", "admin_settings_enable_options", "admin_settings_general", "admin_settings_pause_options",
                 "admin_settings_term", "candidate", "candidate_perks_view", "mayor_profile", "status"
             )) put(id, 36)
-            for (id in listOf("admin", "admin_election", "admin_fake_vote_adjust", "admin_settings", "main")) put(id, 45)
+            for (id in listOf("admin", "admin_election", "admin_fake_vote_adjust", "admin_settings", "candidate_comparison", "main")) put(id, 45)
         }
     }
 }

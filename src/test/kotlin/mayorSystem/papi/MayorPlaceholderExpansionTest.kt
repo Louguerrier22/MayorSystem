@@ -32,6 +32,7 @@ class MayorPlaceholderExpansionTest {
     @BeforeTest
     fun setUpBukkit() {
         mockkStatic(Bukkit::class)
+        every { store.runoff(any()) } returns null
         every { Bukkit.isPrimaryThread() } returns true
         every { Bukkit.getPlayer(any<UUID>()) } returns null
     }
@@ -62,6 +63,9 @@ class MayorPlaceholderExpansionTest {
         assertEquals("Alice", expansion.onPlaceholderRequest(null, "leaderboard_1_name"))
         assertEquals("Citizen Alice", expansion.onPlaceholderRequest(null, "leaderboard_1_display_name"))
         assertEquals("9", expansion.onPlaceholderRequest(null, "leaderboard_1_votes"))
+        every { store.runoff(1) } returns mockk()
+        every { store.topCandidates(1, 1, false) } returns listOf(entry to 1)
+        assertEquals("1", expansion.onPlaceholderRequest(null, "leaderboard_1_votes"))
         every { plugin.settings.hideLiveResults } returns true
         for (field in listOf("votes", "name", "display_name", "uuid")) {
             assertEquals("", expansion.onPlaceholderRequest(null, "leaderboard_1_$field"))

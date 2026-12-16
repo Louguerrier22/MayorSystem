@@ -41,9 +41,13 @@ class AdminCandidateCommandActions(
         requireCandidateStatusPerm(actor, term, uuid, status)?.let { return it }
         return support.serializedResult("candidate:$term:$uuid") {
             runCatching {
-                withContext(Dispatchers.IO) {
-                    electionRepository.setCandidateStatus(term, uuid, status)
-                }
+                plugin.termService.withElectionWrite {
+                    requireCandidateStatusPerm(actor, term, uuid, status)?.let { return@withElectionWrite it }
+                    withContext(Dispatchers.IO) {
+                        electionRepository.setCandidateStatus(term, uuid, status)
+                    }
+                    null
+                }?.let { return@serializedResult it }
                 support.log(actor, "CANDIDATE_STATUS", term = term, target = uuid.toString(), details = mapOf("status" to status.name))
                 if (plugin.hasLeaderboardHologram()) {
                     withContext(plugin.mainDispatcher) {

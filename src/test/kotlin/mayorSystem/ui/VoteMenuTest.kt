@@ -114,7 +114,8 @@ class VoteMenuTest {
             val now = Instant.parse("2026-12-15T12:00:00Z")
             every { termService.timesFor(TERM) } returns TermTimes(now, now, now, now)
             every { plugin.voteAccess.isElectionOpen(any(), TERM) } returns true
-            every { store.hasVoted(TERM, player.uniqueId) } returns false
+            every { store.runoff(TERM) } returns null
+            every { plugin.settings.consecutiveTermLimit } returns 0
             every { store.votedFor(TERM, player.uniqueId) } returns null
             every { store.candidates(TERM, false) } returns candidates
             for ((index, candidate) in candidates.withIndex()) {

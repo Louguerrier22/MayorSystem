@@ -51,6 +51,13 @@ public:
   apply_closed: "%style_warning%Applications are closed right now.%style_warning_end%"
   apply_playtime: "%style_warning%You need <white>%minutes%</white> minutes of playtime to apply.%style_warning_end%"
   apply_already: "%style_warning%You are already registered for term <white>#%term%</white>.%style_warning_end%"
+  apply_runoff_closed: "%style_warning%Applications are closed for the runoff.%style_warning_end%"
+  apply_term_limit: "%style_warning%You have reached the consecutive term limit.%style_warning_end%"
+  endorse_disabled: "%style_warning%Endorsements are unavailable.%style_warning_end%"
+  endorse_closed: "%style_warning%Endorsements close when the first round ends.%style_warning_end%"
+  endorse_self: "%style_warning%You can endorse another candidate.%style_warning_end%"
+  endorse_saved: "%style_success%Endorsement saved for <white>%name%</white>. Cast your ballot separately with /%title_command% vote.%style_success_end%"
+  endorse_count: "<white>%name%</white> <gray>has %count% endorsements.</gray>"
   vote_closed: "%style_warning%Voting is closed.%style_warning_end%"
   vote_already: "%style_warning%Your vote is already recorded this term.%style_warning_end%"
   vote_not_allowed: "%style_warning%You can't vote for this candidate right now.%style_warning_end%"
@@ -92,6 +99,30 @@ public:
   mayor_stepdown_accepted: "%style_success%Step down accepted. Election opened for term <white>#%term%</white>.%style_success_end%"
   vote_already_same: "%style_warning%You're already voting for <white>%name%</white>.%style_warning_end%"
 
+election_history:
+  header: "%style_normal%Election history%style_normal_end% <gray>(%page%/%pages% pages)</gray>"
+  empty: "<gray>There are no past election records yet.</gray>"
+  row: "<gray>Term #%term%</gray> <white>%name%</white> <gray>| %candidates% candidates | %ballots% ballots</gray>"
+  unnamed: "<gray>Term #%term%</gray> <white>Winner name unavailable</white> <gray>| %candidates% candidates | %ballots% ballots</gray>"
+  vacant: "<gray>Term #%term%</gray> <white>No recorded winner</white> <gray>| %candidates% candidates | %ballots% ballots</gray>"
+  invalid_page: "<yellow>Choose a page from 1 to %pages%.</yellow>"
+  retry: "<yellow>Election history is temporarily unavailable. Try again shortly.</yellow>"
+
+election_hall:
+  header: "%style_normal%Hall of Fame%style_normal_end% <gray>(%page%/%pages% pages)</gray>"
+  empty: "<gray>No past term winners are recorded yet.</gray>"
+  row: "<yellow>#%rank%</yellow> <white>%name%</white> <gray>| %wins% terms won | last term #%term%</gray>"
+  unnamed: "<yellow>#%rank%</yellow> <white>Winner name unavailable</white> <gray>| %wins% terms won | last term #%term%</gray>"
+
+election_comparison:
+  distinct: "<yellow>Choose two different candidates.</yellow>"
+  unavailable: "<yellow>Enter the names of two active candidates in the current election.</yellow>"
+
+election_reminder:
+  enabled: "<green>Voting reminders are on.</green> <gray>Use /%title_command% reminders off to stop them.</gray>"
+  disabled: "<gray>Voting reminders are off. Use /%title_command% reminders on to get a reminder near the end of voting.</gray>"
+  due: "<yellow>Voting for term #%term% closes soon.</yellow> <gray>Use /%title_command% vote to see the candidates and vote.</gray>"
+
 admin:
   validation:
     passed: "%style_success%Configuration validation passed.%style_success_end% No settings were applied."
@@ -122,6 +153,8 @@ admin:
       public_closed: "<gray>Applying</gray> %style_warning%Public access is closed to this player.%style_warning_end%"
       paused: "<gray>Applying</gray> %style_warning%Player actions are paused.%style_warning_end%"
       closed: "<gray>Applying</gray> %style_warning%The election is closed.%style_warning_end%"
+      runoff_closed: "<gray>Applying</gray> %style_warning%Applications are closed for the runoff.%style_warning_end%"
+      term_limit: "<gray>Applying</gray> %style_warning%The player has reached the consecutive term limit.%style_warning_end%"
       already_candidate: "<gray>Applying</gray> %style_warning%The player has already applied for this term.%style_warning_end%"
       removed: "<gray>Applying</gray> %style_warning%The player was removed from this election and cannot reapply.%style_warning_end%"
       permanent_ban: "<gray>Applying</gray> %style_warning%The player is permanently banned from applying.%style_warning_end%"
@@ -181,6 +214,10 @@ admin:
     started: "<gradient:#f6d365:#fda085><bold>Election started</bold></gradient> <gray>(schedule shifted)</gray>"
     start_failed: "%style_error%Failed to start the election.%style_error_end%"
     ended: "<gradient:#f6d365:#fda085><bold>Election ended</bold></gradient> <gray>New term started.</gray>"
+    runoff_opened: "%style_success%The first round ended in a tie. Runoff voting is open.%style_success_end%"
+    runoff_still_open: "%style_warning%Runoff voting is still open.%style_warning_end%"
+    force_runoff_ineligible: "%style_warning%Choose an active runoff finalist.%style_warning_end%"
+    force_term_limit: "%style_warning%This player has reached the consecutive term limit.%style_warning_end%"
     end_failed: "%style_error%Failed to end the election.%style_error_end%"
     term_changed: "%style_warning%Election term changed. Please try again.%style_warning_end%"
     force_failed: "%style_error%Failed to force-elect.%style_error_end%"
@@ -297,6 +334,8 @@ admin:
     switching_hint: "%style_warning%Showcase mode is SWITCHING. This sets the shared display location.%style_warning_end%"
 
   reports:
+    runoff: "<gray>Preview for term %term%:</gray> A tie would open a runoff for %finalists% candidates."
+    runoff_open: "<gray>Preview for term %term%:</gray> Runoff voting is still open."
     empty: "<gray>Preview for term %term%:</gray> No eligible candidates."
     forced: "<gray>Preview for term %term%:</gray> <white>%winner%</white> is the forced winner."
     winner: "<gray>Preview for term %term%:</gray> <white>%winner%</white> would win."

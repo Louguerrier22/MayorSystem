@@ -66,16 +66,17 @@ class VoteMenu(plugin: MayorPlugin) : Menu(plugin, "vote") {
 
         val now = Instant.now()
         val term = plugin.termService.computeCached(now).second
-        val candidatePage = candidatePage(term)
+        val runoff = plugin.store.runoff(term) != null
+        val candidatePage = candidatePage(term, runoff)
         return InventoryRender(gc("menus.vote.title_page", candidatePage.placeholders)) { inv ->
-            draw(player, inv, now, term, candidatePage)
+            draw(player, inv, now, term, runoff, candidatePage)
         }
     }
 
     override fun draw(player: Player, inv: Inventory) = prepareRender(player).draw(inv)
 
-    private fun candidatePage(term: Int): CandidatePage {
-        val candidates = candidateViews(term)
+    private fun candidatePage(term: Int, runoff: Boolean): CandidatePage {
+        val candidates = candidateViews(term, runoff)
         val filtered = filterByName(candidates, filter) { it.sortName }
         val perkMatches = mutableMapOf<UUID, PerkMatch>()
         val ordered = when {
@@ -108,26 +109,26 @@ class VoteMenu(plugin: MayorPlugin) : Menu(plugin, "vote") {
         )
     }
 
-    private fun draw(player: Player, inv: Inventory, now: Instant, term: Int, candidatePage: CandidatePage) {
+    private fun draw(player: Player, inv: Inventory, now: Instant, term: Int, runoff: Boolean, candidatePage: CandidatePage) {
         border(inv)
 
         val open = plugin.voteAccess.isElectionOpen(now, term)
         val times = plugin.termService.timesFor(term)
-        val hasVoted = plugin.store.hasVoted(term, player.uniqueId)
-        val votedFor = plugin.store.votedFor(term, player.uniqueId)
+        val votedFor = if (runoff) plugin.store.roundChoice(term, player.uniqueId, runoff = true)
+            else plugin.store.votedFor(term, player.uniqueId)
+        val hasVoted = votedFor != null
         val totalPages = candidatePage.totalPages
         val timeLeft = Duration.between(now, times.electionClose).coerceAtLeast(Duration.ZERO)
         val headerLore = buildList {
             add(g("menus.vote.header.lore.term", mapOf("term" to (term + 1).toString())))
+            if (runoff) add(g("menus.vote.header.lore.runoff"))
             add(g("menus.vote.header.lore.closes", mapOf("time" to timeFmt(times.electionClose))))
             add(g("menus.vote.header.lore.time_left", mapOf("time" to fmtDuration(timeLeft))))
             add(g("menus.vote.header.lore.page", candidatePage.placeholders))
             add("")
             add(g("menus.vote.header.lore.status", mapOf("status" to if (open) g("menus.vote.state.open") else g("menus.vote.state.closed"))))
             if (hasVoted) {
-                val votedName = votedFor?.let { uuid -> candidatePage.candidates.lastOrNull { it.uuid == uuid }?.displayName }
-                    ?: votedFor?.toString()
-                    ?: g("menus.vote.unknown_name")
+                val votedName = candidatePage.candidates.lastOrNull { it.uuid == votedFor }?.displayName ?: votedFor.toString()
                 add(g("menus.vote.header.lore.voted_for", mapOf("name" to votedName)))
             }
             add("")
@@ -233,10 +234,9 @@ class VoteMenu(plugin: MayorPlugin) : Menu(plugin, "vote") {
 
         val statusSlot = 50
         if (hasVoted) {
-            val votedEntry = votedFor?.let { uuid -> plugin.store.candidateEntry(term, uuid) }
+            val votedEntry = plugin.store.candidateEntry(term, votedFor)
             val votedName = votedEntry?.let { plugin.playerDisplayNames.resolve(it.uuid, it.lastKnownName).mini }
-                ?: votedFor?.toString()
-                ?: g("menus.vote.unknown_name")
+                ?: votedFor.toString()
 
             val voteLine = if (plugin.settings.allowVoteChange) {
                 g("menus.vote.receipt.change_allowed")
@@ -244,7 +244,7 @@ class VoteMenu(plugin: MayorPlugin) : Menu(plugin, "vote") {
                 g("menus.vote.receipt.locked")
             }
 
-            val receipt = if (votedFor != null && votedEntry != null) {
+            val receipt = if (votedEntry != null) {
                 playerHead(
                     votedFor,
                     votedEntry.lastKnownName,
@@ -256,7 +256,7 @@ class VoteMenu(plugin: MayorPlugin) : Menu(plugin, "vote") {
             }
 
             inv.setItem(statusSlot, receipt)
-            if (votedFor != null && votedEntry != null) {
+            if (votedEntry != null) {
                 set(statusSlot, receipt) { p, _ ->
                     plugin.gui.open(
                         p,
@@ -339,7 +339,7 @@ class VoteMenu(plugin: MayorPlugin) : Menu(plugin, "vote") {
                 }
                 val canVoteFor = canVoteThisTerm && c.status == CandidateStatus.ACTIVE
                 if (canVoteFor) {
-                    plugin.gui.open(p, VoteConfirmMenu(plugin, term, c.uuid))
+                    plugin.gui.open(p, VoteConfirmMenu(plugin, term, c.uuid, runoff))
                     return@button
                 }
 
@@ -352,8 +352,10 @@ class VoteMenu(plugin: MayorPlugin) : Menu(plugin, "vote") {
         }
     }
 
-    private fun candidateViews(term: Int): List<CandidateView> =
-        plugin.store.candidates(term, includeRemoved = false).map { c ->
+    private fun candidateViews(term: Int, runoff: Boolean): List<CandidateView> {
+        val candidates = if (runoff || plugin.settings.consecutiveTermLimit > 0) plugin.voteAccess.roundCandidates(term)
+            else plugin.store.candidates(term, includeRemoved = false)
+        return candidates.map { c ->
             val online = Bukkit.getPlayer(c.uuid) != null
             val display = plugin.playerDisplayNames.resolve(c.uuid, c.lastKnownName)
             CandidateView(
@@ -365,6 +367,7 @@ class VoteMenu(plugin: MayorPlugin) : Menu(plugin, "vote") {
                 online = online
             )
         }
+    }
 
     private fun nextSort(mode: SortMode): SortMode = when (mode) {
         SortMode.ONLINE_FIRST -> SortMode.ALPHABETICAL

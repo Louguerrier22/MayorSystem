@@ -27,6 +27,16 @@ The check covers YAML syntax, known setting values, GUI slot groups and supporte
 - Both options default to false. Either one suppresses individual vote announcements. Enabling them cannot retract messages already sent.
 - `election.allow_vote_change`, `election.tie_policy`, `election.mayor_stepdown`, `election.stepdown.allow_reapply`: election rules.
 
+## Optional election rules
+
+All three rules are off by default. Edit [config.yml](examples/config.yml), then validate and reload.
+
+- `election.runoff.enabled` opens one extra round when eligible candidates tie for first, including a tie at zero votes. `election.runoff.duration` defaults to `PT24H`. Applications close, first-round totals freeze and only active finalists can receive new ballots. A second tie uses `election.tie_policy`. If no finalist remains eligible, the office stays vacant. Disabling runoffs leaves an existing round in place until it resolves.
+- `election.endorsements.enabled` allows one changeable endorsement per player during first-round voting. Endorsements have no effect on the result.
+- `election.term_limits.enabled` caps consecutive wins at `election.term_limits.consecutive` (default 2). A recorded term counts even if the mayor steps down. A break in the winning streak restores eligibility.
+
+Either privacy option hides ranked PlaceholderAPI values. Anonymous voting also hides Plan ballot totals. Past election history still shows aggregate counts. See [storage and rollback](storage.md#downgrading-the-plugin) before changing plugin versions.
+
 ## Rewards And Perks
 - `perks.enabled`: master perk catalog switch.
 - `perks.sections.*`: configured perk sections and perks.

@@ -30,7 +30,10 @@ internal class ElectionIntegrations(private val plugin: MayorPlugin) : Listener 
         optional("Plan") {
             val summary = plugin.termService.latestFinalizedElection()?.let { (term, outcome) ->
                 val ballots = if (config.getBoolean("election.anonymous_voting")) null else {
-                    plugin.store.realVoteCounts(term).values.sumOf(Int::toLong)
+                    val store = plugin.store
+                    val firstRound = store.realVoteCounts(term).values.sumOf(Int::toLong)
+                    if (store.runoff(term) == null) firstRound
+                    else firstRound + store.displayedVoteCounts(term).values.sumOf(Int::toLong)
                 }
                 PlanElectionSummary(term, outcome, ballots)
             }

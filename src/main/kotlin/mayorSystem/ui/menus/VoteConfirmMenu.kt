@@ -8,16 +8,14 @@ import net.kyori.adventure.text.Component
 import org.bukkit.Material
 import org.bukkit.entity.Player
 import org.bukkit.inventory.Inventory
-import java.time.Instant
 import java.util.UUID
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
-class VoteConfirmMenu(
+class VoteConfirmMenu @JvmOverloads constructor(
     plugin: MayorPlugin,
     internal val term: Int,
-    internal val candidate: UUID
+    internal val candidate: UUID,
+    internal val runoff: Boolean = plugin.store.runoff(term) != null
 ) : Menu(plugin, "vote_confirm") {
 
     override val title: Component get() = gc("menus.vote_confirm.title")
@@ -73,7 +71,7 @@ class VoteConfirmMenu(
                     term = term,
                     candidate = candidate,
                     candidateName = name,
-                    backToConfirm = { VoteConfirmMenu(plugin, term, candidate) },
+                    backToConfirm = { VoteConfirmMenu(plugin, term, candidate, runoff) },
                     backToList = { VoteMenu(plugin) }
                 )
             )
@@ -108,36 +106,25 @@ class VoteConfirmMenu(
                     plugin.gui.open(player, MainMenu(plugin))
                     return@trySerialized
                 }
-                val now = Instant.now()
-                val currentElectionTerm = plugin.termService.computeCached(now).second
-                if (currentElectionTerm != term) {
-                    denyMsg(player, "public.vote_term_changed")
+                val result = try {
+                    plugin.voteAccess.castBallot(player, term, candidate, runoff)
+                } catch (failure: kotlinx.coroutines.CancellationException) {
+                    throw failure
+                } catch (failure: Exception) {
+                    plugin.logger.warning("Could not save ballot: ${failure.javaClass.simpleName}")
+                    denyMsg(player, "errors.action_failed")
+                    return@trySerialized
+                }
+                val receipt = result.receipt
+                if (receipt == null) {
+                    denyMsg(player, result.denial ?: "errors.action_failed")
                     plugin.gui.open(player, VoteMenu(plugin))
                     return@trySerialized
                 }
 
-                val denial = plugin.voteAccess.voteAccessDenial(term, player.uniqueId, now)
-                if (denial != null) {
-                    denyMsg(player, denial.messageKey)
-                    plugin.gui.open(player, VoteMenu(plugin))
-                    return@trySerialized
-                }
-
-                val previousVote = plugin.store.votedFor(term, player.uniqueId)
-                val entry = plugin.voteAccess.activeCandidate(term, candidate)
-
-                if (entry == null) {
-                    denyMsg(player, "public.vote_candidate_ineligible")
-                    plugin.gui.open(player, VoteMenu(plugin))
-                    return@trySerialized
-                }
-
+                val previousVote = receipt.previous
+                val entry = receipt.candidate
                 val changed = previousVote != entry.uuid
-                if (changed) {
-                    withContext(Dispatchers.IO) {
-                        plugin.store.vote(term, player.uniqueId, entry.uuid)
-                    }
-                }
                 val message = when {
                     previousVote == null -> "public.vote_cast"
                     changed -> "public.vote_updated"
@@ -150,7 +137,7 @@ class VoteConfirmMenu(
                     mapOf("name" to candidateDisplay),
                     trustedMiniMessagePlaceholders = setOf("name")
                 )
-                if (changed) {
+                if (changed && !runoff) {
                     plugin.termService.broadcastVoteActivity(
                         termIndex = term,
                         voterUuid = player.uniqueId,

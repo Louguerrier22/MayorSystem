@@ -17,6 +17,8 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
 import mayorSystem.MayorPlugin
 import mayorSystem.config.Settings
@@ -660,6 +662,26 @@ class AdminActionsTest {
     }
 
     @Test
+    fun `moderation waits for settlement and checks permission again after waiting`() = runBlocking {
+        val store = mockk<MayorStore>(relaxed = true)
+        val plugin = mockAdminActionsPlugin(store)
+        val candidate = UUID.randomUUID()
+        val actor = mockk<Player>(relaxed = true)
+        var allowed = true
+        every { store.candidateEntry(2, candidate) } returns CandidateEntry(candidate, "Alice", CandidateStatus.PROCESS)
+        every { actor.hasPermission(Perms.ADMIN_CANDIDATES_PROCESS) } answers { allowed }
+
+        val pending = plugin.termService.withElectionWrite {
+            async(start = CoroutineStart.UNDISPATCHED) {
+                AdminActions(plugin).setCandidateStatus(actor, 2, candidate, CandidateStatus.ACTIVE, "Alice")
+            }.also { allowed = false }
+        }
+
+        assertTrue(pending.await() is ActionResult.Rejected)
+        verify(exactly = 0) { store.setCandidateStatus(any(), any(), any()) }
+    }
+
+    @Test
     fun `setCandidateStatus requires restore permission when reviving removed candidate`() {
         val term = 2
         val candidate = UUID.fromString("00000000-0000-0000-0000-000000000111")
@@ -773,6 +795,7 @@ class AdminActionsTest {
             every { this@mockk.playerIdentities } returns playerIdentities
             every { this@mockk.playerDisplayNames } returns playerDisplayNames
             every { this@mockk.hasTermService() } returns false
+            every { this@mockk.termService } returns TermService(this@mockk)
             every { this@mockk.hasLeaderboardHologram() } returns false
             every { this@mockk.hasDisplayRewardTags() } returns false
             every { this@mockk.hasMayorUsernamePrefix() } returns false

@@ -3,7 +3,7 @@ package mayorSystem.data.store
 import java.sql.Connection
 
 internal object ElectionSchema {
-    fun initializeSqlite(conn: Connection) {
+    fun initializeSqlite(conn: Connection, includeElectionRules: Boolean = true) {
         conn.createStatement().use { st ->
             st.execute(
                 "CREATE TABLE IF NOT EXISTS meta (" +
@@ -91,9 +91,10 @@ internal object ElectionSchema {
             st.execute("CREATE INDEX IF NOT EXISTS idx_fake_votes_term ON fake_votes(term)")
             st.execute("CREATE INDEX IF NOT EXISTS idx_requests_term ON requests(term)")
         }
+        if (includeElectionRules) initializeElectionRules(conn, mysql = false)
     }
 
-    fun initializeMysql(c: Connection) {
+    fun initializeMysql(c: Connection, includeElectionRules: Boolean = true) {
         c.createStatement().use { st ->
             st.execute(
                 "CREATE TABLE IF NOT EXISTS meta (" +
@@ -180,6 +181,34 @@ internal object ElectionSchema {
                     "until VARCHAR(64), " +
                     "created_at VARCHAR(64)" +
                 ") ENGINE=InnoDB"
+            )
+        }
+        if (includeElectionRules) initializeElectionRules(c, mysql = true)
+    }
+
+    private fun initializeElectionRules(connection: Connection, mysql: Boolean) {
+        val uuid = if (mysql) "VARCHAR(36)" else "TEXT"
+        val instant = if (mysql) "VARCHAR(64)" else "TEXT"
+        val engine = if (mysql) " ENGINE=InnoDB" else ""
+        connection.createStatement().use { statement ->
+            statement.execute(
+                "CREATE TABLE IF NOT EXISTS runoff_rounds (term INTEGER PRIMARY KEY, " +
+                    "opens_at $instant NOT NULL, closes_at $instant NOT NULL, settled INTEGER NOT NULL DEFAULT 0)$engine"
+            )
+            statement.execute(
+                "CREATE TABLE IF NOT EXISTS runoff_finalists (term INTEGER NOT NULL, candidate_uuid $uuid NOT NULL, " +
+                    "PRIMARY KEY (term, candidate_uuid))$engine"
+            )
+            statement.execute(
+                "CREATE TABLE IF NOT EXISTS runoff_votes (term INTEGER NOT NULL, voter_uuid $uuid NOT NULL, " +
+                    "candidate_uuid $uuid NOT NULL, PRIMARY KEY (term, voter_uuid))$engine"
+            )
+            statement.execute(
+                "CREATE TABLE IF NOT EXISTS endorsements (term INTEGER NOT NULL, endorser_uuid $uuid NOT NULL, " +
+                    "candidate_uuid $uuid NOT NULL, PRIMARY KEY (term, endorser_uuid))$engine"
+            )
+            statement.execute(
+                "CREATE TABLE IF NOT EXISTS vacated_winners (term INTEGER PRIMARY KEY, winner_uuid $uuid NOT NULL)$engine"
             )
         }
     }

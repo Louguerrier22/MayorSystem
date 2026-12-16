@@ -36,3 +36,5 @@ flowchart LR
     Load -->|success| Ok
     Load -->|failure| Bad
 ```
+
+The store keeps first-round and runoff ballots separate. Winner and vacancy commits record any previous term cleanup in `meta`. The schedule service resumes that work after a restart. The [offline tool](../storage.md#downgrading-the-plugin) checks whether a snapshot can be read by the previous version.

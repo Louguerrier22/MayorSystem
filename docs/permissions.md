@@ -5,9 +5,9 @@ Admin panel access is feature-permission driven. Staff can open `/mayor admin` w
 ## Player
 | Node | Default | Description |
 | --- | --- | --- |
-| `mayor.use` | true | Access the `/mayor` menu |
+| `mayor.use` | true | Open the menu, compare candidates, view history and the Hall of Fame, check or disable reminders |
 | `mayor.apply` | true | Apply as a candidate |
-| `mayor.vote` | true | Vote in elections |
+| `mayor.vote` | true | Vote, enable reminders, endorse a candidate and check endorsement totals |
 | `mayor.candidate` | true | Candidate actions, perk selection, and custom requests |
 
 ## Admin

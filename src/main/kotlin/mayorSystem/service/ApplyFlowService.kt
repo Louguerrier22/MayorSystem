@@ -7,6 +7,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import mayorSystem.MayorPlugin
+import mayorSystem.config.SystemGateOption
+import mayorSystem.security.Perms
+import java.time.Instant
 import mayorSystem.data.store.RegistrationMode
 import mayorSystem.data.store.RegistrationUncertain
 import org.bukkit.entity.Player
@@ -61,12 +64,22 @@ class ApplyFlowService(private val plugin: MayorPlugin) : Listener {
 
     internal fun isPendingReview(playerId: UUID, term: Int): Boolean = pendingReview[playerId] == term
 
-    internal suspend fun submit(player: Player, term: Int, perks: Set<String>, reapply: Boolean): String? {
+    internal suspend fun submit(player: Player, term: Int, perks: Set<String>, reapply: Boolean): String? =
+        plugin.termService.withElectionWrite { submitLocked(player, term, perks, reapply) }
+
+    private suspend fun submitLocked(player: Player, term: Int, perks: Set<String>, reapply: Boolean): String? {
         val id = player.uniqueId
         if (isPendingReview(id, term)) return "public.apply_pending_review"
+        val now = Instant.now()
+        val settings = plugin.settings
+        if (!player.isOnline || !player.hasPermission(Perms.APPLY)) return "errors.no_permission"
+        if ((!settings.publicEnabled && !Perms.isAdmin(player)) || settings.isBlocked(SystemGateOption.ACTIONS) ||
+            plugin.voteAccess.currentElectionTerm(now) != term || !plugin.voteAccess.isElectionOpen(now, term)
+        ) return "public.apply_closed"
+        plugin.voteAccess.applicationRuleDenial(term, id)?.let { return it }
         val name = player.name
         val mode = if (reapply) RegistrationMode.REAPPLY else RegistrationMode.NEW
-        val cost = plugin.settings.applyCost
+        val cost = settings.applyCost
         val store = plugin.store
         if (cost > 0.0) {
             if (!plugin.economy.isAvailable()) return "public.economy_missing"
@@ -78,7 +91,9 @@ class ApplyFlowService(private val plugin: MayorPlugin) : Listener {
         payments.add(payment)
         return withContext(NonCancellable) {
             withContext(Dispatchers.IO) {
-                payment.result.complete(runCatching { store.registerCandidate(term, id, name, perks, mode) })
+                payment.result.complete(runCatching {
+                    store.registerEligibleCandidate(term, id, name, perks, mode, settings.consecutiveTermLimit)
+                })
             }
             settle(payment)
         }

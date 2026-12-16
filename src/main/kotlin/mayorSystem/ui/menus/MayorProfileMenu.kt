@@ -30,7 +30,7 @@ class MayorProfileMenu(
 
         val name = displayMayorName()
         val profileName = profileMayorName()
-        val votes = plugin.store.voteCounts(term)[mayor] ?: 0
+        val votes = plugin.store.displayedVoteCounts(term)[mayor] ?: 0
 
         val bioRaw = plugin.store.candidateBio(term, mayor).trim()
         fun escapeMm(input: String): String = input.replace("<", "").replace(">", "")

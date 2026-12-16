@@ -62,7 +62,7 @@ class CandidatePerksViewMenu(
             add(g("menus.candidate_perks_view.head.lore.status", mapOf("status" to statusLine)))
             add(g("menus.candidate_perks_view.head.lore.online", mapOf("online" to if (online) g("menus.common.yes") else g("menus.common.no"))))
             if (!plugin.settings.hideLiveResults) {
-                val votes = plugin.store.voteCounts(term)[candidate] ?: 0
+                val votes = plugin.store.displayedVoteCounts(term)[candidate] ?: 0
                 add(g("menus.candidate_perks_view.head.lore.votes", mapOf("votes" to votes.toString())))
             }
             add(g("menus.candidate_perks_view.head.lore.perks", mapOf("count" to perks.size.toString())))

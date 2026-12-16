@@ -50,7 +50,7 @@ class CandidateMenu(plugin: MayorPlugin) : Menu(plugin, "candidate") {
         headLore += g("menus.candidate.profile.lore.status", mapOf("status" to roleLabel))
         if (isCandidate) {
             if (!plugin.settings.hideLiveResults) {
-                val votes = plugin.store.voteCounts(term)[player.uniqueId] ?: 0
+                val votes = plugin.store.displayedVoteCounts(term)[player.uniqueId] ?: 0
                 headLore += g("menus.candidate.profile.lore.votes", mapOf("votes" to votes.toString()))
             }
             headLore += g("menus.candidate.profile.lore.perks", mapOf("selected" to chosen.size.toString(), "allowed" to allowed.toString()))

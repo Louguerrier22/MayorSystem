@@ -164,6 +164,19 @@ election:
       title: "<green><bold>New %title_name%!</bold></green>"
       subtitle: "<yellow>%mayor_display_name%</yellow> <gray>(Term #%term%)</gray>"
 
+    runoff:
+      mode: "CHAT"
+      chat_lines:
+        - "<yellow><bold>Runoff voting is open for term #%term%.</bold></yellow>"
+        - "<gray>Finalists:</gray> <white>%finalists%</white>"
+        - "<gray>Cast a fresh ballot with <yellow>/%title_command% vote</yellow>. A second tie uses the configured tie policy.</gray>"
+      title: "<yellow><bold>Runoff voting is open</bold></yellow>"
+      subtitle: "<gray>Cast a fresh ballot with <yellow>/%title_command% vote</yellow></gray>"
+    runoff_vacant:
+      chat_lines:
+        - "<yellow>The runoff for term #%term% ended without an eligible finalist. The office is vacant.</yellow>"
+      title: "<yellow><bold>The office is vacant</bold></yellow>"
+      subtitle: "<gray>No eligible finalist remained for term #%term%.</gray>"
     no_candidates:
       chat_lines:
         - "<red>Election extended</red> <gray>(no players applied)</gray> <gray>(Term #%term%)</gray> <yellow>Apply now:</yellow> <white>/%title_command% apply</white>"
@@ -183,6 +196,14 @@ election:
   # - EARLIEST_APPLICATION
   # - ALPHABETICAL
   tie_policy: "SEEDED_RANDOM"
+  runoff:
+    enabled: false
+    duration: "PT24H"
+  endorsements:
+    enabled: false
+  term_limits:
+    enabled: false
+    consecutive: 2
 
   # Candidate step-down rules.
   stepdown:

@@ -23,6 +23,7 @@ import mayorSystem.data.MayorStore
 import mayorSystem.data.repository.MayorStoreElectionRepository
 import mayorSystem.economy.EconomyHook
 import mayorSystem.elections.TermService
+import mayorSystem.elections.VoteReminderService
 import mayorSystem.hologram.LeaderboardHologramService
 import mayorSystem.integration.economy.VaultEconomyProvider
 import mayorSystem.integration.election.ElectionIntegrations
@@ -54,6 +55,7 @@ import mayorSystem.ui.GuiManager
 import mayorSystem.util.PaperMainDispatcher
 import mayorSystem.util.loggedTask
 import org.bukkit.Bukkit
+import org.bukkit.scheduler.BukkitTask
 import java.io.File
 import java.io.IOException
 import java.nio.file.Files
@@ -66,6 +68,7 @@ class MayorRuntime(private val plugin: MayorPlugin) {
     enum class ReadyState { LOADING, READY, FAILED }
 
     val services = MayorServices()
+    internal val voteReminders by lazy { VoteReminderService(plugin) }
 
     private val configuration by lazy { ConfigPreflight(plugin.dataFolder, plugin::getResource) }
     private val configurationCheck = Mutex()
@@ -78,6 +81,7 @@ class MayorRuntime(private val plugin: MayorPlugin) {
     private var bootstrapJob: Job? = null
     private val bootstrapGen = AtomicInteger(0)
     private var termRunnerTaskId: Int = -1
+    private var voteReminderTask: BukkitTask? = null
     private var papiExpansion: MayorPlaceholderExpansion? = null
     private var apiService: MayorSystemApiImpl? = null
     private val nexoText = NexoTextIntegration(plugin)
@@ -137,6 +141,12 @@ class MayorRuntime(private val plugin: MayorPlugin) {
         services.leaderboardHologram.onEnable()
 
         listenerRegistrar.registerCommands()
+        voteReminderTask = plugin.server.scheduler.runTaskTimer(
+            plugin,
+            plugin.loggedTask("vote reminders") { voteReminders.sendDue() },
+            20L * 30L,
+            20L * 30L
+        )
         listenerRegistrar.registerEconomyRefreshListener()
         papiExpansion = listenerRegistrar.registerPlaceholderExpansion()
         listenerRegistrar.registerExternalPerkRefreshListener()
@@ -146,6 +156,8 @@ class MayorRuntime(private val plugin: MayorPlugin) {
     }
 
     fun disable() {
+        voteReminderTask?.cancel()
+        voteReminderTask = null
         nexoText.disable()
         electionIntegrations.closePlan()
         listenerRegistrar.unregisterApiService(apiService)

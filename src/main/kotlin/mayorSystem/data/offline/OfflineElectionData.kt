@@ -17,7 +17,8 @@ import java.util.UUID
 
 internal object OfflineElectionData {
     private const val APPLICATION_ID = 0x4D41594F
-    private const val SNAPSHOT_VERSION = 1
+    private const val LEGACY_VERSION = 1
+    private const val RULES_VERSION = 2
     private const val MANIFEST = "snapshot_digest"
     private const val MAX_TEXT_CHARS = 16 * 1024 * 1024
     private val hex = HexFormat.of()
@@ -27,14 +28,18 @@ internal object OfflineElectionData {
     fun backup(source: ElectionDatabase, output: Path): Report = publishFile(output) { staging ->
         val expected = source.connect(readOnly = true).use { input ->
             input.transaction {
-                validateSchema(input, mysql = source is ElectionDatabase.Mysql)
+                val schema = validateSchema(input, mysql = source is ElectionDatabase.Mysql)
+                val extended = schema == rulesTables && rulesTables.drop(legacyTables.size).any { table ->
+                    input.select("SELECT 1 FROM ${quote(table.name)} LIMIT 1") { it.next() }
+                }
+                val tables = if (extended) rulesTables else legacyTables
                 ElectionDatabase.Sqlite(staging).connect(readOnly = false).use { target ->
                     target.transaction {
-                        ElectionSchema.initializeSqlite(target)
-                        val report = scan(input, mysql = source is ElectionDatabase.Mysql, target)
+                        ElectionSchema.initializeSqlite(target, includeElectionRules = extended)
+                        val report = scan(input, tables, mysql = source is ElectionDatabase.Mysql, target)
                         target.createStatement().use {
                             it.execute("PRAGMA application_id = $APPLICATION_ID")
-                            it.execute("PRAGMA user_version = $SNAPSHOT_VERSION")
+                            it.execute("PRAGMA user_version = ${if (extended) RULES_VERSION else LEGACY_VERSION}")
                             it.execute("CREATE TABLE $MANIFEST (sha256 TEXT NOT NULL)")
                         }
                         target.prepareStatement("INSERT INTO $MANIFEST VALUES (?)").use {
@@ -50,44 +55,52 @@ internal object OfflineElectionData {
         expected
     }
 
-    fun verify(snapshot: Path): Report = ElectionDatabase.Sqlite(snapshot).connect(readOnly = true).use { input ->
-        input.transaction { validateSnapshot(input) }
-    }
+    fun verify(snapshot: Path, forRollback: Boolean = false): Report =
+        ElectionDatabase.Sqlite(snapshot).connect(readOnly = true).use { input ->
+            input.transaction {
+                val (report, tables) = validateSnapshot(input, restoring = forRollback)
+                offlineCheck(!forRollback || (tables == legacyTables &&
+                    input.scalar("SELECT COUNT(*) FROM meta WHERE `key`='mayorsystem.pending_cleanup'") == "0"),
+                    "This snapshot contains election records that older versions cannot read. Keep the current version.")
+                report
+            }
+        }
 
     fun restore(snapshot: Path, destination: ElectionDatabase): Report =
         ElectionDatabase.Sqlite(snapshot).connect(readOnly = true).use { input ->
             input.transaction {
-                val expected = validateSnapshot(input, restoring = true)
+                val (expected, tables) = validateSnapshot(input, restoring = true)
                 when (destination) {
                     is ElectionDatabase.Sqlite -> publishFile(destination.file) { staging ->
-                        restoreData(input, ElectionDatabase.Sqlite(staging), expected)
+                        restoreData(input, ElectionDatabase.Sqlite(staging), expected, tables)
                         ElectionDatabase.Sqlite(staging).connect(readOnly = true).use { restored ->
                             restored.transaction {
-                                validateSchema(restored, mysql = false)
-                                offlineCheck(scan(restored, mysql = false) == expected, "Restored SQLite data differs.")
+                                validateSchema(restored, mysql = false, expectedTables = tables)
+                                offlineCheck(scan(restored, tables, mysql = false) == expected, "Restored SQLite data differs.")
                             }
                         }
                         expected
                     }
 
                     is ElectionDatabase.Mysql -> {
-                        restoreData(input, destination, expected)
+                        restoreData(input, destination, expected, tables)
                         expected
                     }
                 }
             }
         }
 
-    private fun restoreData(input: Connection, destination: ElectionDatabase, expected: Report) {
+    private fun restoreData(input: Connection, destination: ElectionDatabase, expected: Report, tables: List<Table>) {
+        val extended = tables == rulesTables
         val mysql = destination is ElectionDatabase.Mysql
         destination.connect(readOnly = false).use { target ->
             if (mysql) {
                 offlineCheck(tableKinds(target, mysql = true).isEmpty(), "The MySQL destination must be an empty database.")
-                ElectionSchema.initializeMysql(target)
+                ElectionSchema.initializeMysql(target, includeElectionRules = extended)
             }
             target.transaction {
-                if (!mysql) ElectionSchema.initializeSqlite(target)
-                validateSchema(target, mysql)
+                if (!mysql) ElectionSchema.initializeSqlite(target, includeElectionRules = extended)
+                validateSchema(target, mysql, expectedTables = tables)
                 if (mysql) {
                     for (table in tables) {
                         target.select("SELECT 1 FROM ${quote(table.name)} LIMIT 1 FOR UPDATE") {
@@ -95,29 +108,35 @@ internal object OfflineElectionData {
                         }
                     }
                 }
-                val copied = scan(input, mysql = false, target)
+                val copied = scan(input, tables, mysql = false, target)
                 offlineCheck(copied == expected, "Snapshot contents changed during restore.")
-                offlineCheck(scan(target, mysql) == expected, "Restored data differs. The restore was rolled back.")
+                offlineCheck(scan(target, tables, mysql) == expected, "Restored data differs. The restore was rolled back.")
             }
         }
     }
 
-    private fun validateSnapshot(input: Connection, restoring: Boolean = false): Report {
+    private fun validateSnapshot(input: Connection, restoring: Boolean = false): Pair<Report, List<Table>> {
         val marker = input.scalar("PRAGMA application_id")
-        val version = input.scalar("PRAGMA user_version")
-        offlineCheck(marker == APPLICATION_ID.toString() && version == SNAPSHOT_VERSION.toString(),
-            "This file is not a supported MayorSystem election snapshot.")
-        validateSchema(input, mysql = false, snapshot = true)
+        val tables = when (input.scalar("PRAGMA user_version")) {
+            LEGACY_VERSION.toString() -> legacyTables
+            RULES_VERSION.toString() -> rulesTables
+            else -> throw OfflineFailure("This file is not a supported MayorSystem election snapshot.")
+        }
+        offlineCheck(marker == APPLICATION_ID.toString(), "This file is not a supported MayorSystem election snapshot.")
+        validateSchema(input, mysql = false, snapshot = true, expectedTables = tables)
         val saved = input.scalar("SELECT sha256 FROM $MANIFEST")
-        val verified = scan(input, mysql = false, requireCanonicalIds = restoring)
+        val verified = scan(input, tables, mysql = false, requireCanonicalIds = restoring)
         offlineCheck(verified.sha256 == saved, "Snapshot checksum does not match its election data.")
-        return verified
+        return verified to tables
     }
 
-    private fun validateSchema(connection: Connection, mysql: Boolean, snapshot: Boolean = false) {
+    private fun validateSchema(
+        connection: Connection, mysql: Boolean, snapshot: Boolean = false, expectedTables: List<Table>? = null
+    ): List<Table> {
+        val kinds = tableKinds(connection, mysql)
+        val tables = expectedTables ?: if (kinds.keys == legacyTables.map { it.name }.toSet()) legacyTables else rulesTables
         val expected = tables.mapTo(mutableSetOf()) { it.name }
         if (snapshot) expected += MANIFEST
-        val kinds = tableKinds(connection, mysql)
         offlineCheck(kinds.keys == expected && kinds.values.all { it == if (mysql) "InnoDB" else "table" },
             "The database does not contain exactly the supported election tables.")
         if (!mysql) {
@@ -156,6 +175,7 @@ internal object OfflineElectionData {
                     "Unexpected columns in the snapshot manifest.")
             }
         }
+        return tables
     }
 
     private fun tableKinds(connection: Connection, mysql: Boolean): Map<String, String> = if (mysql) {
@@ -179,6 +199,7 @@ internal object OfflineElectionData {
 
     private fun scan(
         input: Connection,
+        tables: List<Table>,
         mysql: Boolean,
         target: Connection? = null,
         requireCanonicalIds: Boolean = false
@@ -326,7 +347,7 @@ internal object OfflineElectionData {
     private fun quote(identifier: String) = "`$identifier`"
 
     private val sqliteInternalTables = setOf("sqlite_schema", "sqlite_stat1", "sqlite_stat4")
-    private val tables = listOf(
+    private val legacyTables = listOf(
         Table("meta", 1, text("key"), text("value")),
         Table("terms", 1, int("term"), uuid("winner_uuid"), text("winner_name")),
         Table("term_flags", 1, int("term"), int("election_open_announced"), int("mayor_elected_announced")),
@@ -342,6 +363,13 @@ internal object OfflineElectionData {
             text("status"), text("created_at"), text("on_start"), text("on_end")
         ),
         Table("apply_bans", 1, uuid("uuid"), text("name"), int("permanent"), text("until"), text("created_at"))
+    )
+    private val rulesTables = legacyTables + listOf(
+        Table("runoff_rounds", 1, int("term"), Column("opens_at", Kind.TEXT, false), Column("closes_at", Kind.TEXT, false), int("settled", nullable = false)),
+        Table("runoff_finalists", 2, int("term"), uuid("candidate_uuid")),
+        Table("runoff_votes", 2, int("term"), uuid("voter_uuid"), Column("candidate_uuid", Kind.UUID, false)),
+        Table("endorsements", 2, int("term"), uuid("endorser_uuid"), Column("candidate_uuid", Kind.UUID, false)),
+        Table("vacated_winners", 1, int("term"), Column("winner_uuid", Kind.UUID, false))
     )
 }
 

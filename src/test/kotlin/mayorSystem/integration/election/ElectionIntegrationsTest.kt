@@ -97,6 +97,7 @@ class ElectionIntegrationsTest {
         config.set("election.hide_live_results", true)
         every { pluginManager.isPluginEnabled("Plan") } returns true
         every { termService.latestFinalizedElection() } returns (2 to ElectionFinalizedEvent.Outcome.ELECTED)
+        every { store.runoff(2) } returns null
         every { store.realVoteCounts(2) } returns mapOf(UUID.randomUUID() to 2, UUID.randomUUID() to 4)
 
         try {

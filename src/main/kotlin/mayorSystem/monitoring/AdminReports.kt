@@ -37,14 +37,15 @@ internal class AdminReports(private val ctx: CommandContext) {
             return unavailable
         }
         val key = when {
+            preview.runoffOpen -> "runoff_open"
+            preview.finalists.isNotEmpty() -> "runoff"
             preview.winner == null -> "empty"
             preview.forced -> "forced"
             else -> "winner"
         }
-        return ActionResult.Success(
-            "admin.reports.$key",
-            mapOf("term" to (preview.term + 1).toString(), "winner" to preview.winner?.lastKnownName.orEmpty())
-        )
+        val placeholders = if (key == "runoff") mapOf("finalists" to preview.finalists.size.toString())
+            else mapOf("winner" to preview.winner?.lastKnownName.orEmpty())
+        return ActionResult.Success("admin.reports.$key", placeholders + ("term" to (preview.term + 1).toString()))
     }
 
     private suspend fun performance(): ActionResult {

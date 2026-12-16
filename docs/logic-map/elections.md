@@ -24,7 +24,10 @@ flowchart TD
     Store --> Candidates
     Schedule --> Winner
     Winner --> Store
-    Winner --> Perks
+    Winner -->|First tie with runoffs enabled| Runoff["Fresh ballot for eligible finalists"]
+    Runoff -->|Close| Winner
+    Winner -->|Committed result| Cleanup["End previous perks and finish pending requests"]
+    Cleanup --> Perks
     Winner --> Rewards
     Perks --> Events
     Winner --> Displays
@@ -35,6 +38,8 @@ stateDiagram-v2
     [*] --> WaitingForConfiguredStart
     WaitingForConfiguredStart --> ElectionOpen: vote window reached
     ElectionOpen --> TermActive: term starts / winner finalized
+    ElectionOpen --> Runoff: first tie and runoffs enabled
+    Runoff --> TermActive: winner committed or vacancy recorded
     TermActive --> ElectionOpen: next vote window reached
     TermActive --> Paused: pause schedule enabled
     ElectionOpen --> Paused: pause schedule enabled

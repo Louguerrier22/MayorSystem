@@ -87,13 +87,15 @@ internal class BedrockMenus(
 
         fun candidates(menu: VoteMenu, page: Int): Page {
             val term = plugin.voteAccess.currentElectionTerm()
-            val candidates = plugin.store.candidates(term, includeRemoved = false)
+            val runoff = plugin.store.runoff(term) != null
+            val candidates = plugin.voteAccess.roundCandidates(term)
                 .filter { it.status == CandidateStatus.ACTIVE }
                 .sortedBy { it.lastKnownName.lowercase() }
             val pages = menuPageCount(candidates.size, 8)
             val index = page.coerceIn(0, pages - 1)
             val title = text("vote.title_page", "page" to (index + 1).toString(), "total_pages" to pages.toString())
             val body = if (candidates.isEmpty()) text("status.election.lore.no_candidates")
+                else if (runoff) text("vote.header.lore.runoff")
                 else text("vote.header.lore.term", "term" to (term + 1).toString())
             fun changePage(next: Int) {
                 if (!open(player, menu, next)) menu.open(player)
@@ -101,7 +103,7 @@ internal class BedrockMenus(
             return Page(title, body, buildList {
                 for (candidate in candidates.drop(index * 8).take(8)) {
                     add(Button(label(candidate.lastKnownName)) {
-                        plugin.gui.open(player, VoteConfirmMenu(plugin, term, candidate.uuid))
+                        plugin.gui.open(player, VoteConfirmMenu(plugin, term, candidate.uuid, runoff))
                     })
                 }
                 if (index > 0) add(Button(text("vote.controls.prev.name")) { changePage(index - 1) })

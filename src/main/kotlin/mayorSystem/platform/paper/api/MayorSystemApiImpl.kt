@@ -119,9 +119,11 @@ class MayorSystemApiImpl internal constructor(private val deps: MayorSystemApiDe
     private fun termSnapshot(term: Int, hideResults: Boolean = false): TermSnapshot {
         val times = deps.termService.timesFor(term)
         val now = Instant.now()
-        val voteCounts = if (hideResults) emptyMap() else deps.store.voteCounts(term)
-        val fakeVotes = if (hideResults) emptyMap() else deps.store.fakeVoteAdjustments(term)
-        val candidates = deps.store.candidates(term, includeRemoved = true).map { entry ->
+        val round = deps.store.runoff(term)
+        val voteCounts = if (hideResults) emptyMap() else deps.store.displayedVoteCounts(term)
+        val fakeVotes = if (hideResults || round != null) emptyMap() else deps.store.fakeVoteAdjustments(term)
+        val candidates = deps.store.candidates(term, includeRemoved = true).mapNotNull { entry ->
+            if (round != null && entry.uuid !in round.finalists) return@mapNotNull null
             CandidateSnapshot(
                 uuid = entry.uuid,
                 lastKnownName = entry.lastKnownName,

@@ -7,6 +7,9 @@ import mayorSystem.data.store.SqliteMayorStore
 import mayorSystem.data.store.RegistrationMode
 import mayorSystem.data.store.StoreBackend
 import mayorSystem.data.store.WarmupStore
+import mayorSystem.domain.election.BallotReceipt
+import mayorSystem.domain.election.ElectionDecision
+import mayorSystem.domain.election.RunoffRound
 import java.time.Instant
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.TimeUnit
@@ -95,10 +98,13 @@ class MayorStore(private val plugin: MayorPlugin) {
     fun winner(termIndex: Int): UUID? = backend.winner(termIndex)
     fun winnerName(termIndex: Int): String? = backend.winnerName(termIndex)
     fun highestWinnerTermOrNull(): Int? = backend.highestWinnerTermOrNull()
+    internal fun pastElections(beforeTerm: Int, vacantTerms: Set<Int>) = backend.pastElections(beforeTerm, vacantTerms)
     fun setWinner(termIndex: Int, uuid: UUID, lastKnownName: String) =
         backend.setWinner(termIndex, uuid, lastKnownName)
     internal fun commitWinner(termIndex: Int, uuid: UUID, lastKnownName: String) =
         backend.commitWinner(termIndex, uuid, lastKnownName)
+    internal fun commitElectionWinner(term: Int, winner: CandidateEntry, limit: Int, forced: Boolean) =
+        backend.commitElectionWinner(term, winner, limit, forced)
     fun clearWinner(termIndex: Int) = backend.clearWinner(termIndex)
 
     fun electionOpenAnnounced(termIndex: Int): Boolean =
@@ -127,6 +133,31 @@ class MayorStore(private val plugin: MayorPlugin) {
 
     fun registerCandidate(term: Int, uuid: UUID, name: String, perks: Set<String>, mode: RegistrationMode) =
         backend.registerCandidate(term, uuid, name, perks, mode)
+
+    internal fun registerEligibleCandidate(
+        term: Int, uuid: UUID, name: String, perks: Set<String>, mode: RegistrationMode, termLimit: Int
+    ) = backend.registerCandidate(term, uuid, name, perks, mode, termLimit)
+
+    internal fun reachedTermLimit(term: Int, candidate: UUID, limit: Int) = backend.reachedTermLimit(term, candidate, limit)
+    internal fun runoff(term: Int) = backend.runoff(term)
+    internal fun latestVacantRunoff() = backend.latestVacantRunoff()
+    internal fun pendingRunoff(afterTerm: Int) = backend.pendingRunoff(afterTerm)
+    internal fun startRunoff(round: RunoffRound) = backend.startRunoff(round)
+    internal fun settleVacantRunoff(term: Int, limit: Int) = backend.settleVacantRunoff(term, limit)
+    internal fun pendingCleanupTerm() = backend.pendingCleanupTerm()
+    internal fun claimPerkEnd(term: Int) = backend.claimPerkEnd(term)
+    internal fun finishTermCleanup(term: Int) = backend.finishTermCleanup(term)
+    internal fun displayedVoteCounts(term: Int) = backend.displayedVoteCounts(term)
+    internal fun roundChoice(term: Int, voter: UUID, runoff: Boolean) = backend.roundChoice(term, voter, runoff)
+    internal fun castBallot(
+        term: Int, voter: UUID, candidate: UUID, runoff: Boolean, allowChange: Boolean, limit: Int
+    ): BallotReceipt? = backend.castBallot(term, voter, candidate, runoff, allowChange, limit)
+    internal fun endorse(term: Int, endorser: UUID, candidate: UUID, limit: Int) =
+        backend.endorse(term, endorser, candidate, limit)
+    internal fun endorsementCount(term: Int, candidate: UUID) = backend.endorsementCount(term, candidate)
+    internal fun decideElection(
+        term: Int, tiePolicy: TiePolicy, seed: Long, limit: Int, offerRunoff: Boolean, logDecision: ((String) -> Unit)?
+    ): ElectionDecision = backend.decideElection(term, tiePolicy, seed, limit, offerRunoff, logDecision)
 
     fun candidateBio(termIndex: Int, candidate: UUID): String =
         backend.candidateBio(termIndex, candidate)

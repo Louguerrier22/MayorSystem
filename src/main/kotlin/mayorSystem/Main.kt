@@ -83,6 +83,7 @@ class MayorPlugin : JavaPlugin() {
     val adminUseCases: AdminUseCases get() = runtime.services.adminUseCases
     val adminActions: AdminActions get() = runtime.services.adminActions
     val voteAccess: VoteAccessService get() = runtime.services.voteAccess
+    internal val voteReminders get() = runtime.voteReminders
     val actionCoordinator: ActionCoordinator get() = runtime.services.actionCoordinator
     val mayorNpc: MayorNpcService get() = runtime.services.mayorNpc
     val mayorUsernamePrefix: MayorUsernamePrefixService get() = runtime.services.mayorUsernamePrefix

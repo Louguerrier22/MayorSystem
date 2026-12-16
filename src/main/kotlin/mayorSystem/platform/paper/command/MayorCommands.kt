@@ -4,7 +4,7 @@ import mayorSystem.MayorPlugin
 import mayorSystem.application.usecase.PlayerElectionCommandFeedback
 import mayorSystem.application.usecase.PlayerElectionCommandUseCases
 import mayorSystem.candidates.CandidatesCommands
-import mayorSystem.data.CandidateStatus
+import mayorSystem.elections.ElectionPlayerCommands
 import mayorSystem.elections.ElectionsCommands
 import mayorSystem.governance.GovernanceCommands
 import mayorSystem.messaging.MessagingCommands
@@ -13,6 +13,7 @@ import mayorSystem.monitoring.AdminReports
 import mayorSystem.monitoring.MonitoringCommands
 import mayorSystem.perks.PerksCommands
 import mayorSystem.security.Perms
+import mayorSystem.service.ActionResult
 import mayorSystem.system.SystemCommands
 import mayorSystem.maintenance.MaintenanceCommands
 import mayorSystem.ui.menus.CandidateMenu
@@ -62,9 +63,7 @@ class MayorCommands(
     private val candidateSuggestions = SuggestionProvider.blockingStrings<Source> { _, _ ->
         if (!plugin.isReady()) return@blockingStrings emptyList()
         val term = plugin.termService.computeNow().second
-        plugin.store.candidates(term, includeRemoved = false)
-            .filter { it.status == CandidateStatus.ACTIVE }
-            .map { it.lastKnownName }
+        plugin.voteAccess.availableCandidateNames(term)
     }
 
     // ---------------------------------------------------------------------
@@ -72,6 +71,7 @@ class MayorCommands(
     // ---------------------------------------------------------------------
 
     private fun registerPublic() {
+        ElectionPlayerCommands(ctx).register()
         ctx.registerMenuRoute(
             literals = emptyList(),
             permission = Permission.of(Perms.USE),
@@ -149,6 +149,8 @@ class MayorCommands(
                 }
         )
 
+        registerEndorsements()
+
         // /mayor candidate
         ctx.registerMenuRoute(
             literals = listOf("candidate"),
@@ -199,6 +201,50 @@ class MayorCommands(
         block()
     }
 
+    private fun registerEndorsements() {
+        for (route in listOf("endorse", "endorsements")) {
+            ctx.cm.command(
+                ctx.rootCommandBuilder()
+                    .literal(route)
+                    .permission(Permission.of(Perms.VOTE))
+                    .senderType(PlayerSource::class.java)
+                    .required("candidate", stringParser(), candidateSuggestions)
+                    .handler { command ->
+                        val player: Player = command.sender().source()
+                        withPublicAccess(player) {
+                            if (checkCooldown(player, "endorsements", voteCooldown)) return@withPublicAccess
+                            if (!plugin.settings.endorsementsEnabled) {
+                                ctx.msg(player, "public.endorse_disabled")
+                                return@withPublicAccess
+                            }
+                            val name = command.get<String>("candidate")
+                            val term = plugin.voteAccess.currentElectionTerm()
+                            val candidate = plugin.voteAccess.findCandidateByName(term, name)
+                            if (candidate == null) {
+                                ctx.msg(player, "public.candidate_not_found", mapOf("name" to name))
+                                return@withPublicAccess
+                            }
+                            if (route == "endorse") {
+                                ctx.launchAction(player) {
+                                    try {
+                                        plugin.voteAccess.endorse(player, term, candidate.uuid)
+                                    } catch (failure: kotlinx.coroutines.CancellationException) {
+                                        throw failure
+                                    } catch (failure: Exception) {
+                                        plugin.logger.warning("Could not save endorsement: ${failure.javaClass.simpleName}")
+                                        ActionResult.Failure()
+                                    }
+                                }
+                            } else {
+                                val count = plugin.store.endorsementCount(term, candidate.uuid)
+                                ctx.msg(player, "public.endorse_count", mapOf("name" to candidate.lastKnownName, "count" to count.toString()))
+                            }
+                        }
+                    }
+            )
+        }
+    }
+
     private fun sendPlayerHelp(player: Player) {
         val root = displayCommandRoot()
         val titleName = plugin.settings.titleName
@@ -211,6 +257,14 @@ class MayorCommands(
         player.sendMessage(helpCommandLine("/$root status", "See the term, timing, and current $titleName."))
         player.sendMessage(helpCommandLine("/$root apply", "Run for the next election."))
         player.sendMessage(helpCommandLine("/$root vote", "Browse candidates and cast your vote."))
+        player.sendMessage(helpCommandLine("/$root compare <first> <second>", "Compare two active candidates."))
+        player.sendMessage(helpCommandLine("/$root history", "Browse past election results and ballot totals."))
+        player.sendMessage(helpCommandLine("/$root halloffame", "See who won the most past terms."))
+        player.sendMessage(helpCommandLine("/$root reminders", "Check your voting reminder preference."))
+        if (plugin.settings.endorsementsEnabled && player.hasPermission(Perms.VOTE)) {
+            player.sendMessage(Component.text("/$root endorse <candidate> · Endorse a candidate."))
+            player.sendMessage(Component.text("/$root endorsements <candidate> · See the endorsement count."))
+        }
         player.sendMessage(helpCommandLine("/$root candidate", "Edit your profile, bio, and custom perks."))
         player.sendMessage(helpCommandLine("/$root stepdown", "Leave the race, or step down if enabled."))
         player.sendMessage(mini.deserialize("<dark_gray>--------------------------------</dark_gray>"))

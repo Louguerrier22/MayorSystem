@@ -90,8 +90,15 @@ class MainMenu(plugin: MayorPlugin) : Menu(plugin, "main") {
             )
             set(22, inv.getItem(22)!!) { p, _ ->
                 if (!requireNotBlocked(p, mayorSystem.config.SystemGateOption.ACTIONS)) return@set
-                if (!electionOpen) {
+                val now = Instant.now()
+                val liveTerm = plugin.voteAccess.currentElectionTerm(now)
+                if (liveTerm != electionTerm || !plugin.voteAccess.isElectionOpen(now, liveTerm)) {
                     denyMsg(p, "public.apply_closed")
+                    return@set
+                }
+                val ruleDenial = plugin.voteAccess.applicationRuleDenial(liveTerm, p.uniqueId)
+                if (ruleDenial != null) {
+                    denyMsg(p, ruleDenial)
                     return@set
                 }
                 val minTicks = plugin.settings.applyPlaytimeMinutes * 60 * 20

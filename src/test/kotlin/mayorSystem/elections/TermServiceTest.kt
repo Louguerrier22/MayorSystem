@@ -30,6 +30,8 @@ import mayorSystem.config.TiePolicy
 import mayorSystem.data.CandidateEntry
 import mayorSystem.data.CandidateStatus
 import mayorSystem.data.MayorStore
+import mayorSystem.domain.election.ElectionDecision
+import mayorSystem.domain.election.RunoffRound
 import mayorSystem.messaging.MayorBroadcasts
 import mayorSystem.npc.MayorNpcService
 import mayorSystem.perks.PerkService
@@ -64,6 +66,11 @@ class TermServiceTest {
             every { it.name } returns "Offline"
         }
         every { store.highestWinnerTermOrNull() } returns null
+        every { store.runoff(any()) } returns null
+        every { store.pendingRunoff(any()) } returns null
+        every { store.latestVacantRunoff() } returns null
+        every { store.pendingCleanupTerm() } returns null
+        every { store.claimPerkEnd(any()) } returns true
     }
 
     @AfterTest
@@ -444,6 +451,124 @@ class TermServiceTest {
     }
 
     @Test
+    fun `winner recovery resumes prior term cleanup without repeating end commands`() = runBlocking {
+        val service = termService(firstTermStart = OffsetDateTime.now().minusDays(1), overrides = emptyArray())
+        val plugin = readField(service, "plugin") as MayorPlugin
+        every { plugin.hasStore() } returns true
+        every { store.isReady() } returns true
+        every { store.pendingCleanupTerm() } returns 0 andThen null
+        every { store.winner(0) } returns null
+        every { store.winner(1) } returns UUID.randomUUID()
+        every { store.winnerName(1) } returns "Alice"
+        every { store.highestWinnerTermOrNull() } returns 1
+        every { store.mayorElectedAnnounced(1) } returns true
+        service.tickNow()
+        service.tickNow()
+        verifyOrder {
+            store.claimPerkEnd(0)
+            perks.clearPerks(0)
+            store.clearUnapprovedRequests(0)
+            store.finishTermCleanup(0)
+            perks.applyPerks(1, any())
+        }
+        verify(exactly = 1) { perks.clearPerks(0) }
+    }
+
+    @Test
+    fun `claimed cleanup preserves active winner effects without replaying commands`() = runBlocking {
+        val service = termService(firstTermStart = OffsetDateTime.now().minusDays(15), overrides = emptyArray())
+        val plugin = readField(service, "plugin") as MayorPlugin
+        every { plugin.hasStore() } returns true
+        every { store.isReady() } returns true
+        every { store.pendingCleanupTerm() } returns 0
+        every { store.claimPerkEnd(0) } returns false
+        every { store.winner(0) } returns null
+        every { store.winner(1) } returns UUID.randomUUID()
+        every { store.highestWinnerTermOrNull() } returns 1
+        every { store.mayorElectedAnnounced(1) } returns true
+
+        service.tickNow()
+
+        verify(exactly = 1) { perks.rebuildActiveEffectsForTerm(1) }
+        verify(exactly = 0) { perks.clearPerks(any()) }
+        verify(exactly = 0) { perks.applyPerks(any(), any()) }
+    }
+
+    @Test
+    fun `a durable vacant runoff restores the missing schedule and stays resolved`() = runBlocking {
+        val config = YamlConfiguration()
+        val service = termService(firstTermStart = OffsetDateTime.now().minusDays(1), config = config, overrides = emptyArray())
+        val plugin = readField(service, "plugin") as MayorPlugin
+        val end = Instant.now().minusSeconds(90)
+        val round = RunoffRound(1, end.minusSeconds(60), end, setOf(UUID.randomUUID(), UUID.randomUUID()))
+        every { plugin.hasStore() } returns true
+        every { store.isReady() } returns true
+        every { store.latestVacantRunoff() } returns round
+        every { store.pendingCleanupTerm() } returns 0 andThen null
+        every { store.claimPerkEnd(0) } returns false
+        every { store.runoff(1) } returns round
+        every { store.winner(any()) } returns null
+
+        service.tickNow()
+        assertTrue(config.getBoolean("admin.election_terminal_vacant.1"))
+        assertTrue(config.getBoolean("admin.mayor_vacant.1"))
+        assertEquals(end, service.timesFor(1).termStart)
+        verify(exactly = 1) { store.clearUnapprovedRequests(0) }
+        service.clearAllOverridesForTerm(1)
+        service.tickNow()
+        assertTrue(config.getBoolean("admin.election_terminal_vacant.1"))
+        assertFalse(service.isElectionOpen(Instant.now(), 1))
+        verify(exactly = 0) { store.settleVacantRunoff(any(), any()) }
+        verify(exactly = 1) { store.finishTermCleanup(0) }
+        verify(exactly = 0) { perks.clearPerks(0) }
+        verify(exactly = 1) { perks.rebuildActiveEffectsForTerm(1) }
+    }
+
+    @Test
+    fun `preview does not open a runoff and live resolution opens exactly one round and waits for it`() = runBlocking {
+        val a = UUID.randomUUID()
+        val b = UUID.randomUUID()
+        val service = termService(
+            firstTermStart = OffsetDateTime.now().plusDays(1),
+            overrides = arrayOf("election.runoff.enabled" to true, "election.broadcast.enabled" to false)
+        )
+        val plugin = readField(service, "plugin") as MayorPlugin
+        val winner = CandidateEntry(b, "B", CandidateStatus.ACTIVE)
+        var round: RunoffRound? = null
+        every { plugin.hasStore() } returns true
+        every { store.isReady() } returns true
+        every { store.runoff(0) } answers { round }
+        every { store.pendingRunoff(any()) } answers { round?.takeIf { store.winner(0) == null } }
+        every { store.winner(0) } returns null
+        every { store.startRunoff(any()) } answers { round = firstArg() }
+        every { store.decideElection(0, TiePolicy.SEEDED_RANDOM, any(), 0, true, any()) } answers {
+            if (round == null) ElectionDecision(finalists = setOf(a, b)) else ElectionDecision(winner)
+        }
+        every { store.commitElectionWinner(0, winner, 0, false) } answers {
+            every { store.winner(0) } returns b
+            true
+        }
+
+        val preview = checkNotNull(service.previewElection())
+        assertEquals(setOf(a, b), preview.finalists)
+        assertEquals(null, round)
+        assertTrue(service.forceEndElectionNow())
+        assertTrue(service.isElectionOpen(Instant.now(), 0))
+        assertTrue(checkNotNull(service.previewElection()).runoffOpen)
+        assertFalse(service.forceEndElectionNow())
+        verify(exactly = 0) { store.commitElectionWinner(any(), any(), any(), any()) }
+
+        round = checkNotNull(round).copy(
+            opensAt = Instant.now().minusSeconds(120),
+            closesAt = Instant.now().minusSeconds(60)
+        )
+        assertFalse(service.isElectionOpen(Instant.now(), 0))
+        service.tickNow()
+        verify(exactly = 1) { store.startRunoff(any()) }
+        verify(exactly = 1) { store.commitElectionWinner(0, winner, 0, false) }
+    }
+
+    @Test
     fun `forceElectNow stores selected perks before applying term perks`() = runBlocking {
         val mayor = UUID.fromString("00000000-0000-0000-0000-000000000901")
         val chosen = setOf("speed_1", "haste_1")
@@ -522,6 +647,8 @@ class TermServiceTest {
         service.forceElectNow(mayor, "Alice")
 
         verify(exactly = 1) { store.commitWinner(1, mayor, "Alice") }
+        verify(exactly = 0) { perks.clearPerks(any()) }
+        verify(exactly = 0) { store.clearUnapprovedRequests(any()) }
         verify(exactly = 0) { pluginManager.callEvent(any<ElectionFinalizedEvent>()) }
     }
 
