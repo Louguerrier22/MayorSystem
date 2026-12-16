@@ -38,9 +38,9 @@ menus:
         - <yellow>Click to turn on</yellow>
     title: <gradient:#00c6ff:#0072ff>🏛 %title_name%</gradient> <gray>Menu</gray>
     header:
-      name: <gold>🏛 %title_name% · Election status</gold>
+      name: <gold>🏛 %title_name% System</gold>
       lore:
-        click_view: <gray>View timeline, history and Hall of Fame.</gray>
+        click_view: <gray>Click to view:</gray> <white>Status & Timeline</white>
         current_term_active: <gray>Current term:</gray> <white>#%term%</white>
         current_term_not_started: <gray>Current term:</gray> <white>Not started</white>
         election_closed: <red>Election is CLOSED</red>
@@ -54,12 +54,12 @@ menus:
       lore:
         closed: <red>Voting is CLOSED</red>
         open: <green>Voting is OPEN</green>
-        pick: <gray>View profiles before you confirm.</gray>
+        pick: <gray>Pick a candidate.</gray>
     apply:
-      name: <yellow>📜 Run for office</yellow>
-      lore: <gray>Choose perks and submit your application.</gray>
+      name: <yellow>📜 Apply</yellow>
+      lore: <gray>Run for the next term.</gray>
     candidate:
-      name: <gradient:#ff512f:#dd2476>👑 My campaign</gradient>
+      name: <gradient:#ff512f:#dd2476>👑 Candidate</gradient>
       lore:
         apply_hint: <gray>Open to apply and manage perks.</gray>
         ask_admin: <gray>Ask an admin for access.</gray>
@@ -69,7 +69,7 @@ menus:
         term: '<dark_gray>Term #%term%</dark_gray>'
     staff:
       name: <red>🛡 Staff Panel</red>
-      lore: <gray>Manage elections, perks and settings.</gray>
+      lore: <gray>Staff tools.</gray>
   status:
     title: <gradient:#00c6ff:#0072ff>✨ %title_name% Status</gradient>
     timeline:

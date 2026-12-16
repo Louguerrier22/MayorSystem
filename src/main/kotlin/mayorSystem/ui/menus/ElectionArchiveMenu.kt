@@ -70,7 +70,18 @@ private data class ArchiveCard(val winner: PastElection.Winner?, val values: Map
 
 private const val ARCHIVE_ROWS = 5
 private val historySlots = borderedContentSlots(ARCHIVE_ROWS)
-private val hallFirstPageSlots = listOf(22, 20, 24) + historySlots.filter { it in 28..34 }
+internal val hallFirstPageSlots = listOf(
+    4,
+    12, 14,
+    20, 22, 24,
+    28, 30, 32, 34
+)
+
+internal val hallMedals = listOf(
+    Material.GOLD_INGOT to "gold",
+    Material.IRON_INGOT to "silver",
+    Material.COPPER_INGOT to "bronze"
+).mapIndexed { rank, (material, key) -> Triple(hallFirstPageSlots[rank] + 9, material, key) }
 
 private class ElectionArchiveMenu(
     plugin: MayorPlugin,
@@ -109,12 +120,7 @@ private class ElectionArchiveMenu(
             inv.setItem(slots[index], entryIcon(card))
         }
         if (podium) {
-            val medals = listOf(
-                Triple(13, Material.GOLD_INGOT, "gold"),
-                Triple(11, Material.IRON_INGOT, "silver"),
-                Triple(15, Material.COPPER_INGOT, "bronze")
-            )
-            medals.take(page.entries.size).forEach { (slot, material, medal) ->
+            hallMedals.take(page.entries.size).forEach { (slot, material, medal) ->
                 inv.setItem(slot, icon(material, g("$section.podium.$medal")))
             }
         }

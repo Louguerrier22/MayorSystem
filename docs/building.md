@@ -48,3 +48,9 @@ Use a trusted Paper test installation with an accepted `eula.txt` beside the Pap
 ```sh
 python3 scripts/paper-smoke.py --paper /path/to/paper.jar --luckperms /path/to/LuckPerms.jar --plugin build/libs/MayorSystem-1.2.0.jar
 ```
+
+### Upgrade a test server
+
+Add `--upgrade-from /path/to/MayorSystem-1.1.10.jar` to the Paper command above. Use a trusted previous release that predates the `layouts/` folder. Repeat with each version you support.
+
+The script starts the old plugin twice with a temporary SQLite database. Between starts it sets a custom menu title and inserts a winner, two candidates and one ballot. Alice must beat Aaron by that vote, even though Aaron would win an alphabetical tie. It then replaces the JAR, checks the loaded version, validates and reloads the settings, and previews the election. It checks the records and title after shutdown, edits `layouts/main.yml` and starts the new plugin again to verify the edit survives. Use the separate storage compatibility test above for backend rollback checks.

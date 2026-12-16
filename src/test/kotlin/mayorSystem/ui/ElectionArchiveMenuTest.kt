@@ -9,6 +9,8 @@ import kotlinx.coroutines.runBlocking
 import mayorSystem.MayorPlugin
 import mayorSystem.data.store.PastElection
 import mayorSystem.security.Perms
+import mayorSystem.ui.menus.hallFirstPageSlots
+import mayorSystem.ui.menus.hallMedals
 import mayorSystem.ui.menus.openElectionArchive
 import mayorSystem.util.PaperMainDispatcher
 import org.bukkit.Bukkit
@@ -25,6 +27,17 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class ElectionArchiveMenuTest {
+    @Test
+    fun `hall ranks form a centered pyramid with room for medals and navigation`() {
+        assertEquals(listOf(4, 12, 14, 20, 22, 24, 28, 30, 32, 34), hallFirstPageSlots)
+        val medals = hallMedals.map { it.first }
+        assertEquals(listOf(13, 21, 23), medals)
+        assertEquals(listOf("gold", "silver", "bronze"), hallMedals.map { it.third })
+        assertTrue(medals.none { it in hallFirstPageSlots })
+        val next = electionArchivePage((1..11).toList(), 1, hallFirstPageSlots.size)
+        assertEquals(listOf(11), next.entries)
+    }
+
     @Test
     fun `hall counts wins by identity and breaks ties by latest term`() {
         val first = UUID.randomUUID()

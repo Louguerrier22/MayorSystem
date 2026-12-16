@@ -8,17 +8,17 @@ Open `/mayor`. These are the default positions before any layout changes.
 
 | Inventory | Buttons and slot numbers |
 | --- | --- |
-| `main.yml` | Status (Nether Star) 4 · Vote 20 · Run for office 22 · My campaign 24 · Staff 40 · Voting reminders 44 |
+| `main.yml` | Status (Nether Star) 4 · Vote 20 · Apply 22 · Candidate 24 · Staff 40 · Voting reminders 44 |
 | `status.yml` | Live ranking 4 · Current mayor 19 · Timeline 21 · Election history 23 · Hall of Fame 25 · Back 36 |
 | `vote.yml` | Compare candidates 48 · Search 51 · Clear search 52 (while searching) |
 
 Choose **Vote → Compare candidates** or open a candidate’s voting profile. During voting, players with `mayor.use` but no voting permission see **Browse candidates** in the Vote slot. That button and a locked ballot both lead to the picker. Choose two active candidates, or use `/mayor compare <first> <second>`.
 
-Open **Status** for completed elections and the Hall of Fame. The Hall ranks mayors by wins, then by most recent win. The first page puts the top three on the podium.
+Open **Status** for completed elections and the Hall of Fame. The Hall ranks mayors by wins, then by most recent win. The first page arranges ten heads in a pyramid. First place sits at the top, second and third on the next row, then ranks 4–6 and 7–10. Gold, iron and copper ingots mark the top three from below.
 
 The reminder bell glows when enabled. You get one private reminder in the last 24 hours of a round if you are online, eligible and have not voted.
 
-Use **My campaign** to manage your candidacy, browse perk sections, review selected perks and request custom perks.
+Use **Candidate** to manage your candidacy, browse perk sections, review selected perks and request custom perks.
 
 The comparison menu shows bios and selected perks without vote totals. Use its page buttons for longer perk lists. Set the labels under `menus.candidate_comparison` and move slots in `layouts/candidate_comparison.yml`.
 
@@ -46,7 +46,7 @@ Use **Elections → Preview election result** to see the outcome without ending 
 
 Open `plugins/MayorSystem/layouts/` and edit the file for the inventory you want to change. Count slots from zero, left to right, nine per row. The top row is 0–8. The bottom row of the five-row main menu is 36–44.
 
-To swap Vote with Run for office and Staff with the reminder bell, save this [example](examples/layouts/main.yml) in `layouts/main.yml`.
+To swap Vote with Apply and Staff with the reminder bell, save this [example](examples/layouts/main.yml) in `layouts/main.yml`.
 
 ```yaml
 groups: [[20, 22], [40, 44]]
