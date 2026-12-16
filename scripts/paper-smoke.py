@@ -143,8 +143,11 @@ def smoke(folder, args, checks=None):
 def upgrade(folder, args):
     smoke(folder, args)
     data = folder / "plugins/MayorSystem"
-    if (data / "layouts").exists():
-        raise RuntimeError("Use a previous release without per-inventory layouts")
+    layout = data / "layouts/main.yml"
+    existing_layout = layout.is_file()
+    custom_layout = "groups: [[20, 22]]\n"
+    if existing_layout:
+        layout.write_text(custom_layout, encoding="utf-8")
     gui = data / "gui.yml"
     original = gui.read_text(encoding="utf-8")
     custom = "<gold>Election Test Hall</gold>"
@@ -168,6 +171,8 @@ def upgrade(folder, args):
         db.execute("INSERT INTO terms(term,winner_uuid,winner_name) VALUES(7,?,'Alice')", (candidate,))
 
     def verify():
+        if existing_layout and layout.read_text(encoding="utf-8") != custom_layout:
+            raise RuntimeError("Lost pre-upgrade layout")
         if not re.search(r"(?m)^  tie_policy: .*ALPHABETICAL", config.read_text(encoding="utf-8")):
             raise RuntimeError("Lost alphabetical tie policy")
         if custom not in gui.read_text(encoding="utf-8"):
@@ -193,13 +198,13 @@ def upgrade(folder, args):
 
     smoke(folder, args, check_upgrade)
     verify()
-    layout = data / "layouts/main.yml"
     if len(list(layout.parent.glob("*.yml"))) != 60 or not layout.is_file():
         raise RuntimeError("Missing generated inventory layouts")
-    layout.write_text("groups: [[20, 22]]\n", encoding="utf-8")
+    custom_layout = "groups: [[20, 24]]\n"
+    layout.write_text(custom_layout, encoding="utf-8")
     smoke(folder, args, check_upgrade)
     verify()
-    if layout.read_text(encoding="utf-8") != "groups: [[20, 22]]\n":
+    if layout.read_text(encoding="utf-8") != custom_layout:
         raise RuntimeError("Lost layout after restart")
 
 
