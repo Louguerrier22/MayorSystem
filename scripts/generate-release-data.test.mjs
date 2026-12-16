@@ -42,8 +42,10 @@ async function generate(t, github, modrinth) {
   await copyFile(new URL('../src/data/project.json', import.meta.url), path.join(root, 'src', 'data', 'project.json'));
 
   t.mock.method(globalThis, 'fetch', async (input) => {
-    const { hostname } = new URL(input);
-    if (hostname === 'api.github.com' && github) return Response.json(github);
+    const { hostname, pathname } = new URL(input);
+    if (hostname === 'api.github.com' && pathname === '/repos/Louguerrier22/MayorSystem/releases' && github) {
+      return Response.json(Array.isArray(github) ? github : [github]);
+    }
     if (hostname === 'api.modrinth.com' && modrinth) return Response.json(modrinth);
     throw new Error(`No fixture for ${hostname}`);
   });
@@ -81,4 +83,15 @@ test('keeps the verified Modrinth fallback when the live channels are unavailabl
     assert.equal(release.pluginJarUrl, modrinthJar);
     assert.equal(release.apiJarUrl, github?.assets[1].browser_download_url ?? mavenApiJar);
   }
+});
+
+test('an API-only release does not hide a newer stable plugin from GitHub', async (t) => {
+  const api = githubRelease('1.3.1');
+  api.assets.shift();
+  const plugin = githubRelease('1.3.0');
+  const draft = { ...githubRelease('1.4.0'), draft: true };
+  const release = await generate(t, [draft, api, plugin], [modrinthRelease]);
+  assert.equal(release.version, '1.3.0');
+  assert.equal(release.pluginJarUrl, plugin.assets[0].browser_download_url);
+  assert.equal(release.apiJarUrl, api.assets[0].browser_download_url);
 });

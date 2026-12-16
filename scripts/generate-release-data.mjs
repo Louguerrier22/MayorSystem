@@ -49,7 +49,7 @@ async function fetchReleaseData(url, headers, channel) {
   }
 }
 
-function latestGitHubRelease() {
+function githubReleases() {
   const headers = {
     Accept: 'application/vnd.github+json',
     'User-Agent': userAgent,
@@ -58,7 +58,7 @@ function latestGitHubRelease() {
     headers.Authorization = `Bearer ${process.env.GITHUB_TOKEN}`;
   }
 
-  return fetchReleaseData('https://api.github.com/repos/Louguerrier22/MayorSystem/releases/latest', headers, 'GitHub');
+  return fetchReleaseData('https://api.github.com/repos/Louguerrier22/MayorSystem/releases?per_page=100', headers, 'GitHub');
 }
 
 function modrinthReleasePage(id) {
@@ -98,24 +98,30 @@ async function main() {
     source: 'fallback',
   };
   const [github, modrinth] = await Promise.all([
-    latestGitHubRelease(),
+    githubReleases(),
     fetchReleaseData('https://api.modrinth.com/v2/project/mayorsystem/version?loaders=%5B%22paper%22%5D&include_changelog=false', {
       'User-Agent': userAgent,
     }, 'Modrinth'),
   ]);
 
   const candidates = [];
-  const version = stableVersion(github?.tag_name);
-  const publicGitHub = version && !github.draft && !github.prerelease ? github : null;
-  const gitHubJar = publicGitHub && assetUrl(publicGitHub, isPluginJar);
-  if (gitHubJar) {
-    candidates.push({
-      version,
-      publishedAt: publicGitHub.published_at || null,
-      releaseUrl: `${project.repository}/releases/tag/${publicGitHub.tag_name}`,
-      pluginJarUrl: gitHubJar,
-      source: 'github-release',
-    });
+  const releases = (Array.isArray(github) ? github : [])
+    .filter((item) => !item.draft && !item.prerelease && stableVersion(item.tag_name))
+    .map((item) => ({ ...item, version: stableVersion(item.tag_name) }))
+    .sort(newestFirst);
+  let apiDownload;
+  for (const item of releases) {
+    apiDownload ??= assetUrl(item, (name) => /^MayorSystem-.*-api\.jar$/i.test(name));
+    const pluginJarUrl = assetUrl(item, isPluginJar);
+    if (pluginJarUrl) {
+      candidates.push({
+        version: item.version,
+        publishedAt: item.published_at || null,
+        releaseUrl: project.repository + '/releases/tag/' + item.tag_name,
+        pluginJarUrl,
+        source: 'github-release',
+      });
+    }
   }
   if (Array.isArray(modrinth)) {
     candidates.push(...modrinth.map(modrinthPluginRelease).filter(Boolean));
@@ -124,7 +130,7 @@ async function main() {
   const data = {
     ...release,
     name: `MayorSystem ${release.version}`,
-    apiJarUrl: (publicGitHub && assetUrl(publicGitHub, (name) => /^MayorSystem-.*-api\.jar$/i.test(name))) || apiJarUrl,
+    apiJarUrl: apiDownload ?? apiJarUrl,
   };
 
   await mkdir(path.dirname(output), { recursive: true });
