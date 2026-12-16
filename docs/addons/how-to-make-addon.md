@@ -17,6 +17,8 @@ dependencies {
 }
 ```
 
+The 1.1.5 dependency excludes the [1.2.0 election events](api-reference.md). To test those events, [build the 1.2.0 API JAR](../building.md#addon-api-package), copy it to the addon’s `libs/` folder and replace the MayorSystem dependency with `compileOnly(files("libs/MayorSystem-1.2.0-api.jar"))`. Run the matching plugin on your test server.
+
 Choose the Paper API version that matches the Minecraft versions your addon supports. `compileOnly` means the API classes are available while compiling the addon, but they are not bundled into the addon jar. The installed MayorSystem plugin provides the runtime API on the server.
 
 ## plugin.yml

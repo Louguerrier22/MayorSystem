@@ -12,7 +12,8 @@ MayorSystem is designed to be easy to run on a live server. Install the jar, ope
 ## Operation
 - [Commands](commands/README.md)
 - [Permissions](permissions.md)
-- [Menus](menus.md)
+- [Menus](menus.md) · [Button positions](menus.md#change-button-positions) · [Translations](menus.md#translate-menus)
+- [Validate and reload](configuration.md#validate-and-reload) · [Downgrade checks](storage.md#downgrading-the-plugin)
 - [PlaceholderAPI placeholders](placeholders.md)
 
 ## Addons

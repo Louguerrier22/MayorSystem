@@ -1,6 +1,16 @@
 # Configuration
 
-MayorSystem writes `config.yml`, `messages.yml`, and `gui.yml` on first startup. It also creates [one layout file per inventory](menus.md) in `layouts/`. Startup adds missing keys to these files. Reload uses bundled defaults for missing keys in memory.
+Open `plugins/MayorSystem/` after the first startup.
+
+| File | What to change |
+| --- | --- |
+| `config.yml` | Election rules, perks, storage and integrations |
+| `messages.yml` | Chat messages |
+| `gui.yml` | Default menu titles, names and lore |
+| `layouts/<menu>.yml` | [Button positions](menus.md#change-button-positions) for one inventory |
+| `lang/<locale>.yml` | Optional [translations](menus.md#translate-menus) for the player's language |
+
+Startup adds missing keys to `config.yml`, `messages.yml` and `gui.yml`. Reload uses bundled defaults in memory. Startup also creates missing layout files from legacy `gui.yml` groups or built-in positions. Existing layout files take priority. Create language files yourself.
 
 Most common settings can be changed from `/mayor admin`, including election settings, perk toggles, display settings, reloads, health checks, and maintenance tools. Edit config files when you need exact values, text/layout customization, storage settings, or advanced integration options.
 
@@ -61,3 +71,5 @@ Use one command per entry. MayorSystem skips entries containing control characte
 - [Example config.yml](examples/config.yml)
 - [Example messages.yml](examples/messages.yml)
 - [Example gui.yml](examples/gui.yml)
+- [Example layouts/main.yml](examples/layouts/main.yml)
+- [Example lang/fr.yml](examples/fr.yml)

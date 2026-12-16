@@ -1,6 +1,6 @@
 # MayorSystem
 
-MayorSystem is a fully customizable Paper 1.21.4+ mayor election plugin for servers that want scheduled terms, candidates, voting, elected mayors, server-wide perks, displays, admin tools, addon support, and configurable plugin/command titles.
+MayorSystem is a configurable Paper 1.21.4+ mayor election plugin for servers that want scheduled terms, candidates, voting, elected mayors, server-wide perks, displays, admin tools, addon support, and configurable plugin/command titles.
 
 ![MayorSystem Banner](docs/images/banner.png)
 
@@ -20,10 +20,14 @@ MayorSystem is a fully customizable Paper 1.21.4+ mayor election plugin for serv
 - Optional LuckPerms rank reward and DeluxeTags tag reward for the current mayor.
 - Drop-in optional integrations with Vault, PlaceholderAPI, Citizens, FancyNpcs, DecentHolograms, FancyHolograms, SystemSellAddon, and SystemSkyblockStyleAddon.
 - Opt-in DiscordSRV election announcements and Plan election statistics.
+- [Rearrange inventory buttons](docs/menus.md#change-button-positions) in `layouts/` and [translate menus](docs/menus.md#translate-menus) by client language.
 - Admin menus, health checks, audit log, reload tools, and config default sync.
 - Public addon API for snapshots, events, and addon-provided perk sections.
 
 ## Screenshots
+
+These images show an earlier layout. See the [current menu guide](docs/menus.md#player-menus) for button locations.
+
 ![Main Menu](docs/images/main-menu.png)
 
 ![Vote Menu](docs/images/vote-menu.png)
@@ -50,19 +54,21 @@ MayorSystem is a fully customizable Paper 1.21.4+ mayor election plugin for serv
 
 The plugin is built against the Paper 1.21.4 API baseline and is intended to run on Paper 1.21.4+ servers, including the newer 26.x Paper line when the server itself meets Paper's Java requirements.
 
-Optional plugins and MayorSystem addons are auto-detected when installed. Most integrations are drop-in: install the other plugin, restart or reload MayorSystem, then finish any small settings from the in-game admin menus. See [Integrations](docs/integrations.md).
+Optional plugins and MayorSystem addons are auto-detected when installed. Most integrations are drop-in: install the other plugin, restart the server, then finish any small settings from the in-game admin menus. See [Integrations](docs/integrations.md).
 
 ## Quick Start
 1. Drop `MayorSystem-<version>.jar` into `plugins/`.
 2. Start the server once so `config.yml`, `messages.yml`, `gui.yml` and the `layouts/` folder are created.
-3. Set the first term start before opening the first real election:
+3. Set the date, time and UTC offset when the first mayor’s term begins. Voting opens one vote window earlier. Replace the example timestamp with your own.
    ```text
-   /mayor admin settings first_term_start 2026-03-01T00:00:00-05:00
+   /mayor admin settings first_term_start 2030-03-01T00:00:00-05:00
    ```
 4. Configure term length, vote window, apply requirements, displays, and perks from `/mayor admin`. Use config files only when you want deeper control.
 5. Run `/mayor` in game.
 
-Most day-to-day setup is available in game. Missing config, message, and GUI keys are restored on startup/reload without overwriting custom values.
+Startup adds missing keys to the three main YAML files. Reload uses defaults in memory. After editing a [layout](docs/menus.md#change-button-positions), run `/mayor admin validate`, then `/mayor admin reload` and reopen the menu.
+
+**Upgrading from 1.1.10?** Stop all writers and back up the plugin folder and database first. The upgrade adds tables. [Check downgrade compatibility](docs/storage.md#downgrading-the-plugin) before reverting.
 
 ## Documentation
 - [Official website](https://louguerrier22.github.io/MayorSystem/)
@@ -88,7 +94,7 @@ Most day-to-day setup is available in game. Missing config, message, and GUI key
 The normal plugin jar is written to `build/libs/`.
 For Modrinth uploads and server installs, use `build/libs/MayorSystem-<version>.jar`, not an addon API or `-all` jar.
 
-Addon developers can compile against the API package:
+The Maven Central example uses the 1.1.5 API. For 1.2.0 election events, [build the matching API JAR](docs/building.md#addon-api-package).
 
 <!-- Only bump this API coordinate after manually running the publish-maven-central-api GitHub Actions workflow for that version. -->
 

@@ -4,7 +4,7 @@ MayorSystem exposes one public API service for addons: `mayorSystem.api.MayorSys
 
 Addon jars should compile against `io.github.louguerrier22:mayorsystem-api:<version>`. At runtime, addons load the live API from Bukkit `ServicesManager`.
 
-MayorSystem detects addon plugins at runtime. Addons that register perk sources can be mostly drop-in for server owners: install the addon, restart or reload, then MayorSystem seeds only missing perk config values and leaves existing server-owner edits untouched.
+Install the addon and restart the server. When an addon registers perk sources, MayorSystem adds missing perk settings and keeps existing custom values.
 
 Supported addon operations:
 - read immutable snapshots of active MayorSystem state;

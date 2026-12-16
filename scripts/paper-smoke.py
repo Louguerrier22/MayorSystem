@@ -87,17 +87,17 @@ def smoke(folder, args):
         config.write_text(original.replace("admin:\n", forced, 1), encoding="utf-8")
         command("reload", "Reload complete")
         command("simulate", "Preview for term 1: Alice is the forced winner.")
-        gui = config.with_name("gui.yml")
-        valid_gui = gui.read_bytes()
-        invalid = b"layouts:\n  vote_confirm: [[0, 27]]\n"
-        gui.write_bytes(invalid)
+        layout = config.parent / "layouts" / "vote_confirm.yml"
+        valid_layout = layout.read_bytes()
+        invalid = b"groups: [[0, 27]]\n"
+        layout.write_bytes(invalid)
         config.write_text(original, encoding="utf-8")
-        command("validate", "Configuration validation failed at gui.yml")
-        command("reload", "Configuration validation failed at gui.yml")
+        command("validate", "Configuration validation failed at layouts/vote_confirm.yml")
+        command("reload", "Configuration validation failed at layouts/vote_confirm.yml")
         command("simulate", "Alice is the forced winner.")
-        if gui.read_bytes() != invalid:
+        if layout.read_bytes() != invalid:
             raise RuntimeError("The rejected layout was overwritten")
-        gui.write_bytes(valid_gui)
+        layout.write_bytes(valid_layout)
         command("settings reload", "Reload complete")
         command("simulate", "No eligible candidates.")
         print("stop", file=process.stdin, flush=True)

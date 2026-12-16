@@ -3,19 +3,22 @@
 Most server-owner setup can be done from in-game menus instead of editing files directly. Use `/mayor` for player flows and `/mayor admin` for election setup, perk management, display settings, health checks, reloads, and maintenance tools.
 
 ## Player Menus
-- Main menu
-- Status menu
-- Election ranking menu
-- Vote menu and vote confirm menu
-- Compare candidates from Vote or a candidate’s voting profile. Players without voting permission and players with a locked ballot open the comparison picker directly from the same slot. Choose two active candidates to see their bios and perks. The command `/mayor compare <first> <second>` opens the same comparison.
-- Open Status for Election history and the Hall of Fame. Election history lists completed terms. Hall of Fame ranks mayors by wins, with the most recent win breaking ties.
-- The bell toggles private voting reminders. A glowing bell means reminders are on. You get one reminder in the last 24 hours of a round if you are online, eligible and have not voted.
-- Candidate menu
-- Candidate perk catalog, section, and selected-perks menus
-- Candidate custom perk request menu
-- Apply menus
-- Step-down confirm menus
-- Mayor profile menu
+
+Open `/mayor`. These are the default positions before any layout changes.
+
+| Inventory | Buttons and slot numbers |
+| --- | --- |
+| `main.yml` | Status (Nether Star) 4 · Vote 20 · Run for office 22 · My campaign 24 · Staff 40 · Voting reminders 44 |
+| `status.yml` | Live ranking 4 · Current mayor 19 · Timeline 21 · Election history 23 · Hall of Fame 25 · Back 36 |
+| `vote.yml` | Compare candidates 48 · Search 51 · Clear search 52 (while searching) |
+
+Choose **Vote → Compare candidates** or open a candidate’s voting profile. During voting, players with `mayor.use` but no voting permission see **Browse candidates** in the Vote slot. That button and a locked ballot both lead to the picker. Choose two active candidates, or use `/mayor compare <first> <second>`.
+
+Open **Status** for completed elections and the Hall of Fame. The Hall ranks mayors by wins, then by most recent win. The first page puts the top three on the podium.
+
+The reminder bell glows when enabled. You get one private reminder in the last 24 hours of a round if you are online, eligible and have not voted.
+
+Use **My campaign** to manage your candidacy, browse perk sections, review selected perks and request custom perks.
 
 The comparison menu shows bios and selected perks without vote totals. Use its page buttons for longer perk lists. Set the labels under `menus.candidate_comparison` and move slots in `layouts/candidate_comparison.yml`.
 
@@ -41,23 +44,54 @@ Use **Elections → Preview election result** to see the outcome without ending 
 
 ## Change button positions
 
-Open `plugins/MayorSystem/layouts/` and edit the file for the inventory you want to change. For example, use `main.yml` for the home screen, `status.yml` for Status and `vote.yml` for the ballot. Count slots from zero, left to right, nine per row. The main menu has slots 0–44. Status is at 4, Vote at 20, Run for office at 22, My campaign at 24, Staff at 40 and Voting reminders at 44. In Status, the live ranking is at 4, Current mayor at 19, Timeline at 21, Election history at 23, Hall of Fame at 25 and Back at 36. Compare candidates is at 48 in Vote. Check existing layout swaps against these positions when upgrading.
+Open `plugins/MayorSystem/layouts/` and edit the file for the inventory you want to change. Count slots from zero, left to right, nine per row. The top row is 0–8. The bottom row of the five-row main menu is 36–44.
 
-To swap Vote with Apply and Staff with the reminder bell, save this in `layouts/main.yml`.
+To swap Vote with Run for office and Staff with the reminder bell, save this [example](examples/layouts/main.yml) in `layouts/main.yml`.
 
 ```yaml
 groups: [[20, 22], [40, 44]]
 ```
 
-Each group moves the items and their actions together. For example, `[20, 22, 24]` moves 20 to 22, 22 to 24 and 24 to 20. Use each slot only once per menu. Set `groups: []` to restore the built-in positions.
+Each group moves the items and their actions together. For example, `[20, 22, 24]` moves 20 to 22, 22 to 24 and 24 to 20. Use at least two integer slots per group and each slot only once per menu. Set `groups: []` to restore the built-in positions.
 
 Run `/mayor admin validate`, then `/mayor admin reload` and reopen the inventory. Invalid groups or out-of-range slots reject the reload and leave the current menus active.
 
-On startup, MayorSystem creates missing files from the corresponding legacy `gui.yml` layout or the built-in positions. An existing file takes priority, even with empty groups. If a file is missing during reload, its legacy entry applies until the next startup recreates the file. If the filesystem cannot create hard links, the server logs a warning and leaves missing files for you to create manually. Older versions only read `gui.yml`, so copy any new groups back to the matching legacy entry before rolling back the layout configuration.
+### Upgrading from gui.yml
+
+If you used a development build with `layouts.main` in `gui.yml`, startup copies those groups into `layouts/main.yml` when the file is missing. The same rule applies to every inventory. Without a legacy entry, startup writes `groups: []`. If the filesystem cannot create hard links, check the warning in the server log and create missing files manually.
+
+An existing file takes priority, even with empty groups. Deleting it and reloading brings back the legacy entry until startup recreates the file. Use `groups: []` to reset instead.
+
+Version 1.1.10 has fixed positions and ignores custom groups. Only copy changed groups back into `gui.yml` if reverting to a development build that reads layouts there. Check [database downgrade compatibility](storage.md#downgrading-the-plugin) separately.
+
+Check the positions above before reusing old groups. A legacy `layouts.election_archive` group list that uses slots 45–53 is ignored as a whole. The archive has five rows. Rewrite those groups with slots 0–44 in `layouts/election_archive.yml`.
 
 Layouts apply to every page and language. They keep the inventory size, permission checks and available actions. A hidden button stays hidden. Anvil input slots stay fixed. No other menu plugin is required.
 
 To confirm an anvil prompt, left-click or right-click the paper in the result slot. Close the prompt to cancel. The menu processes one click at a time and ignores extra clicks until the next server tick.
+
+### Layout file index
+
+Use these exact filenames. MayorSystem reads regular UTF-8 files up to 64 KiB each. Symbolic links are rejected. A misspelled filename has no effect.
+
+| Valid slots | Files in `layouts/` |
+| --- | --- |
+| 0–26 | `admin_apply_ban_duration.yml`, `admin_apply_ban_type.yml`, `admin_bonus_term.yml`, `admin_broadcast_settings.yml` |
+| 0–26 | `admin_debug.yml`, `admin_display_reward_target_remove_confirm.yml`, `admin_election_settings.yml`, `admin_force_elect_confirm.yml` |
+| 0–26 | `admin_messaging.yml`, `admin_monitoring.yml`, `admin_perks.yml`, `admin_reset_election_confirm.yml` |
+| 0–26 | `admin_settings_apply.yml`, `admin_settings_chat_prompts.yml`, `admin_settings_custom_requests.yml`, `apply_confirm.yml` |
+| 0–26 | `confirm_remove_candidate.yml`, `governance_settings.yml`, `mayor_step_down_confirm.yml`, `step_down_confirm.yml` |
+| 0–26 | `vote_confirm.yml` |
+| 0–35 | `admin_display.yml`, `admin_settings_enable_options.yml`, `admin_settings_general.yml`, `admin_settings_pause_options.yml` |
+| 0–35 | `admin_settings_term.yml`, `candidate.yml`, `candidate_perks_view.yml`, `mayor_profile.yml` |
+| 0–44 | `admin.yml`, `admin_election.yml`, `admin_fake_vote_adjust.yml`, `admin_settings.yml` |
+| 0–44 | `candidate_comparison.yml`, `election_archive.yml`, `main.yml`, `status.yml` |
+| 0–53 | `admin_apply_ban_search.yml`, `admin_audit.yml`, `admin_candidates.yml`, `admin_display_reward.yml` |
+| 0–53 | `admin_display_reward_targets.yml`, `admin_fake_votes.yml`, `admin_force_elect.yml`, `admin_force_elect_perks.yml` |
+| 0–53 | `admin_force_elect_sections.yml`, `admin_health.yml`, `admin_perk_catalog.yml`, `admin_perk_refresh.yml` |
+| 0–53 | `admin_perk_requests.yml`, `admin_perk_section.yml`, `apply_perks.yml`, `apply_sections.yml` |
+| 0–53 | `candidate_custom.yml`, `candidate_perk_catalog.yml`, `candidate_perk_section.yml`, `candidate_picker.yml` |
+| 0–53 | `election_ranking.yml`, `vote.yml`, `vote_perk_sort.yml` |
 
 ## Translate menus
 
@@ -75,4 +109,4 @@ menus:
 
 Each time a player opens a menu, MayorSystem reads their game language. For Canadian French, it looks up each key in `lang/fr_ca.yml`, then `lang/fr.yml`, then the server's `gui.yml`, then the bundled defaults. Missing translations keep all other customizations intact. A list replaces the whole list. Keep placeholders such as `%name%` and `%term%` in translated text. Language files only supply text. Keep button positions in `layouts/`.
 
-Save the files as UTF-8, run `/mayor admin reload` and reopen the menu. MayorSystem reads up to 128 language files of at most 1 MiB each. It skips malformed language files and logs a warning. It never fills in or rewrites those files. Chat messages still use `messages.yml`, and perk names from the catalog still use `config.yml`.
+Save the files as UTF-8, run `/mayor admin reload` and reopen the menu. MayorSystem reads up to 128 language files of at most 1 MiB each. Malformed YAML in a supported language file blocks startup or reload. Fix the reported file and run `/mayor admin validate` before retrying. MayorSystem never fills in or rewrites language files. Chat messages still use `messages.yml`, and perk names from the catalog still use `config.yml`.
