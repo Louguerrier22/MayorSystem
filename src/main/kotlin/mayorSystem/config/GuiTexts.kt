@@ -51,7 +51,13 @@ class GuiTexts internal constructor(private val plugin: MayorPlugin, prepared: C
         if (ConfigDefaultsSync.migrateLegacyDefaults(file, yaml, defaults, plugin.logger, legacyGuiDefaults)) {
             plugin.logger.info("Updated obsolete default gui values in gui.yml.")
         }
-        holder = ConfigHolder(yaml, defaults, loadLanguages(), readLayouts(yaml))
+        var rejected = false
+        val layouts = GuiLayouts.read(plugin.dataFolder.toPath(), yaml) { name, path, reason ->
+            plugin.logger.warning("$name ${path.orEmpty()}: $reason")
+            if (name != "gui.yml") rejected = true
+        }
+        if (rejected && holder.defaults.getKeys(false).isNotEmpty()) return
+        holder = ConfigHolder(yaml, defaults, loadLanguages(), if (rejected) emptyMap() else layouts)
     }
 
     private fun readYaml(source: File): YamlConfiguration? = try {
@@ -74,18 +80,6 @@ class GuiTexts internal constructor(private val plugin: MayorPlugin, prepared: C
             readYaml(source)?.let { languages[source.nameWithoutExtension] = it }
         }
         return languages
-    }
-
-    private fun readLayouts(yaml: YamlConfiguration): Map<String, Map<Int, Int>> {
-        val layouts = yaml.getConfigurationSection("layouts") ?: return emptyMap()
-        return buildMap {
-            for (id in layouts.getKeys(false)) {
-                val slots = parseLayout(layouts.get(id))
-                if (slots == null) {
-                    plugin.logger.warning("Ignoring layouts.$id. Use groups of distinct slot numbers from 0 to 53.")
-                } else if (slots.isNotEmpty()) put(id, slots)
-            }
-        }
     }
 
     internal fun layout(id: String, size: Int): Map<Int, Int> {

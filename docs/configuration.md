@@ -1,6 +1,6 @@
 # Configuration
 
-MayorSystem writes `config.yml`, `messages.yml`, and `gui.yml` on first startup. Startup adds missing keys to these files. Reload uses bundled defaults for missing keys in memory.
+MayorSystem writes `config.yml`, `messages.yml`, and `gui.yml` on first startup. It also creates [one layout file per inventory](menus.md) in `layouts/`. Startup adds missing keys to these files. Reload uses bundled defaults for missing keys in memory.
 
 Most common settings can be changed from `/mayor admin`, including election settings, perk toggles, display settings, reloads, health checks, and maintenance tools. Edit config files when you need exact values, text/layout customization, storage settings, or advanced integration options.
 

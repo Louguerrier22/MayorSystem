@@ -49,7 +49,7 @@ internal class ConfigPreflight(private val directory: File, private val resource
             validateKnown("lang/$locale.yml", yaml, gui.defaults, issues, translation = true)
         }
         validateSettings(config.yaml, issues)
-        val layouts = validateLayouts(gui, issues)
+        val layouts = GuiLayouts.read(directory.toPath(), gui.yaml, issues::add)
         if (issues.values.isNotEmpty()) return Invalid(issues.values)
 
         if (edit != null) {
@@ -258,27 +258,6 @@ internal class ConfigPreflight(private val directory: File, private val resource
         check("apply.cost", "Expected a finite non-negative amount.") { it is Number && it.toDouble() >= 0 }
     }
 
-    private fun validateLayouts(gui: LoadedFile, issues: Issues): Map<String, Map<Int, Int>> {
-        val raw = gui.yaml.get("layouts") ?: return emptyMap()
-        if (raw !is ConfigurationSection) {
-            issues.add("gui.yml", "layouts", "Expected a section of menu layouts.")
-            return emptyMap()
-        }
-        val known = gui.defaults.getConfigurationSection("layouts")?.getKeys(false).orEmpty()
-        return buildMap {
-            for (id in raw.getKeys(false)) {
-                val size = layoutSizes[id] ?: 54
-                val slots = GuiTexts.parseLayout(raw.get(id), size)
-                if (slots == null) {
-                    val path = if (id in known) "layouts.$id" else "layouts"
-                    issues.add("gui.yml", path, "Expected groups of distinct slot numbers from 0 to ${size - 1}.")
-                } else {
-                    put(id, slots)
-                }
-            }
-        }
-    }
-
     private data class LoadedFile(val yaml: YamlConfiguration, val defaults: YamlConfiguration)
 
     private class Issues {
@@ -319,22 +298,6 @@ internal class ConfigPreflight(private val directory: File, private val resource
             } catch (_: ArithmeticException) {
                 Issue("config.yml", "term.length", "The election schedule exceeds the supported date range.")
             }
-        }
-
-        private val layoutSizes = buildMap {
-            for (id in listOf(
-                "admin_apply_ban_duration", "admin_apply_ban_type", "admin_bonus_term", "admin_broadcast_settings",
-                "admin_debug", "admin_display_reward_target_remove_confirm", "admin_election_settings",
-                "admin_force_elect_confirm", "admin_messaging", "admin_monitoring", "admin_perks",
-                "admin_reset_election_confirm", "admin_settings_apply", "admin_settings_chat_prompts",
-                "admin_settings_custom_requests", "apply_confirm", "confirm_remove_candidate", "governance_settings",
-                "mayor_step_down_confirm", "step_down_confirm", "vote_confirm"
-            )) put(id, 27)
-            for (id in listOf(
-                "admin_display", "admin_settings_enable_options", "admin_settings_general", "admin_settings_pause_options",
-                "admin_settings_term", "candidate", "candidate_perks_view", "mayor_profile", "status"
-            )) put(id, 36)
-            for (id in listOf("admin", "admin_election", "admin_fake_vote_adjust", "admin_settings", "candidate_comparison", "main")) put(id, 45)
         }
     }
 }

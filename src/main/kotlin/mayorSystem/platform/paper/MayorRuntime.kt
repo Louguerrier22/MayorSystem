@@ -15,6 +15,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import mayorSystem.MayorPlugin
 import mayorSystem.application.usecase.AdminUseCases
 import mayorSystem.config.ConfigPreflight
+import mayorSystem.config.GuiLayouts
 import mayorSystem.config.GuiTexts
 import mayorSystem.config.Messages
 import mayorSystem.config.Settings
@@ -319,6 +320,7 @@ class MayorRuntime(private val plugin: MayorPlugin) {
     }
 
     private fun persistStartupDefaults(prepared: ConfigPreflight.Ready) {
+        GuiLayouts.createMissing(plugin.dataFolder.toPath(), prepared.gui.yaml, plugin.logger::warning)
         for ((name, yaml) in listOf("config.yml" to prepared.config, "messages.yml" to prepared.messages, "gui.yml" to prepared.gui.yaml)) {
             val file = File(plugin.dataFolder, name)
             if (!file.exists()) {

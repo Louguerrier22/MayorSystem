@@ -54,7 +54,7 @@ Optional plugins and MayorSystem addons are auto-detected when installed. Most i
 
 ## Quick Start
 1. Drop `MayorSystem-<version>.jar` into `plugins/`.
-2. Start the server once so `config.yml`, `messages.yml`, and `gui.yml` are created.
+2. Start the server once so `config.yml`, `messages.yml`, `gui.yml` and the `layouts/` folder are created.
 3. Set the first term start before opening the first real election:
    ```text
    /mayor admin settings first_term_start 2026-03-01T00:00:00-05:00

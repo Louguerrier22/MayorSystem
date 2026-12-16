@@ -48,6 +48,14 @@ class ConfigPreflightTest {
         }
         assertIs<ConfigPreflight.Invalid>(preflight().prepare())
         Files.delete(link)
+        val layouts = Files.createDirectory(directory.resolve("layouts"))
+        val layout = Files.createSymbolicLink(layouts.resolve("main.yml"), target)
+        assertIs<ConfigPreflight.Invalid>(preflight().prepare())
+        Files.delete(layout)
+        Files.delete(layouts)
+        Files.createSymbolicLink(layouts, directory)
+        assertIs<ConfigPreflight.Invalid>(preflight().prepare())
+        Files.delete(layouts)
         val lang = Files.createDirectory(directory.resolve("lang"))
         Files.createSymbolicLink(lang.resolve("fr.yml"), target)
         assertTrue(assertIs<ConfigPreflight.Ready>(preflight().prepare()).gui.languages.isEmpty())
@@ -62,6 +70,84 @@ class ConfigPreflightTest {
             owner.getMethod("reloadEverythingVerified", kotlin.coroutines.Continuation::class.java)
         }
         Class.forName("mayorSystem.platform.paper.ConfigBootstrap").getMethod("syncConfigDefaults")
+    }
+
+    @Test
+    fun `a layout file overrides just its menu and empty groups reset legacy swaps`() {
+        file("gui.yml").writeText("layouts:\n  main: [[20, 22]]\n  vote: [[47, 48]]\n")
+        file("layouts").mkdir()
+        val main = file("layouts/main.yml")
+        main.writeText("groups: [[40, 44]]")
+        val prepared = assertIs<ConfigPreflight.Ready>(preflight().prepare())
+        assertEquals(mapOf(40 to 44, 44 to 40), prepared.gui.layouts["main"])
+        assertEquals(48, prepared.gui.layouts["vote"]?.get(47))
+        assertFalse(file("layouts/vote.yml").exists())
+        main.writeText("groups: []")
+        assertTrue(assertIs<ConfigPreflight.Ready>(preflight().prepare()).gui.layouts["main"].isNullOrEmpty())
+        main.delete()
+        assertEquals(22, assertIs<ConfigPreflight.Ready>(preflight().prepare()).gui.layouts["main"]?.get(20))
+    }
+
+    @Test
+    fun `invalid per-menu layouts report the source and keep user content private`() {
+        file("layouts").mkdir()
+        file("layouts/main.yml").writeText("groups: [[20, 22], [22, 24]]")
+        file("layouts/status.yml").writeText("groups: [[36, 44]]")
+        file("layouts/election_archive.yml").writeText("groups: [[0, 45]]")
+        file("layouts/vote.yml").writeText("groups: [private-value")
+        file("layouts/vote_confirm.yml").writeText("group: []")
+        val rejected = assertIs<ConfigPreflight.Invalid>(preflight().prepare())
+        assertEquals(setOf("layouts/main.yml", "layouts/election_archive.yml", "layouts/vote.yml", "layouts/vote_confirm.yml"),
+            rejected.issues.map { it.file }.toSet())
+        assertFalse(rejected.issues.toString().contains("private-value"))
+    }
+
+    @Test
+    fun `startup imports legacy groups once and retries without replacing custom files`() {
+        val legacy = "layouts:\n  main: [[20, 22, 24]]\n  status: [[36, 44]]\n"
+        file("gui.yml").writeText(legacy)
+        val prepared = assertIs<ConfigPreflight.Ready>(preflight().prepare())
+        GuiLayouts.createMissing(directory, prepared.gui.yaml)
+        assertEquals(GuiLayouts.sizes.keys, file("layouts").listFiles()!!.map { it.nameWithoutExtension }.toSet())
+        assertEquals(prepared.gui.layouts, assertIs<ConfigPreflight.Ready>(preflight().prepare()).gui.layouts)
+        file("layouts/main.yml").writeText("groups: [[40, 44]]")
+        file("layouts/vote.yml").delete()
+        GuiLayouts.createMissing(directory, prepared.gui.yaml)
+        assertEquals("groups: [[40, 44]]", file("layouts/main.yml").readText())
+        assertEquals("groups: []", file("layouts/vote.yml").readText().trim())
+        assertEquals(legacy, file("gui.yml").readText())
+    }
+
+    @Test
+    fun `previously ignored out of range archive groups cannot block upgrades`() {
+        val legacy = "layouts:\n  election_archive: [[0, 45]]\n"
+        file("gui.yml").writeText(legacy)
+        val prepared = assertIs<ConfigPreflight.Ready>(preflight().prepare())
+        val warnings = mutableListOf<String>()
+        GuiLayouts.createMissing(directory, prepared.gui.yaml, warnings::add)
+        assertTrue(warnings.single().contains("election_archive"))
+        assertEquals("groups: []", file("layouts/election_archive.yml").readText().trim())
+        assertEquals(legacy, file("gui.yml").readText())
+        assertIs<ConfigPreflight.Ready>(preflight().prepare())
+    }
+
+    @Test
+    fun `an admin file created while staging wins without interrupting startup`() {
+        val folder = Files.createDirectory(directory.resolve("layouts"))
+        val target = folder.resolve("main.yml")
+        val staged = Files.writeString(folder.resolve("pending.tmp"), "groups: []")
+        Files.writeString(target, "groups: [[20, 22]]")
+        GuiLayouts.publish(staged, target)
+        assertEquals("groups: [[20, 22]]", Files.readString(target))
+    }
+
+    @Test
+    fun `unsupported hard links leave the destination absent for a safe retry`() {
+        java.nio.file.FileSystems.newFileSystem(directory.resolve("test.zip"), mapOf("create" to "true")).use { fs ->
+            val target = fs.getPath("/main.yml")
+            assertFalse(GuiLayouts.publish(Files.writeString(fs.getPath("/pending.tmp"), "groups: []"), target))
+            assertFalse(Files.exists(target))
+        }
     }
 
     @Test
@@ -307,7 +393,9 @@ class ConfigPreflightTest {
             assertTrue(file("config.yml").delete())
 
             file("lang").mkdir()
+            file("layouts").mkdir()
             val badFiles = mapOf(
+                "layouts/main.yml" to "groups: [[40, 45]]",
                 "config.yml" to "term:\n  length: PT0S",
                 "messages.yml" to "invalid: [",
                 "gui.yml" to "layouts:\n  vote_confirm: [[0, 27]]",

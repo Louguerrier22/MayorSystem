@@ -17,11 +17,11 @@ Most server-owner setup can be done from in-game menus instead of editing files 
 - Step-down confirm menus
 - Mayor profile menu
 
-The comparison menu shows bios and selected perks without vote totals. Use its page buttons for longer perk lists. Set the labels under `menus.candidate_comparison` and move slots under `layouts.candidate_comparison` in [gui.yml](examples/gui.yml).
+The comparison menu shows bios and selected perks without vote totals. Use its page buttons for longer perk lists. Set the labels under `menus.candidate_comparison` and move slots in `layouts/candidate_comparison.yml`.
 
 During first-round voting, servers with endorsements enabled show endorsement counts and buttons on voting profiles and candidate comparisons. Endorsing someone does not cast a ballot. You can change your endorsement. Click either head for the full profile, or choose **Go to ballot** to vote.
 
-History and the Hall of Fame share `layouts.election_archive`. The comparison picker uses `layouts.candidate_picker`. The status clock counts down while the inventory is open. When the schedule is paused or disabled, the clock shows that state instead.
+History and the Hall of Fame share `layouts/election_archive.yml`. The comparison picker uses `layouts/candidate_picker.yml`. The status clock counts down while the inventory is open. When the schedule is paused or disabled, the clock shows that state instead.
 
 A runoff starts with a fresh ballot. Open Vote again if the round changed while you were choosing a candidate. Removing a finalist frees their current voters to choose again, even when normal vote changes are disabled.
 
@@ -41,16 +41,19 @@ Use **Elections → Preview election result** to see the outcome without ending 
 
 ## Change button positions
 
-Edit the existing `layouts` section at the bottom of [gui.yml](examples/gui.yml). Each inventory has its own entry. Count slots from zero, left to right, nine per row. The main menu has slots 0–44. Status is at 4, Vote at 20, Run for office at 22, My campaign at 24, Staff at 40 and Voting reminders at 44. In Status, the live ranking is at 4, Current mayor at 19, Timeline at 21, Election history at 23, Hall of Fame at 25 and Back at 36. Compare candidates is at 48 in Vote. Check existing layout swaps against these positions when upgrading.
+Open `plugins/MayorSystem/layouts/` and edit the file for the inventory you want to change. For example, use `main.yml` for the home screen, `status.yml` for Status and `vote.yml` for the ballot. Count slots from zero, left to right, nine per row. The main menu has slots 0–44. Status is at 4, Vote at 20, Run for office at 22, My campaign at 24, Staff at 40 and Voting reminders at 44. In Status, the live ranking is at 4, Current mayor at 19, Timeline at 21, Election history at 23, Hall of Fame at 25 and Back at 36. Compare candidates is at 48 in Vote. Check existing layout swaps against these positions when upgrading.
 
-To swap Vote with Apply and swap Staff with the reminder bell, change the `main` entry to match this example.
+To swap Vote with Apply and Staff with the reminder bell, save this in `layouts/main.yml`.
 
 ```yaml
-layouts:
-  main: [[20, 22], [40, 44]]
+groups: [[20, 22], [40, 44]]
 ```
 
-The entire slot moves, including its click action. An empty slot or border pane moves back to the old position. A group such as `[20, 22, 24]` moves 20 to 22, 22 to 24 and 24 to 20. Use each slot only once per menu. Invalid groups or out-of-range slots leave that menu in its original layout and log a warning. Set `main: []` to reset it.
+Each group moves the items and their actions together. For example, `[20, 22, 24]` moves 20 to 22, 22 to 24 and 24 to 20. Use each slot only once per menu. Set `groups: []` to restore the built-in positions.
+
+Run `/mayor admin validate`, then `/mayor admin reload` and reopen the inventory. Invalid groups or out-of-range slots reject the reload and leave the current menus active.
+
+On startup, MayorSystem creates missing files from the corresponding legacy `gui.yml` layout or the built-in positions. An existing file takes priority, even with empty groups. If a file is missing during reload, its legacy entry applies until the next startup recreates the file. If the filesystem cannot create hard links, the server logs a warning and leaves missing files for you to create manually. Older versions only read `gui.yml`, so copy any new groups back to the matching legacy entry before rolling back the layout configuration.
 
 Layouts apply to every page and language. They keep the inventory size, permission checks and available actions. A hidden button stays hidden. Anvil input slots stay fixed. No other menu plugin is required.
 
@@ -70,6 +73,6 @@ menus:
       name: "<yellow>Se présenter</yellow>"
 ```
 
-Each time a player opens a menu, MayorSystem reads their game language. For Canadian French, it looks up each key in `lang/fr_ca.yml`, then `lang/fr.yml`, then the server's `gui.yml`, then the bundled defaults. Missing translations keep all other customizations intact. A list replaces the whole list. Keep placeholders such as `%name%` and `%term%` in translated text. Language files only supply text. Keep layouts in `gui.yml`.
+Each time a player opens a menu, MayorSystem reads their game language. For Canadian French, it looks up each key in `lang/fr_ca.yml`, then `lang/fr.yml`, then the server's `gui.yml`, then the bundled defaults. Missing translations keep all other customizations intact. A list replaces the whole list. Keep placeholders such as `%name%` and `%term%` in translated text. Language files only supply text. Keep button positions in `layouts/`.
 
 Save the files as UTF-8, run `/mayor admin reload` and reopen the menu. MayorSystem reads up to 128 language files of at most 1 MiB each. It skips malformed language files and logs a warning. It never fills in or rewrites those files. Chat messages still use `messages.yml`, and perk names from the catalog still use `config.yml`.

@@ -25,6 +25,15 @@ import org.bukkit.inventory.ItemStack
 
 class MenuPresentationTest {
     @Test
+    fun `broken layout at first load preserves valid menu labels`() = withGuiPlugin { plugin, dir ->
+        File(dir, "layouts").mkdir()
+        File(dir, "layouts/main.yml").writeText("groups: [[0, 45]]")
+        val fresh = GuiTexts(plugin)
+        assertEquals("Custom", fresh.get("menus.main.title"))
+        assertEquals(emptyMap(), fresh.layout("main", 45))
+    }
+
+    @Test
     fun `old server scalar and mixed lore keep their pre-translation behavior`() = withGuiPlugin { plugin, dir ->
         File(dir, "gui.yml").writeText("menus:\n  main:\n    title: 123\n    extra: [one, 2, three]\n")
         plugin.guiTexts.reload()
@@ -59,14 +68,13 @@ class MenuPresentationTest {
                 kotlin.test.assertTrue(config.contains(path), "${file.name} needs $path")
             }
         }
-        assertEquals(config.getConfigurationSection("layouts")!!.getKeys(false).sorted(), ids.sorted())
+        assertEquals(mayorSystem.config.GuiLayouts.sizes.keys.sorted(), ids.sorted())
         for (id in listOf("mayor_profile", "candidate_perks_view")) {
             for (suffix in listOf("unknown_perk.name", "unknown_perk.lore.id", "unknown_perk.lore.reason")) {
                 kotlin.test.assertTrue(config.isString("menus.$id.$suffix"), "$id needs $suffix")
             }
         }
         for (id in ids) {
-            assertEquals(emptyList<Any>(), config.getList("layouts.$id"))
             kotlin.test.assertTrue(config.isString("menus.$id.title"), id)
         }
     }
@@ -161,6 +169,17 @@ class MenuPresentationTest {
                 assertSame(second, menu.buttonAt(11)?.item)
                 assertNull(menu.buttonAt(12))
             }
+            File(dir, "layouts").mkdir()
+            val custom = File(dir, "layouts/main.yml")
+            custom.writeText("groups: [[10, 12]]")
+            render("[]")
+            assertSame(first, items[12])
+            clicked = -1
+            menu.buttonAt(12)!!.onClick(player, ClickType.LEFT)
+            assertEquals(10, clicked)
+            custom.writeText("groups: [[10, 10]]")
+            render("[]")
+            assertSame(first, items[12])
         } finally {
             unmockkStatic(Bukkit::class)
         }
