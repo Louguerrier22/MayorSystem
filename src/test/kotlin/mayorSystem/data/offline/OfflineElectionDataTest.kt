@@ -162,6 +162,21 @@ class OfflineElectionDataTest {
     }
 
     @Test
+    fun `a backup cannot overwrite a linked destination`() {
+        val target = Files.writeString(directory.resolve("existing.db"), "untouched")
+        val output = directory.resolve("backup.sqlite")
+        try {
+            Files.createSymbolicLink(output, target)
+        } catch (failure: java.nio.file.FileSystemException) {
+            org.junit.jupiter.api.Assumptions.assumeTrue(false, failure.reason)
+        }
+        val source = seedSqlite()
+        assertFailsWith<IllegalStateException> { OfflineElectionData.backup(source, output) }
+        assertTrue(Files.isSymbolicLink(output))
+        assertEquals("untouched", Files.readString(target))
+    }
+
+    @Test
     fun `existing files and uninitialized sources are preserved`() {
         val source = seedSqlite()
         val snapshot = directory.resolve("backup.sqlite")

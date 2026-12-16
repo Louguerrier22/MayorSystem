@@ -59,6 +59,7 @@ import org.bukkit.scheduler.BukkitTask
 import java.io.File
 import java.io.IOException
 import java.nio.file.Files
+import java.nio.file.Path
 import java.nio.file.StandardCopyOption.ATOMIC_MOVE
 import java.nio.file.StandardCopyOption.REPLACE_EXISTING
 import java.util.concurrent.atomic.AtomicInteger
@@ -72,6 +73,7 @@ class MayorRuntime(private val plugin: MayorPlugin) {
 
     private val configuration by lazy { ConfigPreflight(plugin.dataFolder, plugin::getResource) }
     private val configurationCheck = Mutex()
+    private var configStaging = ConfigStaging()
     private val externalPerks = ExternalPerkSectionSeeder(plugin, services)
     private val listenerRegistrar = PaperListenerRegistrar(plugin, services, externalPerks)
 
@@ -92,6 +94,7 @@ class MayorRuntime(private val plugin: MayorPlugin) {
     fun isLoading(): Boolean = readyState == ReadyState.LOADING
 
     fun enable() {
+        configStaging = ConfigStaging()
         nexoText.enable()
         services.mainDispatcher = PaperMainDispatcher(plugin)
         services.scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -156,6 +159,11 @@ class MayorRuntime(private val plugin: MayorPlugin) {
     }
 
     fun disable() {
+        try {
+            configStaging.close()
+        } catch (_: IOException) {
+            plugin.logger.warning("Could not delete the staged config.yml on shutdown.")
+        }
         voteReminderTask?.cancel()
         voteReminderTask = null
         nexoText.disable()
@@ -355,27 +363,21 @@ class MayorRuntime(private val plugin: MayorPlugin) {
         if (edit != null) {
             val revision = plugin.configRevision
             val directory = plugin.dataFolder.toPath()
+            val staging = configStaging
             try {
-                val staged = withContext(Dispatchers.IO) {
-                    val file = Files.createTempFile(directory, ".config-", ".tmp")
-                    try {
-                        prepared.config.save(file.toFile())
-                        file
-                    } catch (failure: Exception) {
-                        Files.deleteIfExists(file)
-                        throw failure
-                    }
-                }
-                try {
-                    if (!authorized()) return@inspectConfiguration ActionResult.Rejected("errors.no_permission")
-                    if (revision != plugin.configRevision) return@inspectConfiguration ActionResult.Rejected("admin.validation.changed")
-                    Files.move(staged, directory.resolve("config.yml"), ATOMIC_MOVE, REPLACE_EXISTING)
-                } finally {
-                    Files.deleteIfExists(staged)
-                }
+                val staged = withContext(Dispatchers.IO) { staging.save(directory, prepared.config::save) }
+                if (!authorized()) return@inspectConfiguration ActionResult.Rejected("errors.no_permission")
+                if (revision != plugin.configRevision) return@inspectConfiguration ActionResult.Rejected("admin.validation.changed")
+                Files.move(staged, directory.resolve("config.yml"), ATOMIC_MOVE, REPLACE_EXISTING)
             } catch (_: IOException) {
                 plugin.logger.warning("Could not save the validated config.yml. The edit was not applied.")
                 return@inspectConfiguration ActionResult.Failure()
+            } finally {
+                try {
+                    staging.discard()
+                } catch (_: IOException) {
+                    plugin.logger.warning("Could not delete the staged config.yml.")
+                }
             }
         }
         beforeApply()
@@ -508,5 +510,37 @@ class MayorRuntime(private val plugin: MayorPlugin) {
         bootstrapGen.incrementAndGet()
         bootstrapJob?.cancel()
         bootstrapJob = null
+    }
+}
+
+internal class ConfigStaging {
+    private var closed = false
+    private var pending: Path? = null
+
+    fun save(directory: Path, write: (File) -> Unit): Path {
+        val file = Files.createTempFile(directory, ".config-", ".tmp")
+        try {
+            write(file.toFile())
+            synchronized(this) {
+                if (closed) throw CancellationException("Plugin disabled during config save")
+                pending = file
+            }
+            return file
+        } catch (failure: Throwable) {
+            Files.deleteIfExists(file)
+            throw failure
+        }
+    }
+
+    @Synchronized
+    fun discard() {
+        pending?.let(Files::deleteIfExists)
+        pending = null
+    }
+
+    @Synchronized
+    fun close() {
+        closed = true
+        discard()
     }
 }

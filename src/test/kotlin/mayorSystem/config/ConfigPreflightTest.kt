@@ -1,6 +1,7 @@
 package mayorSystem.config
 
 import java.io.File
+import java.nio.file.Files
 import java.nio.file.Path
 import java.util.logging.Logger
 import io.mockk.every
@@ -8,6 +9,8 @@ import io.mockk.mockk
 import io.mockk.mockkStatic
 import io.mockk.unmockkStatic
 import io.mockk.verify
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -18,6 +21,7 @@ import kotlin.test.assertSame
 import kotlin.test.assertTrue
 import mayorSystem.MayorPlugin
 import mayorSystem.data.MayorStore
+import mayorSystem.platform.paper.ConfigStaging
 import mayorSystem.platform.paper.MayorRuntime
 import mayorSystem.service.ActionResult
 import mayorSystem.util.PaperMainDispatcher
@@ -32,6 +36,23 @@ class ConfigPreflightTest {
     private fun file(name: String): File = directory.resolve(name).toFile()
 
     private fun preflight() = ConfigPreflight(directory.toFile()) { javaClass.getResourceAsStream("/$it") }
+
+    @Test
+    fun `preflight refuses linked settings and ignores linked translations`() {
+        val target = file("external.yml").apply { writeText("enabled: true") }.toPath()
+        val link = directory.resolve("config.yml")
+        try {
+            Files.createSymbolicLink(link, target)
+        } catch (failure: java.nio.file.FileSystemException) {
+            org.junit.jupiter.api.Assumptions.assumeTrue(false, failure.reason)
+        }
+        assertIs<ConfigPreflight.Invalid>(preflight().prepare())
+        Files.delete(link)
+        val lang = Files.createDirectory(directory.resolve("lang"))
+        Files.createSymbolicLink(lang.resolve("fr.yml"), target)
+        assertTrue(assertIs<ConfigPreflight.Ready>(preflight().prepare()).gui.languages.isEmpty())
+        assertEquals("enabled: true", Files.readString(target))
+    }
 
     @Test
     fun `existing plugin reload entry points retain their JVM signatures`() {
@@ -190,6 +211,52 @@ class ConfigPreflightTest {
     }
 
     @Test
+    fun `shutdown discards staged configs before or after the write completes without a scheduler`() {
+        val during = ConfigStaging()
+        kotlin.test.assertFailsWith<kotlinx.coroutines.CancellationException> {
+            during.save(directory) { file ->
+                file.writeText("pending")
+                during.close()
+            }
+        }
+        assertTrue(directory.toFile().listFiles().orEmpty().isEmpty())
+        val after = ConfigStaging()
+        val staged = after.save(directory) { it.writeText("pending") }
+        assertTrue(Files.exists(staged))
+        after.close()
+        assertFalse(Files.exists(staged))
+    }
+
+    @Test
+    fun `cancellation between staging and publication cleans up and releases the reload lock`() = runBlocking {
+        val plugin = mockk<MayorPlugin>()
+        every { plugin.dataFolder } returns directory.toFile()
+        every { plugin.getResource(any()) } answers { javaClass.getResourceAsStream("/${firstArg<String>()}") }
+        every { plugin.configRevision } returns 0
+        val original = "term:\n  length: P7D\n"
+        val config = file("config.yml").apply { writeText(original) }
+        fun staged() = directory.toFile().listFiles().orEmpty().any { it.name.startsWith(".config-") }
+        val caller = Thread.currentThread()
+        val eventLoop = coroutineContext[kotlin.coroutines.ContinuationInterceptor] as CoroutineDispatcher
+        val main = io.mockk.spyk(PaperMainDispatcher(plugin))
+        every { main.isDispatchNeeded(any()) } answers { Thread.currentThread() != caller }
+        every { main.dispatch(any(), any()) } answers {
+            val context = firstArg<kotlin.coroutines.CoroutineContext>()
+            if (staged()) context[kotlinx.coroutines.Job]!!.cancel()
+            eventLoop.dispatch(context, secondArg())
+        }
+        val runtime = MayorRuntime(plugin)
+        runtime.services.mainDispatcher = main
+        val edit = launch { runtime.reloadEverythingVerified("term.length" to "P5D") }
+        edit.join()
+        assertTrue(edit.isCancelled)
+        assertEquals(original, config.readText())
+        assertFalse(staged())
+        assertIs<ActionResult.Success>(runtime.validateConfiguration { true })
+        Unit
+    }
+
+    @Test
     fun `rejected full reload leaves each live authority installed`() = runBlocking {
         val plugin = mockk<MayorPlugin>()
         val caller = Thread.currentThread()
@@ -222,6 +289,12 @@ class ConfigPreflightTest {
             var authorizationChecks = 0
             val revoked = runtime.validateConfiguration { ++authorizationChecks == 1 }
             assertEquals("errors.no_permission", assertIs<ActionResult.Rejected>(revoked).key)
+
+            var stageChecks = 0
+            val revokedEdit = runtime.reloadEverythingVerified("term.length" to "P5D", authorized = { ++stageChecks < 3 })
+            assertEquals("errors.no_permission", assertIs<ActionResult.Rejected>(revokedEdit).key)
+            assertFalse(file("config.yml").exists())
+            assertTrue(directory.toFile().listFiles().orEmpty().none { it.name.startsWith(".config-") })
 
             var checks = 0
             val blocked = runtime.reloadEverythingVerified("term.length" to "P5D", authorized = {
