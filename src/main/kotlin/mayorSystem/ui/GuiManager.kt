@@ -63,6 +63,7 @@ class GuiManager(private val plugin: MayorPlugin) : Listener {
     ) : OpenView(viewer, permFingerprint, permFingerprintScope)
 
     private val open = WeakHashMap<Inventory, OpenMenu>()
+    private val bedrock = BedrockMenus(plugin, ::canOpenMenus, { permissionFingerprint(it, PermFingerprintScope.PUBLIC) })
 
     private class OpenAnvilPrompt(
         viewer: UUID,
@@ -122,6 +123,10 @@ class GuiManager(private val plugin: MayorPlugin) : Listener {
             denyNoPermission(player, close = false)
             return
         }
+        bedrock.clear(player.uniqueId)
+        if (plugin.config.getBoolean("bedrock.forms.enabled", false) &&
+            mayorSystem.platform.paper.BedrockPlayerDetector.isBedrock(player) && bedrock.open(player, menu)
+        ) return
         menu.open(player)
     }
 
@@ -326,6 +331,7 @@ class GuiManager(private val plugin: MayorPlugin) : Listener {
     @EventHandler
     fun onQuit(e: PlayerQuitEvent) {
         val viewer = e.player.uniqueId
+        bedrock.clear(viewer)
         clearApplyFlowState(viewer)
         clearForceElectState(viewer)
     }

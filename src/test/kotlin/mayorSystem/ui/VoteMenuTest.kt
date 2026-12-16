@@ -32,6 +32,13 @@ import org.bukkit.inventory.meta.ItemMeta
 class VoteMenuTest {
     @Test
     fun `perk matches and search agree with the title and page navigation`() = withVoteMenu {
+        val forms = BedrockMenus(plugin, { true }, { "unchanged" }, mayorSystem.platform.paper.BedrockForms { _, _, _, _, _ ->
+            error("Inventory navigation opened a native form")
+        })
+        every { plugin.gui.open(player, menu) } answers {
+            kotlin.test.assertFalse(forms.open(player, menu))
+            open()
+        }
         menu.updatePerkSort(setOf("speed", "luck"), strict = false)
         open()
         assertPage(1, 2, listOf("Visitor") + (0..26).map(::candidateName))

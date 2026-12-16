@@ -15,6 +15,14 @@ If an optional plugin is missing, MayorSystem uses disabled/no-op behavior for t
 - Used for display reward tag mode.
 - MayorSystem grants the configured DeluxeTags permission through LuckPerms.
 
+## Bedrock forms
+
+Set `bedrock.forms.enabled` to `true` and reload to show Floodgate players a native home screen, paged ballot and vote confirmation. The confirmation includes the candidate bio and selected perks. Use **Open full menu** to switch to the inventory view for search, filters, applications and staff tools. Translations use the same GUI language files, including `menus.bedrock.inventory`.
+
+Use Floodgate 2.2.5-SNAPSHOT build 130 or newer on the backend and every proxy that routes forms. Older builds have a [response attribution issue](https://github.com/GeyserMC/Floodgate/security/advisories/GHSA-2772-8856-478c). MayorSystem checks the local plugin version. Verify the proxy build separately before enabling forms.
+
+The default is off. Java players and servers without a compatible Floodgate forms API keep the inventory interface. A response expires after two minutes or when the player opens another MayorSystem menu, reconnects, changes permissions or the settings reload. Reopen the menu to continue.
+
 ## PlaceholderAPI
 - Used in messages, broadcasts, and the MayorSystem placeholder expansion.
 - See [placeholders](placeholders.md).

@@ -28,8 +28,6 @@ class VoteFeedbackTest {
         every { player.uniqueId } returns voter
         every { player.name } returns "Voter"
         every { player.hasPermission(Perms.VOTE) } returns true
-        val confirm = VoteConfirmMenu::class.java.getDeclaredMethod("confirmVote", Player::class.java)
-        confirm.isAccessible = true
         mockkStatic(Bukkit::class)
         try {
             every { Bukkit.isPrimaryThread() } returns true
@@ -53,7 +51,7 @@ class VoteFeedbackTest {
                 every { store.votedFor(2, voter) } returns previous
                 runBlocking {
                     every { plugin.scope } returns this@runBlocking
-                    confirm.invoke(VoteConfirmMenu(plugin, 2, candidate), player)
+                    VoteConfirmMenu(plugin, 2, candidate).confirmVote(player)
                 }
                 val writes = if (previous == candidate) 0 else 1
                 verify(exactly = writes) { store.vote(2, voter, candidate) }

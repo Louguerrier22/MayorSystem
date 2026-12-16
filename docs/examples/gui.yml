@@ -1,4 +1,6 @@
 menus:
+  bedrock:
+    inventory: Open full menu
   main:
     title: <gradient:#00c6ff:#0072ff>🏛 %title_name%</gradient> <gray>Menu</gray>
     header:

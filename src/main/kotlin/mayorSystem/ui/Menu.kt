@@ -51,6 +51,7 @@ abstract class Menu @JvmOverloads constructor(protected val plugin: MayorPlugin,
     private var buttons = mutableMapOf<Int, Button>()
     private var visibleButtons: Map<Int, Button> = emptyMap()
     private var currentViewer: UUID? = null
+    internal val renderedAsInventory: Boolean get() = currentViewer != null
     private var locale: Locale = Locale.ROOT
 
     private val clickSoundOverride = ThreadLocal<UiClickSound?>()

@@ -16,8 +16,8 @@ import kotlinx.coroutines.withContext
 
 class VoteConfirmMenu(
     plugin: MayorPlugin,
-    private val term: Int,
-    private val candidate: UUID
+    internal val term: Int,
+    internal val candidate: UUID
 ) : Menu(plugin, "vote_confirm") {
 
     override val title: Component get() = gc("menus.vote_confirm.title")
@@ -94,7 +94,7 @@ class VoteConfirmMenu(
         inv.confirmButton(15, confirm) { p, _ -> confirmVote(p) }
     }
 
-    private fun confirmVote(player: Player) {
+    internal fun confirmVote(player: Player) {
         plugin.scope.launch(plugin.mainDispatcher) {
             val completed = plugin.actionCoordinator.trySerialized("vote:${player.uniqueId}:$term") {
                 if (!player.hasPermission(Perms.VOTE)) {

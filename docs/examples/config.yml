@@ -106,6 +106,10 @@ apply:
   playtime_minutes: 600
   cost: 1000
 
+bedrock:
+  forms:
+    enabled: false
+
 election:
   # If true, players can change their vote any time before voting closes.
   allow_vote_change: true
