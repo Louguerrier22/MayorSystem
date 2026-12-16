@@ -4,6 +4,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.withContext
+import mayorSystem.MayorPlugin
+import mayorSystem.config.SystemGateOption
 import mayorSystem.data.StoreUnavailable
 import mayorSystem.data.store.PastElection
 import mayorSystem.platform.paper.command.CommandContext
@@ -17,11 +19,8 @@ import java.util.UUID
 
 internal class ElectionHistoryCommands(private val ctx: CommandContext) {
     private val plugin = ctx.plugin
-    private val readSlot = Semaphore(1)
 
     private data class Line(val key: String, val values: Map<String, String> = emptyMap())
-
-    private data class HallEntry(val winner: PastElection.Winner, val latestTerm: Int, val wins: Int)
 
     fun register() {
         registerView("history", ::historyPage)
@@ -37,46 +36,13 @@ internal class ElectionHistoryCommands(private val ctx: CommandContext) {
                     ctx.withPlayer(command.sender().source()) { player ->
                         if (!ctx.checkPublicAccess(player)) return@withPlayer
                         if (ctx.checkCooldown(player, "electionHistory", Duration.ofSeconds(2))) return@withPlayer
-                        readHistory(player, command.getOrDefault("page", 1), buildPage)
+                        val page = command.getOrDefault("page", 1)
+                        readElectionHistory(plugin, player, build = { buildPage(page, it) }) { lines ->
+                            lines.forEach { line -> ctx.msg(player, line.key, line.values) }
+                        }
                     }
                 }
         )
-    }
-
-    private fun readHistory(player: Player, page: Int, buildPage: (Int, List<PastElection>) -> List<Line>) {
-        plugin.scope.launch(plugin.mainDispatcher) {
-            if (!player.isOnline || !player.hasPermission(Perms.USE) || !ctx.checkPublicAccess(player)) return@launch
-            if (!readSlot.tryAcquire()) {
-                ctx.msg(player, "election_history.retry")
-                return@launch
-            }
-            try {
-                val store = plugin.store
-                val settings = plugin.settings
-                val currentTerm = plugin.termService.previewTimeline(Instant.now(), store.highestWinnerTermOrNull()).first
-                val vacancy = plugin.config.getConfigurationSection("admin.election_terminal_vacant")
-                val vacantTerms = vacancy?.getKeys(false).orEmpty().mapNotNull { key ->
-                    key.toIntOrNull()?.takeIf { vacancy?.getBoolean(key) == true }
-                }.toSet()
-
-                val lines = withContext(Dispatchers.Default) {
-                    buildPage(page, store.pastElections(currentTerm, vacantTerms))
-                }
-
-                if (!player.isOnline || !player.hasPermission(Perms.USE) || !ctx.checkPublicAccess(player)) return@launch
-                if (plugin.store !== store || plugin.settings !== settings ||
-                    plugin.termService.previewTimeline(Instant.now(), store.highestWinnerTermOrNull()).first != currentTerm
-                ) {
-                    ctx.msg(player, "election_history.retry")
-                    return@launch
-                }
-                lines.forEach { line -> ctx.msg(player, line.key, line.values) }
-            } catch (_: StoreUnavailable) {
-                if (player.isOnline) ctx.msg(player, "election_history.retry")
-            } finally {
-                readSlot.release()
-            }
-        }
     }
 
     private fun historyPage(page: Int, records: List<PastElection>): List<Line> =
@@ -95,14 +61,7 @@ internal class ElectionHistoryCommands(private val ctx: CommandContext) {
         }
 
     private fun hallPage(page: Int, records: List<PastElection>): List<Line> {
-        val byWinner = mutableMapOf<UUID, HallEntry>()
-        for (record in records) {
-            val winner = record.winner ?: continue
-            byWinner.compute(winner.id) { _, prior ->
-                prior?.copy(wins = prior.wins + 1) ?: HallEntry(winner, record.term, 1)
-            }
-        }
-        val leaders = byWinner.values.sortedWith(compareByDescending(HallEntry::wins).thenByDescending(HallEntry::latestTerm))
+        val leaders = electionHallLeaders(records)
         return reportPage(page, leaders, "election_hall") { index, entry ->
             val key = if (entry.winner.name.isNullOrBlank()) "unnamed" else "row"
             Line("election_hall.$key", mapOf(
@@ -136,5 +95,75 @@ internal class ElectionHistoryCommands(private val ctx: CommandContext) {
 
     private companion object {
         const val PAGE_SIZE = 6
+    }
+}
+
+internal data class ElectionHallEntry(val winner: PastElection.Winner, val latestTerm: Int, val wins: Int)
+
+internal fun electionHallLeaders(records: List<PastElection>): List<ElectionHallEntry> {
+    val byWinner = mutableMapOf<UUID, ElectionHallEntry>()
+    for (record in records) {
+        val winner = record.winner ?: continue
+        byWinner.compute(winner.id) { _, prior ->
+            prior?.copy(wins = prior.wins + 1) ?: ElectionHallEntry(winner, record.term, 1)
+        }
+    }
+    return byWinner.values.sortedWith(
+        compareByDescending(ElectionHallEntry::wins).thenByDescending(ElectionHallEntry::latestTerm)
+    )
+}
+
+private val historyReadSlot = Semaphore(1)
+
+internal fun <T> readElectionHistory(
+    plugin: MayorPlugin,
+    player: Player,
+    isRelevant: () -> Boolean = { true },
+    build: (List<PastElection>) -> T,
+    display: (T) -> Unit
+) = plugin.scope.launch(plugin.mainDispatcher) {
+    fun canDisplay(): Boolean {
+        if (!player.isOnline || !isRelevant() || !player.hasPermission(Perms.USE)) return false
+        val denial = when {
+            !plugin.isReady() -> "public.loading"
+            Perms.isAdmin(player) -> null
+            plugin.settings.isDisabled(SystemGateOption.ACTIONS) -> "public.disabled"
+            !plugin.settings.publicEnabled -> "public.closed"
+            else -> null
+        }
+        if (denial != null) plugin.messages.msg(player, denial)
+        return denial == null
+    }
+
+    if (!canDisplay()) return@launch
+    if (!historyReadSlot.tryAcquire()) {
+        plugin.messages.msg(player, "election_history.retry")
+        return@launch
+    }
+    try {
+        val store = plugin.store
+        val settings = plugin.settings
+        val currentTerm = plugin.termService.previewTimeline(Instant.now(), store.highestWinnerTermOrNull()).first
+        val vacancy = plugin.config.getConfigurationSection("admin.election_terminal_vacant")
+        val vacantTerms = vacancy?.getKeys(false).orEmpty().mapNotNull { key ->
+            key.toIntOrNull()?.takeIf { vacancy?.getBoolean(key) == true }
+        }.toSet()
+
+        val result = withContext(Dispatchers.Default) {
+            build(store.pastElections(currentTerm, vacantTerms))
+        }
+
+        if (!canDisplay()) return@launch
+        if (plugin.store !== store || plugin.settings !== settings ||
+            plugin.termService.previewTimeline(Instant.now(), store.highestWinnerTermOrNull()).first != currentTerm
+        ) {
+            plugin.messages.msg(player, "election_history.retry")
+            return@launch
+        }
+        display(result)
+    } catch (_: StoreUnavailable) {
+        if (canDisplay()) plugin.messages.msg(player, "election_history.retry")
+    } finally {
+        historyReadSlot.release()
     }
 }

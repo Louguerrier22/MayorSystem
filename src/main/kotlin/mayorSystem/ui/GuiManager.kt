@@ -63,6 +63,9 @@ class GuiManager(private val plugin: MayorPlugin) : Listener {
     ) : OpenView(viewer, permFingerprint, permFingerprintScope)
 
     private val open = WeakHashMap<Inventory, OpenMenu>()
+    private val viewTokens = mutableMapOf<UUID, Any>()
+
+    internal fun viewToken(player: Player): Any? = viewTokens[player.uniqueId]
     private val bedrock = BedrockMenus(plugin, ::canOpenMenus, { permissionFingerprint(it, PermFingerprintScope.PUBLIC) })
 
     private class OpenAnvilPrompt(
@@ -123,6 +126,7 @@ class GuiManager(private val plugin: MayorPlugin) : Listener {
             denyNoPermission(player, close = false)
             return
         }
+        viewTokens[player.uniqueId] = Any()
         bedrock.clear(player.uniqueId)
         if (plugin.config.getBoolean("bedrock.forms.enabled", false) &&
             mayorSystem.platform.paper.BedrockPlayerDetector.isBedrock(player) && bedrock.open(player, menu)
@@ -139,6 +143,7 @@ class GuiManager(private val plugin: MayorPlugin) : Listener {
      */
     fun openAnvilPrompt(player: Player, title: net.kyori.adventure.text.Component, initialText: String, onResult: (Player, String?) -> Unit) {
         if (!canOpenMenus(player)) return
+        viewTokens[player.uniqueId] = Any()
         val view = MenuType.ANVIL.builder()
             .title(title)
             .checkReachable(false)
@@ -174,7 +179,7 @@ class GuiManager(private val plugin: MayorPlugin) : Listener {
         )
     }
 
-    private fun canOpenMenus(player: Player): Boolean {
+    internal fun canOpenMenus(player: Player): Boolean {
         if (!plugin.isReady()) {
             plugin.messages.msg(player, "public.loading")
             return false
@@ -331,6 +336,7 @@ class GuiManager(private val plugin: MayorPlugin) : Listener {
     @EventHandler
     fun onQuit(e: PlayerQuitEvent) {
         val viewer = e.player.uniqueId
+        viewTokens.remove(viewer)
         bedrock.clear(viewer)
         clearApplyFlowState(viewer)
         clearForceElectState(viewer)

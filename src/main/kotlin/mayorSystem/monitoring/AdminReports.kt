@@ -1,5 +1,6 @@
 package mayorSystem.monitoring
 
+import mayorSystem.MayorPlugin
 import mayorSystem.data.StoreUnavailable
 import mayorSystem.platform.paper.command.CommandContext
 import mayorSystem.security.Perms
@@ -7,11 +8,11 @@ import mayorSystem.service.ActionResult
 import org.incendo.cloud.permission.Permission
 
 internal class AdminReports(private val ctx: CommandContext) {
-    private val plugin = ctx.plugin
+    private val reports = ElectionReports(ctx.plugin)
 
     fun register() {
-        report("simulate", Perms.ADMIN_ELECTION_ELECT, ::simulate)
-        report("performance", Perms.ADMIN_HEALTH_VIEW, ::performance)
+        report("simulate", Perms.ADMIN_ELECTION_ELECT, reports::simulate)
+        report("performance", Perms.ADMIN_HEALTH_VIEW, reports::performance)
     }
 
     private fun report(name: String, permission: String, read: suspend () -> ActionResult) {
@@ -27,8 +28,10 @@ internal class AdminReports(private val ctx: CommandContext) {
             }
         )
     }
+}
 
-    private suspend fun simulate(): ActionResult {
+internal class ElectionReports(private val plugin: MayorPlugin) {
+    suspend fun simulate(): ActionResult {
         val unavailable = ActionResult.Rejected("public.loading")
         if (!plugin.isReady()) return unavailable
         val preview = try {
@@ -48,7 +51,7 @@ internal class AdminReports(private val ctx: CommandContext) {
         return ActionResult.Success("admin.reports.$key", placeholders + ("term" to (preview.term + 1).toString()))
     }
 
-    private suspend fun performance(): ActionResult {
+    fun performance(): ActionResult {
         if (!plugin.hasStore()) return ActionResult.Rejected("public.loading")
         val store = plugin.store
         val stats = store.writeStats()

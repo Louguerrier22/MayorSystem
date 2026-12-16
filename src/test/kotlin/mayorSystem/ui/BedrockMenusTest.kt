@@ -9,6 +9,7 @@ import mayorSystem.data.CandidateEntry
 import mayorSystem.data.CandidateStatus
 import mayorSystem.platform.paper.BedrockForms
 import mayorSystem.security.Perms
+import mayorSystem.ui.menus.MainMenu
 import mayorSystem.ui.menus.VoteConfirmMenu
 import mayorSystem.ui.menus.VoteMenu
 import org.bukkit.entity.Player
@@ -48,6 +49,23 @@ class BedrockMenusTest {
         every { plugin.voteAccess.currentElectionTerm(any()) } returns 4
         every { plugin.voteAccess.roundCandidates(4) } returns entries.reversed()
         every { plugin.settings } returns mockk<Settings>(relaxed = true)
+    }
+
+    @Test
+    fun `home offers read-only discovery without granting ballot or reminder opt-in`() {
+        every { plugin.termService.computeCached(any()) } returns (-1 to 0)
+        every { plugin.termService.electionTimeLeft(any(), any(), any()) } returns null
+        every { player.hasPermission(Perms.USE) } returns true
+        every { player.hasPermission(Perms.VOTE) } returns false
+        assertTrue(forms.open(player, MainMenu(plugin)))
+        assertTrue(labels.containsAll(listOf("menus.main.history.name", "menus.main.hall.name", "menus.main.compare.name")))
+        assertFalse(labels.contains("menus.main.vote.name"))
+        assertFalse(labels.contains("menus.main.reminders_off.name"))
+        every { plugin.voteReminders.isEnabled(player) } returns true
+        assertTrue(forms.open(player, MainMenu(plugin)))
+        reply(labels.indexOf("menus.main.reminders_on.name"))
+        val reminders = plugin.voteReminders
+        verify(exactly = 1) { reminders.toggle(player, true) }
     }
 
     private fun reply(index: Int) {

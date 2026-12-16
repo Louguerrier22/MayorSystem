@@ -39,6 +39,7 @@ import org.bukkit.plugin.java.JavaPlugin
 
 class MayorPlugin : JavaPlugin() {
 
+    internal val actionCooldowns = mayorSystem.platform.paper.command.ActionCooldowns(this)
     private lateinit var runtime: MayorRuntime
     @Volatile private var loadedConfig: FileConfiguration? = null
     internal var configRevision: Long = 0

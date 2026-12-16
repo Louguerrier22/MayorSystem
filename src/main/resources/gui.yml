@@ -2,9 +2,43 @@ menus:
   bedrock:
     inventory: Open full menu
   main:
+    clock:
+      opens: <gray>Voting opens in <aqua>%time%</aqua></gray>
+      closes: <gray>Voting closes in <gold>%time%</gold></gray>
+      disabled: <gray>Automatic scheduling is off</gray>
+      paused: <yellow>Election schedule paused</yellow>
+      manual: <gray>Check the timeline for schedule changes.</gray>
+    history:
+      name: <aqua>Election history</aqua>
+      lore:
+        - <gray>Browse past terms, winners and turnout.</gray>
+        - <yellow>Click to view results</yellow>
+    hall:
+      name: <gold>Hall of Fame</gold>
+      lore:
+        - <gray>Who has won the most elections?</gray>
+        - <yellow>Click to see the podium</yellow>
+    compare:
+      name: <aqua>Compare candidates</aqua>
+      lore:
+        - <gray>Pick two candidates to see their</gray>
+        - <gray>bios and perks side by side.</gray>
+        - <yellow>Click to choose candidates</yellow>
+    reminders_on:
+      name: <gold>Voting reminders <green>• On</green></gold>
+      lore:
+        - <gray>One private reminder in the last 24h</gray>
+        - <gray>if you’re online and still need to vote.</gray>
+        - <yellow>Click to turn off</yellow>
+    reminders_off:
+      name: <gold>Voting reminders <gray>• Off</gray></gold>
+      lore:
+        - <gray>Get one reminder in the last 24h</gray>
+        - <gray>if you’re online and still need to vote.</gray>
+        - <yellow>Click to turn on</yellow>
     title: <gradient:#00c6ff:#0072ff>🏛 %title_name%</gradient> <gray>Menu</gray>
     header:
-      name: <gold>🏛 %title_name% System</gold>
+      name: <gold>🏛 %title_name% · Election status</gold>
       lore:
         click_view: <gray>Click to view:</gray> <white>Status & Timeline</white>
         current_term_active: <gray>Current term:</gray> <white>#%term%</white>
@@ -18,12 +52,12 @@ menus:
       lore:
         closed: <red>Voting is CLOSED</red>
         open: <green>Voting is OPEN</green>
-        pick: <gray>Pick a candidate.</gray>
+        pick: <gray>View profiles before you confirm.</gray>
     apply:
-      name: <yellow>📜 Apply</yellow>
-      lore: <gray>Run for the next term.</gray>
+      name: <yellow>📜 Run for office</yellow>
+      lore: <gray>Choose perks and submit your application.</gray>
     candidate:
-      name: <gradient:#ff512f:#dd2476>👑 Candidate</gradient>
+      name: <gradient:#ff512f:#dd2476>👑 My campaign</gradient>
       lore:
         apply_hint: <gray>Open to apply and manage perks.</gray>
         ask_admin: <gray>Ask an admin for access.</gray>
@@ -33,7 +67,7 @@ menus:
         term: '<dark_gray>Term #%term%</dark_gray>'
     staff:
       name: <red>🛡 Staff Panel</red>
-      lore: <gray>Staff tools.</gray>
+      lore: <gray>Manage elections, perks and settings.</gray>
   status:
     title: <gradient:#00c6ff:#0072ff>✨ %title_name% Status</gradient>
     timeline:
@@ -235,6 +269,15 @@ menus:
         range: <gray>Allowed range:</gray> <white>%min%</white> <gray>to</gray> <white>%max%</white>
       prompt_title: <gold>Set fake votes</gold>
   vote:
+    empty:
+      filtered:
+        name: <yellow>No matching candidates</yellow>
+        lore:
+          - <gray>Clear your search or change perk filters.</gray>
+      roster:
+        name: <gold>No candidates yet</gold>
+        lore:
+          - <gray>Check back after players apply.</gray>
     title: <gradient:#a1ffce:#faffd1>🗳 Vote</gradient>
     title_page: <gradient:#a1ffce:#faffd1>Vote</gradient> <gray>(Page %page%/%total_pages%)</gray>
     header:
@@ -668,7 +711,60 @@ menus:
       name: <red>Section unavailable</red>
       lore: <gray>%reason%</gray>
       default_reason: Section unavailable.
+  election_archive:
+    previous: "<yellow>Previous Page</yellow>"
+    next: "<yellow>Next Page</yellow>"
+    title: "<gold>Election History</gold>"
+    title_page: "<gold>Election History</gold> <gray>(%page%/%total_pages% pages)</gray>"
+    winner: "<gold>Term %term%</gold> <gray>•</gray> <white>%name%</white>"
+    unnamed: "<gold>Term %term%</gold> <gray>•</gray> <white>Unknown Mayor</white>"
+    vacant: "<gold>Term %term%</gold> <gray>• Vacant</gray>"
+    stats:
+      - "<gray>Candidates</gray> <white>%candidates%</white>"
+      - "<gray>Ballots cast</gray> <white>%ballots%</white>"
+    empty:
+      name: "<yellow>No past elections</yellow>"
+      lore: ["<gray>Come back after the first term ends.</gray>"]
+  election_hall:
+    title: "<gold>Hall of Fame</gold>"
+    title_page: "<gold>Hall of Fame</gold> <gray>(%page%/%total_pages% pages)</gray>"
+    winner: "<gold>#%rank%</gold> <white>%name%</white>"
+    unnamed: "<gold>#%rank%</gold> <white>Unknown Mayor</white>"
+    stats:
+      - "<gray>Elections won</gray> <white>%wins%</white>"
+      - "<gray>Latest win</gray> <white>Term %term%</white>"
+    podium:
+      gold: "<gold>First Place</gold>"
+      silver: "<white>Second Place</white>"
+      bronze: "<#cd7f32>Third Place</#cd7f32>"
+    empty:
+      name: "<yellow>No past winners</yellow>"
+      lore: ["<gray>Winners appear after their term ends.</gray>"]
+  candidate_picker:
+    title: "Compare Candidates"
+    title_page: "Compare Candidates (%page%/%pages% pages)"
+    open:
+      name: "<aqua>Compare Candidates</aqua>"
+      lore: "<gray>View two candidates side by side.</gray>"
+    choose_first: "<yellow>Choose the first candidate</yellow>"
+    choose_second: "<yellow>Compare with <white>%name%</white></yellow>"
+    select: "<gray>Click to select this candidate.</gray>"
+    reset: "<yellow>Choose a different first candidate</yellow>"
+    empty:
+      closed: "<yellow>Voting is closed. Check the timeline.</yellow>"
+      none: "<yellow>No candidates yet. Check back soon.</yellow>"
+      need_two: "<yellow>A second candidate is needed to compare.</yellow>"
+      selection_changed: "<yellow>Your first candidate is no longer eligible. Choose again.</yellow>"
   candidate_comparison:
+    profile: <yellow>Click to view the full profile</yellow>
+    vote:
+      name: <aqua>Go to ballot</aqua>
+      lore:
+        - <gray>Choose a candidate and confirm your vote.</gray>
+    endorsements:
+      count: "<gray>Endorsements: <white>%count%</white></gray>"
+      name: "<aqua>Endorse %name%</aqua>"
+      lore: "<gray>Show support. Your vote stays separate.</gray>"
     title: "Compare Candidates"
     title_page: "Compare Candidates (%page%/%pages% pages)"
     perks: "<gray>Selected perks: <white>%count%</white></gray>"
@@ -1058,6 +1154,12 @@ menus:
     go_back_without_removing: "<gray>Go back without removing.</gray>"
     remove_this_candidate: "<gray>Remove this candidate.</gray>"
   admin_election:
+    simulate:
+      name: <aqua>Preview election result</aqua>
+      lore:
+        - <gray>See what would happen if voting ended now.</gray>
+        - <gray>No votes or rewards will change.</gray>
+        - <yellow>Click to preview in chat</yellow>
     title: "<gradient:#ff512f:#f09819>Admin Elections</gradient>"
     election_timeline: "<gold>Election Timeline</gold>"
     not_started: "Not started"
@@ -1265,6 +1367,11 @@ menus:
     tie_policy: "<yellow>Tie policy:</yellow> <white>%value%</white>"
     back: "<gray><- Back</gray>"
   admin_debug:
+    validate:
+      name: <green>Validate configuration</green>
+      lore:
+        - <gray>Check files without applying changes.</gray>
+        - <yellow>Click for a chat report</yellow>
     title: "<gradient:#00c6ff:#0072ff>Maintenance</gradient>"
     no_permission: "<red>No permission</red>"
     you_do_not_have_access_to_maintenance: "<gray>You do not have access to maintenance tools.</gray>"
@@ -1371,6 +1478,17 @@ menus:
     prints_full_report_to_console: "<gray>Prints full report to console.</gray>"
     refresh: "<gray>Refresh</gray>"
   admin_monitoring:
+    doctor:
+      name: <aqua>Check player eligibility</aqua>
+      lore:
+        - <gray>Check votes, applications and rewards.</gray>
+        - <yellow>Click to enter an online player’s name</yellow>
+    player_prompt: <gold>Online player name</gold>
+    performance:
+      name: <aqua>Storage performance</aqua>
+      lore:
+        - <gray>See pending writes, retries and failures.</gray>
+        - <yellow>Click for a chat report</yellow>
     title: "<gradient:#00c6ff:#0072ff>Monitoring</gradient>"
     no_permission: "<red>No permission</red>"
     you_do_not_have_access_to_monitoring: "<gray>You do not have access to monitoring tools.</gray>"
@@ -1618,6 +1736,8 @@ layouts:
   admin_settings_term: []
   candidate: []
   candidate_comparison: []
+  election_archive: []
+  candidate_picker: []
   candidate_perks_view: []
   mayor_profile: []
   status: []

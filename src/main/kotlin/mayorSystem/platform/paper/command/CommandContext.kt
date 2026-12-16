@@ -28,16 +28,11 @@ class CommandContext(
     val plugin: MayorPlugin,
     val cm: PaperCommandManager<Source>
 ) {
-    private val cooldowns = ConcurrentHashMap<String, ConcurrentHashMap<UUID, Long>>()
-
     init {
         plugin.server.pluginManager.registerEvents(object : Listener {
             @EventHandler
             fun onQuit(e: PlayerQuitEvent) {
-                val id = e.player.uniqueId
-                for (bucket in cooldowns.values) {
-                    bucket.remove(id)
-                }
+                plugin.actionCooldowns.clear(e.player.uniqueId)
             }
         }, plugin)
     }
@@ -271,30 +266,8 @@ class CommandContext(
         return out
     }
 
-    fun checkCooldown(player: Player, key: String, duration: Duration): Boolean {
-        val now = System.currentTimeMillis()
-        val durationMs = duration.toMillis()
-        val bucket = cooldowns.computeIfAbsent(key) { ConcurrentHashMap() }
-        var remainingMs = 0L
-
-        bucket.compute(player.uniqueId) { _, last ->
-            if (last != null) {
-                val remaining = durationMs - (now - last)
-                if (remaining > 0) {
-                    remainingMs = remaining
-                    return@compute last
-                }
-            }
-            now
-        }
-
-        if (remainingMs > 0) {
-            val seconds = (remainingMs / 1000.0).coerceAtLeast(0.1)
-            msg(player, "cooldown.wait", mapOf("seconds" to String.format(java.util.Locale.US, "%.1f", seconds)))
-            return true
-        }
-        return false
-    }
+    fun checkCooldown(player: Player, key: String, duration: Duration): Boolean =
+        plugin.actionCooldowns.checkCooldown(player, key, duration)
 
     fun rootCommandBuilder(): Command.Builder<Source> {
         val alias = dynamicRootAlias()
@@ -316,3 +289,35 @@ class CommandContext(
     }
 }
 
+internal class ActionCooldowns(private val plugin: MayorPlugin) {
+    private val cooldowns = ConcurrentHashMap<String, ConcurrentHashMap<UUID, Long>>()
+
+    fun clear(id: UUID) = cooldowns.values.forEach { it.remove(id) }
+
+    fun endorsement(player: Player) = checkCooldown(player, "endorsements", Duration.ofSeconds(2))
+
+    fun checkCooldown(player: Player, key: String, duration: Duration): Boolean {
+        val now = System.currentTimeMillis()
+        val durationMs = duration.toMillis()
+        val bucket = cooldowns.computeIfAbsent(key) { ConcurrentHashMap() }
+        var remainingMs = 0L
+
+        bucket.compute(player.uniqueId) { _, last ->
+            if (last != null) {
+                val remaining = durationMs - (now - last)
+                if (remaining > 0) {
+                    remainingMs = remaining
+                    return@compute last
+                }
+            }
+            now
+        }
+
+        if (remainingMs > 0) {
+            val seconds = (remainingMs / 1000.0).coerceAtLeast(0.1)
+            plugin.messages.msg(player, "cooldown.wait", mapOf("seconds" to String.format(java.util.Locale.US, "%.1f", seconds)))
+            return true
+        }
+        return false
+    }
+}

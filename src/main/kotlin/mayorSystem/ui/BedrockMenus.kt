@@ -8,6 +8,8 @@ import mayorSystem.platform.paper.BedrockForms
 import mayorSystem.platform.paper.FloodgateForms
 import mayorSystem.security.Perms
 import mayorSystem.messaging.MiniMessageSafety
+import mayorSystem.ui.menus.openElectionArchive
+import mayorSystem.ui.menus.openCandidatePicker
 import mayorSystem.ui.menus.MainMenu
 import mayorSystem.ui.menus.StatusMenu
 import mayorSystem.ui.menus.VoteConfirmMenu
@@ -70,9 +72,11 @@ internal class BedrockMenus(
             val now = Instant.now()
             val (current, election) = plugin.termService.computeCached(now)
             val mayor = if (current >= 0) plugin.store.winnerName(current) else null
+            val open = plugin.voteAccess.isElectionOpen(now, election)
             val body = listOf(
                 text("main.header.lore.mayor", "mayor" to (mayor?.let { MiniMessageSafety.escapeUntrustedMiniMessage(label(it)) } ?: text("common.none"))),
-                text(if (plugin.voteAccess.isElectionOpen(now, election)) "main.header.lore.election_open" else "main.header.lore.election_closed")
+                text(if (open) "main.header.lore.election_open" else "main.header.lore.election_closed"),
+                DisplayTextParser.plain(plugin.clockLabel(now, election, open, player.locale()))
             ).joinToString("\n")
             return Page(text("main.title"), body, buildList {
                 if (player.hasPermission(Perms.VOTE)) add(Button(text("main.vote.name")) {
@@ -81,6 +85,18 @@ internal class BedrockMenus(
                     else plugin.gui.open(player, VoteMenu(plugin))
                 })
                 add(Button(text("status.title")) { plugin.gui.open(player, StatusMenu(plugin)) })
+                if (player.hasPermission(Perms.USE)) {
+                    add(Button(text("main.compare.name")) { openCandidatePicker(plugin, player) })
+                    add(Button(text("main.history.name")) { openElectionArchive(plugin, player, false) })
+                    add(Button(text("main.hall.name")) { openElectionArchive(plugin, player, true) })
+                }
+                val enabled = plugin.voteReminders.isEnabled(player)
+                if (player.hasPermission(if (enabled) Perms.USE else Perms.VOTE)) {
+                    add(Button(text(if (enabled) "main.reminders_on.name" else "main.reminders_off.name")) {
+                        plugin.voteReminders.toggle(player, enabled)
+                        plugin.gui.open(player, MainMenu(plugin))
+                    })
+                }
                 add(inventory(menu))
             })
         }

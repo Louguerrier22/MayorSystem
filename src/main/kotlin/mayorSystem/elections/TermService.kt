@@ -412,6 +412,14 @@ class TermService internal constructor(
         }
     }
 
+    internal fun electionTimeLeft(now: Instant, term: Int, open: Boolean): Duration? {
+        if (term < 0 || plugin.settings.isBlocked(SystemGateOption.SCHEDULE)) return null
+        if (getElectionOverride(term) != null && pendingRunoff()?.term != term) return null
+        val times = timesFor(term)
+        val boundary = if (open) times.electionClose else times.electionOpen
+        return Duration.between(effectiveNow(now, persistPause = false), boundary).takeIf { it > Duration.ZERO }
+    }
+
     private fun effectiveNow(now: Instant, persistPause: Boolean = true): Instant {
         val totalMs = plugin.config.getLong("admin.pause.total_ms", 0L).coerceAtLeast(0)
         val startedRaw = plugin.config.getString("admin.pause.started_at")

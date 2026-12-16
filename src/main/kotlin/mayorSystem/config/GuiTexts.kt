@@ -9,6 +9,12 @@ import java.nio.file.LinkOption
 import java.util.Locale
 
 internal val legacyGuiDefaults = mapOf(
+    "menus.main.header.name" to "<gold>🏛 %title_name% System</gold>",
+    "menus.main.vote.lore.pick" to "<gray>Pick a candidate.</gray>",
+    "menus.main.apply.name" to "<yellow>📜 Apply</yellow>",
+    "menus.main.apply.lore" to "<gray>Run for the next term.</gray>",
+    "menus.main.candidate.name" to "<gradient:#ff512f:#dd2476>👑 Candidate</gradient>",
+    "menus.main.staff.lore" to "<gray>Staff tools.</gray>",
     "menus.mayor_profile.title" to
         "<gradient:#f7971e:#ffd200>👑 %title_name%</gradient> <gray>• %name%</gray>",
     "menus.mayor_profile.head.name" to

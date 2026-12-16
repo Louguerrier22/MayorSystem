@@ -38,11 +38,7 @@ class StatusMenu(plugin: MayorPlugin) : Menu(plugin, "status") {
         } else emptyList()
 
         val override = plugin.config.getString("admin.election_override.$safeElectionTerm")?.uppercase()
-        val electionOpen = when (override) {
-            "OPEN" -> true
-            "CLOSED" -> false
-            else -> plugin.termService.isElectionOpen(now, safeElectionTerm)
-        }
+        val electionOpen = plugin.voteAccess.isElectionOpen(now, safeElectionTerm)
 
         inv.setItem(
             13,
@@ -56,6 +52,7 @@ class StatusMenu(plugin: MayorPlugin) : Menu(plugin, "status") {
                     ),
                     g("menus.status.timeline.lore.next_term", mapOf("term" to (safeElectionTerm + 1).toString())),
                     "",
+                    electionCountdown(now, safeElectionTerm, electionOpen, 13 to 3),
                     g("menus.status.timeline.lore.term_start", mapOf("time" to fmt.format(times.termStart))),
                     g("menus.status.timeline.lore.voting_open", mapOf("time" to fmt.format(times.electionOpen))),
                     g("menus.status.timeline.lore.voting_close", mapOf("time" to fmt.format(times.electionClose))),

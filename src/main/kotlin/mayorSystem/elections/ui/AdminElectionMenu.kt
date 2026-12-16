@@ -1,6 +1,7 @@
 package mayorSystem.elections.ui
 
 import mayorSystem.MayorPlugin
+import mayorSystem.monitoring.ElectionReports
 import mayorSystem.security.Perms
 import mayorSystem.system.ui.AdminMenu
 import mayorSystem.ui.Menu
@@ -173,6 +174,17 @@ class AdminElectionMenu(plugin: MayorPlugin) : Menu(plugin, "admin_election") {
                         denyOnNonSuccess = true
                     )
                     plugin.gui.open(admin, AdminElectionMenu(plugin))
+                }
+            }
+        }
+
+        if (canElect) {
+            inv.button(31, iconCfg(Material.SPYGLASS, "menus.admin_election.simulate")) { admin ->
+                if (!requirePerm(admin, Perms.ADMIN_ELECTION_ELECT)) return@button
+                admin.closeInventory()
+                plugin.scope.launch(plugin.mainDispatcher) {
+                    val preview = ElectionReports(plugin).simulate()
+                    if (admin.isOnline && requirePerm(admin, Perms.ADMIN_ELECTION_ELECT)) dispatchResult(admin, preview)
                 }
             }
         }

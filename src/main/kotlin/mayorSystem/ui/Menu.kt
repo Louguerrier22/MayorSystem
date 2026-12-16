@@ -1,6 +1,7 @@
 package mayorSystem.ui
 
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import mayorSystem.MayorPlugin
 import mayorSystem.config.SystemGateOption
@@ -50,6 +51,7 @@ abstract class Menu @JvmOverloads constructor(protected val plugin: MayorPlugin,
 
     private var buttons = mutableMapOf<Int, Button>()
     private var visibleButtons: Map<Int, Button> = emptyMap()
+    private var clock: ElectionClock? = null
     private var currentViewer: UUID? = null
     internal val renderedAsInventory: Boolean get() = currentViewer != null
     private var locale: Locale = Locale.ROOT
@@ -68,6 +70,7 @@ abstract class Menu @JvmOverloads constructor(protected val plugin: MayorPlugin,
         buttons = mutableMapOf()
         currentViewer = player.uniqueId
         locale = player.locale()
+        clock = null
         val render = prepareRender(player)
         val renderedTitle = DisplayTextParser.inventoryTitle(
             render.title,
@@ -79,6 +82,7 @@ abstract class Menu @JvmOverloads constructor(protected val plugin: MayorPlugin,
         player.openInventory(inv) ?: return
         visibleButtons = buttons
         plugin.gui.track(inv, this, player.uniqueId)
+        if (player.isOnline) clock?.let { watchClock(player, inv, it) }
     }
 
     protected fun launchAndReopen(
@@ -360,6 +364,52 @@ abstract class Menu @JvmOverloads constructor(protected val plugin: MayorPlugin,
     }
 
     protected fun themed(raw: String): String = plugin.settings.applyTitleTokens(raw)
+    private data class ElectionClock(val term: Int, val open: Boolean, val lines: List<Pair<Int, Int>>)
+
+    protected fun electionCountdown(now: Instant, term: Int, open: Boolean, vararg lines: Pair<Int, Int>): String {
+        clock = ElectionClock(term, open, lines.toList())
+        return plugin.clockLabel(now, term, open, locale)
+    }
+
+    private fun watchClock(player: Player, inventory: Inventory, snapshot: ElectionClock) {
+        val layout = plugin.guiTexts.layout(menuId, inventory.size)
+        val settings = plugin.settings
+        plugin.scope.launch(plugin.mainDispatcher) {
+            while (true) {
+                delay(1000)
+                if (!player.isOnline || player.openInventory.topInventory != inventory) return@launch
+                if (!plugin.isReady()) {
+                    player.closeInventory()
+                    return@launch
+                }
+                if (plugin.settings !== settings) {
+                    if (plugin.gui.canOpenMenus(player)) plugin.gui.reopenIfViewing(player.uniqueId, this@Menu)
+                    else player.closeInventory()
+                    return@launch
+                }
+                val now = Instant.now()
+                val term = plugin.voteAccess.currentElectionTerm(now)
+                val open = plugin.voteAccess.isElectionOpen(now, term)
+                if (term != snapshot.term || open != snapshot.open) {
+                    plugin.gui.reopenIfViewing(player.uniqueId, this@Menu)
+                    return@launch
+                }
+                val label = mm.deserialize(themed(plugin.clockLabel(now, term, open, locale)))
+                for ((slot, index) in snapshot.lines) {
+                    val actual = layout[slot] ?: slot
+                    val item = inventory.getItem(actual) ?: continue
+                    val meta = item.itemMeta
+                    val lore = meta.lore()?.toMutableList() ?: continue
+                    if (index !in lore.indices || lore[index] == label) continue
+                    lore[index] = label
+                    meta.lore(lore)
+                    item.itemMeta = meta
+                    inventory.setItem(actual, item)
+                }
+            }
+        }
+    }
+
     protected fun g(key: String, placeholders: Map<String, String> = emptyMap()): String =
         plugin.guiTexts.get(key, placeholders, locale)
 

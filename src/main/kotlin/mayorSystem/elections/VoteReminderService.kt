@@ -23,6 +23,12 @@ internal class VoteReminderService(
         if (enabled) data.set(preferenceKey, PersistentDataType.INTEGER, 1) else data.remove(preferenceKey)
     }
 
+    fun toggle(player: Player, expected: Boolean) {
+        if (!player.hasPermission(if (expected) Perms.USE else Perms.VOTE) || isEnabled(player) != expected) return
+        setEnabled(player, !expected)
+        plugin.messages.msg(player, if (expected) "election_reminder.disabled" else "election_reminder.enabled")
+    }
+
     fun sendDue(now: Instant = Instant.now()) {
         if (!plugin.isReady()) return
         val settings = plugin.settings

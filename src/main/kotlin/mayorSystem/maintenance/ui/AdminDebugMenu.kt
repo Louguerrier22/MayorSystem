@@ -36,6 +36,16 @@ class AdminDebugMenu(plugin: MayorPlugin) : Menu(plugin, "admin_debug") {
         val tools = mutableListOf<MenuAction>()
 
         if (canReload) {
+            inv.button(22, iconCfg(Material.KNOWLEDGE_BOOK, "menus.admin_debug.validate")) { admin ->
+                val allowed = { admin.isOnline && (admin.hasPermission(Perms.ADMIN_MAINTENANCE_RELOAD) ||
+                    admin.hasPermission(Perms.ADMIN_SETTINGS_RELOAD)) }
+                if (!requireAllowed(admin, allowed(), "errors.no_permission")) return@button
+                admin.closeInventory()
+                plugin.scope.launch(plugin.mainDispatcher) {
+                    val result = plugin.validateConfiguration(allowed)
+                    if (allowed()) dispatchResult(admin, result)
+                }
+            }
             val item = icon(
                 Material.NETHER_STAR,
                 g("menus.admin_debug.reload"),

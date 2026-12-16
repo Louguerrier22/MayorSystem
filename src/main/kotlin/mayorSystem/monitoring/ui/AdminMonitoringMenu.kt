@@ -1,6 +1,8 @@
 package mayorSystem.monitoring.ui
 
 import mayorSystem.MayorPlugin
+import mayorSystem.monitoring.ElectionReports
+import mayorSystem.monitoring.showEligibility
 import mayorSystem.security.Perms
 import mayorSystem.system.ui.AdminMenu
 import mayorSystem.ui.Menu
@@ -37,6 +39,18 @@ class AdminMonitoringMenu(plugin: MayorPlugin) : Menu(plugin, "admin_monitoring"
         }
 
         if (canHealth) {
+            inv.button(13, iconCfg(Material.PLAYER_HEAD, "menus.admin_monitoring.doctor")) { admin ->
+                if (!requirePerm(admin, Perms.ADMIN_HEALTH_VIEW)) return@button
+                plugin.gui.openAnvilPrompt(admin, gc("menus.admin_monitoring.player_prompt"), admin.name) { who, name ->
+                    if (name.isNullOrBlank()) plugin.gui.open(who, AdminMonitoringMenu(plugin))
+                    else showEligibility(plugin, who, name.trim())
+                }
+            }
+            inv.button(22, iconCfg(Material.COMPARATOR, "menus.admin_monitoring.performance")) { admin ->
+                if (!requirePerm(admin, Perms.ADMIN_HEALTH_VIEW)) return@button
+                admin.closeInventory()
+                dispatchResult(admin, ElectionReports(plugin).performance())
+            }
             inv.link(15, Material.SPYGLASS,
                 g("menus.admin_monitoring.health_check"),
                 g("menus.admin_monitoring.run_diagnostics_and_export_reports")

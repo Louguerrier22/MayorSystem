@@ -33,6 +33,19 @@ class MenuPresentationTest {
     }
 
     @Test
+    fun `discovery shortcuts ship with labels and lore and keep custom campaign names`() = withGuiPlugin { plugin, dir ->
+        File(dir, "gui.yml").writeText("menus:\n  main:\n    candidate:\n      name: My local profile\n")
+        plugin.guiTexts.reload()
+        assertEquals("My local profile", plugin.guiTexts.get("menus.main.candidate.name"))
+        for (path in listOf("main.compare", "main.history", "main.hall", "main.reminders_on", "main.reminders_off",
+            "admin_monitoring.doctor", "admin_monitoring.performance", "admin_election.simulate", "admin_debug.validate")) {
+            val key = "menus.$path"
+            kotlin.test.assertTrue(plugin.guiTexts.getList("$key.lore").isNotEmpty(), key)
+            kotlin.test.assertTrue(plugin.guiTexts.get("$key.name").contains("<"), key)
+        }
+    }
+
+    @Test
     fun `every inventory registers a unique layout and all literal text keys exist`() {
         val config = org.bukkit.configuration.file.YamlConfiguration().apply { load(File("src/main/resources/gui.yml")) }
         val ids = mutableListOf<String>()

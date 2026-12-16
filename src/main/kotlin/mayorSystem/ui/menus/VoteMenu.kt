@@ -3,6 +3,7 @@ package mayorSystem.ui.menus
 import mayorSystem.MayorPlugin
 import mayorSystem.config.SystemGateOption
 import mayorSystem.data.CandidateStatus
+import mayorSystem.domain.election.RunoffRound
 import mayorSystem.security.Perms
 import mayorSystem.ui.Menu
 import mayorSystem.ui.menuPageCount
@@ -12,7 +13,6 @@ import org.bukkit.Bukkit
 import org.bukkit.Material
 import org.bukkit.entity.Player
 import org.bukkit.inventory.Inventory
-import java.time.Duration
 import java.time.Instant
 import java.util.UUID
 
@@ -66,10 +66,10 @@ class VoteMenu(plugin: MayorPlugin) : Menu(plugin, "vote") {
 
         val now = Instant.now()
         val term = plugin.termService.computeCached(now).second
-        val runoff = plugin.store.runoff(term) != null
-        val candidatePage = candidatePage(term, runoff)
+        val round = plugin.store.runoff(term)
+        val candidatePage = candidatePage(term, round != null)
         return InventoryRender(gc("menus.vote.title_page", candidatePage.placeholders)) { inv ->
-            draw(player, inv, now, term, runoff, candidatePage)
+            draw(player, inv, now, term, round, candidatePage)
         }
     }
 
@@ -109,8 +109,9 @@ class VoteMenu(plugin: MayorPlugin) : Menu(plugin, "vote") {
         )
     }
 
-    private fun draw(player: Player, inv: Inventory, now: Instant, term: Int, runoff: Boolean, candidatePage: CandidatePage) {
+    private fun draw(player: Player, inv: Inventory, now: Instant, term: Int, round: RunoffRound?, candidatePage: CandidatePage) {
         border(inv)
+        val runoff = round != null
 
         val open = plugin.voteAccess.isElectionOpen(now, term)
         val times = plugin.termService.timesFor(term)
@@ -118,12 +119,11 @@ class VoteMenu(plugin: MayorPlugin) : Menu(plugin, "vote") {
             else plugin.store.votedFor(term, player.uniqueId)
         val hasVoted = votedFor != null
         val totalPages = candidatePage.totalPages
-        val timeLeft = Duration.between(now, times.electionClose).coerceAtLeast(Duration.ZERO)
         val headerLore = buildList {
             add(g("menus.vote.header.lore.term", mapOf("term" to (term + 1).toString())))
             if (runoff) add(g("menus.vote.header.lore.runoff"))
             add(g("menus.vote.header.lore.closes", mapOf("time" to timeFmt(times.electionClose))))
-            add(g("menus.vote.header.lore.time_left", mapOf("time" to fmtDuration(timeLeft))))
+            add(electionCountdown(now, term, open, 4 to size))
             add(g("menus.vote.header.lore.page", candidatePage.placeholders))
             add("")
             add(g("menus.vote.header.lore.status", mapOf("status" to if (open) g("menus.vote.state.open") else g("menus.vote.state.closed"))))
@@ -224,6 +224,11 @@ class VoteMenu(plugin: MayorPlugin) : Menu(plugin, "vote") {
         }
 
         inv.back(45) { MainMenu(plugin) }
+        if (player.hasPermission(Perms.USE)) {
+            inv.link(48, Material.SPYGLASS, g("menus.candidate_picker.open.name"), g("menus.candidate_picker.open.lore")) {
+                CandidatePickerMenu(plugin, term, round) { this }
+            }
+        }
 
         if (totalPages > 1) {
             inv.pageButtons(::page, totalPages,
@@ -276,6 +281,12 @@ class VoteMenu(plugin: MayorPlugin) : Menu(plugin, "vote") {
         }
 
         val canVoteThisTerm = plugin.voteAccess.voteAccessDenial(term, player.uniqueId, now) == null
+
+        if (candidatePage.shown.isEmpty()) {
+            val filtered = filter.isNotBlank() || sortMode == SortMode.PERK_MATCH && perkSortPerks.isNotEmpty()
+            inv.setItem(22, if (filtered) iconCfg(Material.SPYGLASS, "menus.vote.empty.filtered")
+                else iconCfg(Material.WRITABLE_BOOK, "menus.vote.empty.roster"))
+        }
 
         for ((index, c) in candidatePage.shown.withIndex()) {
             val slot = candidatePage.slots[index]
@@ -379,22 +390,6 @@ class VoteMenu(plugin: MayorPlugin) : Menu(plugin, "vote") {
         SortMode.ONLINE_FIRST -> g("menus.vote.sort.online_first")
         SortMode.ALPHABETICAL -> g("menus.vote.sort.alphabetical")
         SortMode.PERK_MATCH -> g("menus.vote.sort.perk_match")
-    }
-
-    private fun fmtDuration(d: Duration): String {
-        if (d.isZero || d.isNegative) return "0s"
-        val seconds = d.seconds
-        val days = seconds / 86_400
-        val hours = (seconds % 86_400) / 3_600
-        val mins = (seconds % 3_600) / 60
-        val secs = seconds % 60
-
-        return buildString {
-            if (days > 0) append(days).append('d').append(' ')
-            if (hours > 0 || days > 0) append(hours).append('h').append(' ')
-            if (mins > 0 || hours > 0 || days > 0) append(mins).append('m').append(' ')
-            append(secs).append('s')
-        }.trim()
     }
 
     private fun escapeMm(input: String): String = mmSafe(input)

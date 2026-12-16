@@ -212,7 +212,7 @@ class MayorCommands(
                     .handler { command ->
                         val player: Player = command.sender().source()
                         withPublicAccess(player) {
-                            if (checkCooldown(player, "endorsements", voteCooldown)) return@withPublicAccess
+                            if (plugin.actionCooldowns.endorsement(player)) return@withPublicAccess
                             if (!plugin.settings.endorsementsEnabled) {
                                 ctx.msg(player, "public.endorse_disabled")
                                 return@withPublicAccess

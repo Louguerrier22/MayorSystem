@@ -77,6 +77,34 @@ class VoteConfirmMenu @JvmOverloads constructor(
             )
         }
 
+        if (player.hasPermission(Perms.USE)) {
+            val round = plugin.store.runoff(term)
+            if (runoff == (round != null)) {
+                inv.link(22, Material.SPYGLASS, g("menus.candidate_picker.open.name"), g("menus.candidate_picker.open.lore")) {
+                    CandidatePickerMenu(plugin, term, round, candidate) { this }
+                }
+            }
+        }
+
+        if (!runoff && status == CandidateStatus.ACTIVE && player.uniqueId != candidate &&
+            player.hasPermission(Perms.VOTE) && plugin.settings.endorsementsEnabled &&
+            !isBlocked(mayorSystem.config.SystemGateOption.ACTIONS)
+        ) {
+            val values = mapOf("name" to name, "count" to plugin.store.endorsementCount(term, candidate).toString())
+            val endorse = icon(Material.SUNFLOWER, g("menus.candidate_comparison.endorsements.name", values), listOf(
+                g("menus.candidate_comparison.endorsements.count", values),
+                g("menus.candidate_comparison.endorsements.lore")
+            ))
+            inv.button(4, endorse) { p ->
+                if (!requirePerm(p, Perms.VOTE) || plugin.actionCooldowns.endorsement(p)) return@button
+                launchAndReopen(p) {
+                    val result = plugin.saveMenuEndorsement(p, term, candidate)
+                    if (result == null) denyMsg(p, "errors.action_in_progress")
+                    else result.send(plugin, p)
+                }
+            }
+        }
+
         val cancel = icon(
             Material.RED_DYE,
             g("menus.vote_confirm.cancel.name"),
