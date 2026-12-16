@@ -1,0 +1,100 @@
+{
+  "schema_version": 2,
+  "profile": "baseline",
+  "system_id": "mayorsystem",
+  "approved_owners": [
+    "repository-owner"
+  ],
+  "proposal_notice": "DRAFT ONLY. Owner must confirm profile, owner identifier, trusted tools, wrapper, command coverage, and policy adoption. No approval or evidence is supplied.",
+  "high_risk_paths": [
+    "src/main/kotlin/mayorSystem/security/",
+    "src/main/kotlin/mayorSystem/data/"
+  ],
+  "additional_required_controls": [
+    "functional-tests",
+    "security-analysis",
+    "adversarial-tests",
+    "artifact-verification",
+    "dependency-review",
+    "documentation",
+    "security-review"
+  ],
+  "checks": [
+    {
+      "id": "functional-tests",
+      "argv": [
+        ".\\gradlew.bat",
+        "--offline",
+        "--no-daemon",
+        "--max-workers=1",
+        "test"
+      ],
+      "coverage": "Run the Kotlin JUnit suite with the project wrapper and cached dependencies."
+    },
+    {
+      "id": "security-analysis",
+      "argv": [
+        ".\\gradlew.bat",
+        "--offline",
+        "--no-daemon",
+        "--max-workers=1",
+        "test",
+        "--tests",
+        "mayorSystem.security.PermsTest"
+      ],
+      "coverage": "Exercise permission decisions. The separate mandatory scanner and full audit still apply."
+    },
+    {
+      "id": "adversarial-tests",
+      "argv": [
+        ".\\gradlew.bat",
+        "--offline",
+        "--no-daemon",
+        "--max-workers=1",
+        "test",
+        "--tests",
+        "mayorSystem.data.store.MayorStoreSafetyTest",
+        "--tests",
+        "mayorSystem.config.ConfigPreflightTest"
+      ],
+      "coverage": "Exercise invalid storage and configuration inputs. Inspect both suites for executed test counts."
+    },
+    {
+      "id": "artifact-verification",
+      "argv": [
+        ".\\gradlew.bat",
+        "--offline",
+        "--no-daemon",
+        "--max-workers=1",
+        "verifySpigotUploadJar"
+      ],
+      "coverage": "Check the plugin upload JAR layout. Separately compare the exact release artifact digest and packaging evidence."
+    },
+    {
+      "id": "dependency-review",
+      "argv": [
+        "osv-scanner.exe",
+        "scan",
+        "--offline",
+        "-r",
+        "."
+      ],
+      "coverage": "Requires verified OSV provenance and refreshed offline databases. Confirm coverage of lockfiles and separately review dependencies absent from scanner inventory.",
+      "sha256": "7121dcf420aefbbf89a7f0050c4d3094e079ff93afd334dfc96f16b02ec85800"
+    },
+    {
+      "id": "documentation",
+      "argv": [
+        "brainiac.exe",
+        "repository",
+        "docs-freshness",
+        "--root",
+        ".",
+        "--base",
+        "efc45df2573f826c68e4f99924a062cc5136efc7",
+        "--fail-on-stale"
+      ],
+      "coverage": "Check document drift for this comparison only. Review affected guides manually. Rebind the comparison before a later release."
+    }
+  ]
+}
