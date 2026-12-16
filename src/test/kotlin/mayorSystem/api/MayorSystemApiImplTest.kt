@@ -102,11 +102,12 @@ class MayorSystemApiImplTest {
         val mayor = UUID.randomUUID()
         every { termService.computeNow() } returns (5 to 6)
         every { store.winner(5) } returns mayor
-        every { store.chosenPerks(5, mayor) } returns setOf("farming", "missing", "Custom:1", "CUSTOM:2", "custom:bad")
+        every { store.chosenPerks(5, mayor) } returns setOf("farming", "missing", "Custom:1", "CUSTOM:2", "custom:3", "custom:bad")
         every { perks.presetPerks() } returns mapOf("farming" to perk("farming"))
         every { store.listRequests(5) } returns listOf(
-            request(1, RequestStatus.APPROVED),
-            request(2, RequestStatus.PENDING)
+            request(1, RequestStatus.APPROVED, mayor),
+            request(2, RequestStatus.APPROVED, UUID.randomUUID()),
+            request(3, RequestStatus.PENDING, mayor)
         )
 
         assertEquals(setOf("farming", "custom:1"), api().activePerkIds())
@@ -177,9 +178,9 @@ class MayorSystemApiImplTest {
         enabled = true
     )
 
-    private fun request(id: Int, status: RequestStatus): CustomPerkRequest = CustomPerkRequest(
+    private fun request(id: Int, status: RequestStatus, candidate: UUID): CustomPerkRequest = CustomPerkRequest(
         id = id,
-        candidate = UUID.randomUUID(),
+        candidate = candidate,
         title = "Request $id",
         description = "Description $id",
         status = status,

@@ -55,9 +55,16 @@ class AdminPerkCommandActions(
         support.requirePerms(actor, Perms.ADMIN_PERKS_REQUESTS)?.let { return it }
         return support.serializedResult("request:$term:$id") {
             runCatching {
-                withContext(Dispatchers.IO) {
-                    electionRepository.setRequestStatus(term, id, status)
-                }
+                plugin.termService.withElectionWrite {
+                    support.requirePerms(actor, Perms.ADMIN_PERKS_REQUESTS)?.let { return@withElectionWrite it }
+                    withContext(Dispatchers.IO) {
+                        if (electionRepository.requestById(term, id) == null) {
+                            return@withContext ActionResult.Rejected("admin.perks.request_missing", mapOf("id" to id.toString()))
+                        }
+                        electionRepository.setRequestStatus(term, id, status)
+                        null
+                    }
+                }?.let { return@serializedResult it }
                 support.log(actor, "REQUEST_STATUS", term = term, target = id.toString(), details = mapOf("status" to status.name))
                 val key = if (status == RequestStatus.APPROVED) "admin.perks.request_approved" else "admin.perks.request_denied"
                 ActionResult.Success(key, mapOf("id" to id.toString()))

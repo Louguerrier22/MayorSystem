@@ -252,6 +252,8 @@ class PerkServiceTest {
             every { org.bukkit.Bukkit.dispatchCommand(console, capture(sent)) } returns true
             val commands = listOf("say hello", "plugins", "bukkit:PL", "/Plugins")
             fun dispatch() = run.invoke(service, commands, false)
+            run.invoke(service, listOf("fixture one\ntwo", "fixture\tvalue", "fixture\u0000", "fixture\rvalue"), false)
+            assertTrue(sent.isEmpty())
             config.set("perks.command_execution.enable_console_commands", false)
             dispatch()
             kotlin.test.assertTrue(sent.isEmpty())

@@ -95,7 +95,7 @@ class MayorSystemApiImpl internal constructor(private val deps: MayorSystemApiDe
             if (perkId.startsWith("custom:", ignoreCase = true)) {
                 val reqId = perkId.substringAfter(':').toIntOrNull() ?: continue
                 val req = requestsById[reqId] ?: continue
-                if (req.status == RequestStatus.APPROVED) {
+                if (req.candidate == mayor && req.status == RequestStatus.APPROVED) {
                     out += "custom:$reqId"
                 }
             } else if (preset.containsKey(perkId)) {

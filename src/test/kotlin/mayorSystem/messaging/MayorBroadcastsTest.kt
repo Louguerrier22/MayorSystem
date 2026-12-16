@@ -15,6 +15,15 @@ class MayorBroadcastsTest {
     }
 
     @Test
+    fun `unstyled announcements display escape sequences exactly once`() {
+        val plain = net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText()
+        for (text in listOf("Alex <Builder", "Alex \\ Builder", "<gold>Alex</gold>")) {
+            val escaped = MiniMessageSafety.escapeUntrustedMiniMessage(text)
+            assertEquals(text, plain.serialize(MayorBroadcasts.deserialize(escaped)))
+        }
+    }
+
+    @Test
     fun `blocked alias falls back to mayor footer`() {
         MayorBroadcasts.setCommandRoot(plugin, "stop", aliasEnabled = true)
 

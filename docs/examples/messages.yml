@@ -197,6 +197,7 @@ admin:
     refresh_all: "%style_success%Refreshed perk effects for <white>%count%</white> online player(s).%style_success_end%"
     refresh_player: "%style_success%Refreshed perk effects for <white>%name%</white>.%style_success_end%"
     refresh_player_not_found: "%style_warning%Player not found online:%style_warning_end% <white>%name%</white>"
+    request_missing: "%style_warning%Request <white>#%id%</white> is no longer available.%style_warning_end%"
     request_approved: "<gradient:#00c6ff:#0072ff><bold>Request approved</bold></gradient> <white>#%id%</white>"
     request_denied: "%style_warning%Denied request <white>#%id%</white>.%style_warning_end%"
     request_action_invalid: "%style_error%Action must be: approve/deny%style_error_end%"

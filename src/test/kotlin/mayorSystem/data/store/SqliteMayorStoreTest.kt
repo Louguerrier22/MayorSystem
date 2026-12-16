@@ -21,10 +21,49 @@ import kotlin.test.assertTrue
 import mayorSystem.MayorPlugin
 import mayorSystem.config.TiePolicy
 import mayorSystem.data.CandidateStatus
+import mayorSystem.data.RequestStatus
 import mayorSystem.service.VoteAccessService
 import org.bukkit.configuration.file.YamlConfiguration
 
 class SqliteMayorStoreTest {
+    @Test
+    fun `approval after upgrade cannot resurrect a previously denied selection`(@org.junit.jupiter.api.io.TempDir folder: File) {
+        val plugin = mockPlugin(folder)
+        val candidate = UUID.randomUUID()
+        fun open(block: (SqliteMayorStore) -> Unit) {
+            val store = SqliteMayorStore(plugin)
+            try {
+                store.load()
+                block(store)
+            } finally {
+                store.shutdown()
+            }
+        }
+        open { store ->
+            store.setCandidate(1, candidate, "Alice")
+            val id = store.addRequest(1, candidate, "Custom", "Description")
+            assertEquals(1, id)
+            store.setRequestStatus(1, id, RequestStatus.DENIED)
+            store.setChosenPerks(1, candidate, setOf("preset"))
+        }
+        DriverManager.getConnection("jdbc:sqlite:${folder.resolve("elections.db")}").use { connection ->
+            connection.prepareStatement("INSERT INTO candidate_perks(term, uuid, perk_id) VALUES(1, ?, 'Custom:1')").use {
+                it.setString(1, candidate.toString())
+                it.executeUpdate()
+            }
+        }
+        open { store ->
+            store.setRequestStatus(1, 1, RequestStatus.APPROVED)
+            assertEquals(setOf("preset"), store.chosenPerks(1, candidate))
+        }
+        open { store ->
+            assertEquals(setOf("preset"), store.chosenPerks(1, candidate))
+            store.setChosenPerks(1, candidate, setOf("Custom:1", "preset"))
+            store.setRequestStatus(1, 1, RequestStatus.APPROVED)
+            assertEquals(setOf("preset", "custom:1"), store.chosenPerks(1, candidate))
+        }
+    }
+
     @Test
     fun `winner publication waits for successful queued persistence`() {
         for (queued in listOf(false, true)) {

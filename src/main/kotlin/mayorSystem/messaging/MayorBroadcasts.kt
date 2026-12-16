@@ -26,9 +26,6 @@ object MayorBroadcasts {
     @Volatile
     private var commandRoot: String = "mayor"
 
-    // Very loose tag detector: if it looks like MiniMessage tags, parse as MiniMessage.
-    private val miniTagRegex = Regex("</?[a-zA-Z0-9_:#-]+[^>]*>")
-
     // Optional dependency: PlaceholderAPI
     private val papiSetPlaceholders: Method? = runCatching {
         val cls = Class.forName("me.clip.placeholderapi.PlaceholderAPI")
@@ -66,24 +63,16 @@ object MayorBroadcasts {
         return mayorBroadcastFooter(commandRoot)
     }
 
-    private fun applyPapi(p: Player, raw: String): String {
+    internal fun applyPapi(p: Player, raw: String): String {
         val m = papiSetPlaceholders ?: return raw
         return MiniMessageSafety.applyPlaceholderApiSafely(raw) { input ->
             runCatching { m.invoke(null, p, input) as? String }.getOrNull() ?: input
         }
     }
 
-    /**
-     * Deserialize a MiniMessage-formatted string. If no MiniMessage tags are present,
-     * return a plain-text component to avoid accidental tag parsing.
-     */
     fun deserialize(raw: String): Component {
         val trimmed = raw.trimEnd()
-        return if (miniTagRegex.containsMatchIn(trimmed)) {
-            runCatching { mini.deserialize(trimmed) }.getOrElse { Component.text(trimmed) }
-        } else {
-            Component.text(trimmed)
-        }
+        return runCatching { mini.deserialize(trimmed) }.getOrElse { Component.text(trimmed) }
     }
 
     /**
@@ -103,7 +92,10 @@ object MayorBroadcasts {
      * Same as [broadcastChat] but lets the caller generate per-player strings
      * (useful for built-in placeholders like %term% / %mayor_name%).
      */
-    fun broadcastChat(messageLines: List<String>, perPlayerTransform: (Player, String) -> String) {
+    fun broadcastChat(messageLines: List<String>, perPlayerTransform: (Player, String) -> String) =
+        broadcastResolvedChat(messageLines) { player, raw -> applyPapi(player, perPlayerTransform(player, raw)) }
+
+    internal fun broadcastResolvedChat(messageLines: List<String>, render: (Player, String) -> String) {
         val header = Component.text("$titleName Broadcast", NamedTextColor.GOLD).decorate(TextDecoration.BOLD)
         val footer = Component.text(footerText(), NamedTextColor.GOLD).decorate(TextDecoration.BOLD)
 
@@ -113,9 +105,7 @@ object MayorBroadcasts {
 
             for (raw in messageLines) {
                 if (raw.isBlank()) continue
-                val built = perPlayerTransform(p, raw)
-                val withPapi = if (hasPapi()) applyPapi(p, built) else built
-                p.sendMessage(deserialize(withPapi))
+                p.sendMessage(deserialize(render(p, raw)))
             }
 
             p.sendMessage(Component.text(" "))

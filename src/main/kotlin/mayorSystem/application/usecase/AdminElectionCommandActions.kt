@@ -224,33 +224,42 @@ class AdminElectionCommandActions(
         support.requirePerms(actor, Perms.ADMIN_MAINTENANCE_DEBUG)?.let { return it }
         return support.serializedResult(KEY_RELOAD) {
             runCatching {
-                val currentTerm = if (plugin.hasTermService()) plugin.termService.computeNow().first else -1
-                if (currentTerm >= 0) {
-                    runCatching { plugin.perks.clearPerksSuspending(currentTerm) }
+                if (plugin.hasTermService()) {
+                    plugin.termService.withElectionWrite { resetTermsLocked(actor) }
+                } else {
+                    resetTermsLocked(actor)
                 }
-
-                withContext(Dispatchers.IO) {
-                    electionRepository.resetTermData()
-                }
-
-                resetElectionConfig()
-
-                plugin.logger.info(
-                    "Election reset cleared all election admin overrides, terminal vacant state, and moved term.first_term_start to $RESET_FIRST_TERM_START."
-                )
-
-                plugin.reloadSettingsOnly()
-                plugin.perks.rebuildActiveEffectsForTerm(-1)
-                if (plugin.hasMayorNpc()) plugin.mayorNpc.forceUpdateMayorForTerm(-1)
-                if (plugin.hasMayorUsernamePrefix()) plugin.mayorUsernamePrefix.syncAllOnline()
-
-                support.log(actor, "ELECTION_RESET", details = mapOf("first_term_start" to RESET_FIRST_TERM_START))
-                ActionResult.Success("admin.settings.election_reset")
             }.getOrElse {
                 support.logFailure("Failed to reset election terms.", it)
                 ActionResult.Failure()
             }
         }
+    }
+
+    private suspend fun resetTermsLocked(actor: Player?): ActionResult {
+        support.requirePerms(actor, Perms.ADMIN_MAINTENANCE_DEBUG)?.let { return it }
+        val currentTerm = if (plugin.hasTermService()) plugin.termService.computeNow().first else -1
+        if (currentTerm >= 0) {
+            runCatching { plugin.perks.clearPerksSuspending(currentTerm) }
+        }
+
+        withContext(Dispatchers.IO) {
+            electionRepository.resetTermData()
+        }
+
+        resetElectionConfig()
+
+        plugin.logger.info(
+            "Election reset cleared all election admin overrides, terminal vacant state, and moved term.first_term_start to $RESET_FIRST_TERM_START."
+        )
+
+        plugin.reloadSettingsOnly()
+        plugin.perks.rebuildActiveEffectsForTerm(-1)
+        if (plugin.hasMayorNpc()) plugin.mayorNpc.forceUpdateMayorForTerm(-1)
+        if (plugin.hasMayorUsernamePrefix()) plugin.mayorUsernamePrefix.syncAllOnline()
+
+        support.log(actor, "ELECTION_RESET", details = mapOf("first_term_start" to RESET_FIRST_TERM_START))
+        return ActionResult.Success("admin.settings.election_reset")
     }
 
     suspend fun forceElectNowWithPerks(

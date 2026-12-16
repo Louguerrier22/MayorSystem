@@ -755,8 +755,7 @@ class PerkService(private val plugin: MayorPlugin) {
 
         // Approved custom perks for this candidate only.
         // These are shown as perks so they can be picked like normal ones.
-        val approved = plugin.store.listRequests(term, RequestStatus.APPROVED)
-            .filter { it.candidate == uuid }
+        val approved = plugin.store.listRequestsForCandidate(term, uuid, RequestStatus.APPROVED)
 
         for (req in approved) {
             out += PerkDef(
@@ -809,7 +808,7 @@ class PerkService(private val plugin: MayorPlugin) {
 
     fun displayNameFor(term: Int, perkId: String): String {
         if (perkId.startsWith("custom:", ignoreCase = true)) {
-            val reqId = perkId.substringAfter("custom:").toIntOrNull()
+            val reqId = perkId.substringAfter(':').toIntOrNull()
             if (reqId != null) {
                 val req = plugin.store.listRequests(term).firstOrNull { it.id == reqId }
                 if (req != null) return "<gold>${mmSafe(req.title)}</gold>"
@@ -822,6 +821,9 @@ class PerkService(private val plugin: MayorPlugin) {
     fun displayNameFor(term: Int, perkId: String, viewer: Player?): String =
         resolveText(viewer, displayNameFor(term, perkId))
 
+    private fun approvedRequests(term: Int, mayor: UUID): Map<Int, CustomPerkRequest> =
+        plugin.store.listRequestsForCandidate(term, mayor, RequestStatus.APPROVED).associateBy { it.id }
+
     private fun computeAppliedPerkIds(
         chosen: Set<String>,
         preset: Map<String, PerkDef>,
@@ -831,9 +833,8 @@ class PerkService(private val plugin: MayorPlugin) {
         val out = linkedSetOf<String>()
         for (perkId in chosen) {
             if (perkId.startsWith("custom:", ignoreCase = true)) {
-                val reqId = perkId.substringAfter("custom:").toIntOrNull() ?: continue
-                val req = requestsById[reqId] ?: continue
-                if (req.status != RequestStatus.APPROVED) continue
+                val reqId = perkId.substringAfter(':').toIntOrNull() ?: continue
+                if (reqId !in requestsById) continue
                 out += "custom:$reqId"
                 continue
             }
@@ -854,14 +855,13 @@ class PerkService(private val plugin: MayorPlugin) {
 
         val preset = presetPerks()
 
-        val requestsById = plugin.store.listRequests(term).associateBy { it.id }
+        val requestsById = approvedRequests(term, mayor)
         val appliedPerkIds = computeAppliedPerkIds(chosen, preset, requestsById)
 
         for (perkId in chosen) {
             if (perkId.startsWith("custom:", ignoreCase = true)) {
-                val reqId = perkId.substringAfter("custom:").toIntOrNull() ?: continue
+                val reqId = perkId.substringAfter(':').toIntOrNull() ?: continue
                 val req = requestsById[reqId] ?: continue
-                if (req.status != RequestStatus.APPROVED) continue
                 runCommands(req.onStart, suppressSayBroadcast = true)
                 continue
             }
@@ -888,7 +888,7 @@ class PerkService(private val plugin: MayorPlugin) {
         val mayor = plugin.store.winner(term) ?: return
         val chosen = plugin.store.chosenPerks(term, mayor)
         val preset = presetPerks()
-        val requestsById = plugin.store.listRequests(term).associateBy { it.id }
+        val requestsById = approvedRequests(term, mayor)
 
         clearPerksFromSnapshot(term, preset, ClearPerksSnapshot(mayor, chosen, requestsById))
     }
@@ -900,7 +900,7 @@ class PerkService(private val plugin: MayorPlugin) {
         val snapshot = withContext(Dispatchers.IO) {
             val mayor = plugin.store.winner(term) ?: return@withContext null
             val chosen = plugin.store.chosenPerks(term, mayor)
-            val requestsById = plugin.store.listRequests(term).associateBy { it.id }
+            val requestsById = approvedRequests(term, mayor)
             ClearPerksSnapshot(mayor, chosen, requestsById)
         } ?: return
 
@@ -912,9 +912,8 @@ class PerkService(private val plugin: MayorPlugin) {
 
         for (perkId in snapshot.chosen) {
             if (perkId.startsWith("custom:", ignoreCase = true)) {
-                val reqId = perkId.substringAfter("custom:").toIntOrNull() ?: continue
+                val reqId = perkId.substringAfter(':').toIntOrNull() ?: continue
                 val req = snapshot.requestsById[reqId] ?: continue
-                if (req.status != RequestStatus.APPROVED) continue
                 runCommands(req.onEnd, suppressSayBroadcast = true)
                 continue
             }
@@ -966,11 +965,11 @@ class PerkService(private val plugin: MayorPlugin) {
 
         val preset = presetPerks()
 
-        val approvedById = plugin.store.listRequests(term, RequestStatus.APPROVED).associateBy { it.id }
+        val approvedById = approvedRequests(term, mayor)
 
         for (perkId in chosen) {
             val commands = if (perkId.startsWith("custom:", ignoreCase = true)) {
-                val reqId = perkId.substringAfter("custom:").toIntOrNull() ?: continue
+                val reqId = perkId.substringAfter(':').toIntOrNull() ?: continue
                 val req = approvedById[reqId]
                 req?.onStart ?: emptyList()
             } else {
@@ -978,7 +977,7 @@ class PerkService(private val plugin: MayorPlugin) {
             }
 
             for (cmd in commands) {
-                handlePotionEffectCommand(cmd)
+                validatedCommand(cmd)?.let(::handlePotionEffectCommand)
             }
         }
 
@@ -986,13 +985,8 @@ class PerkService(private val plugin: MayorPlugin) {
     }
 
     private fun runCommands(cmds: List<String>, suppressSayBroadcast: Boolean = false) {
-        val consoleCommandsEnabled = plugin.config.getBoolean("perks.command_execution.enable_console_commands", true)
-        val allowedDangerousRoots = plugin.config.getStringList("perks.command_execution.allow_roots")
-            .mapNotNull { commandRoot(it) }
-            .toSet()
         for (cmd in cmds) {
-            val trimmed = cmd.trim()
-            if (trimmed.isBlank()) continue
+            val trimmed = validatedCommand(cmd) ?: continue
 
             // Avoid Brigadier limits and give us join-sync for effect perks.
             if (handlePotionEffectCommand(trimmed)) continue
@@ -1001,12 +995,14 @@ class PerkService(private val plugin: MayorPlugin) {
                 continue
             }
 
-            if (!consoleCommandsEnabled) {
+            if (!plugin.config.getBoolean("perks.command_execution.enable_console_commands", true)) {
                 continue
             }
 
-            val root = commandRoot(trimmed)
-            if (root != null && root in BLOCKED_DANGEROUS_COMMAND_ROOTS && root !in allowedDangerousRoots) {
+            val root = commandRoot(trimmed) ?: continue
+            if (root in BLOCKED_DANGEROUS_COMMAND_ROOTS &&
+                plugin.config.getStringList("perks.command_execution.allow_roots").none { commandRoot(it) == root }
+            ) {
                 warnBlockedCommandRoot(root)
                 continue
             }
@@ -1014,10 +1010,14 @@ class PerkService(private val plugin: MayorPlugin) {
             try {
                 Bukkit.dispatchCommand(Bukkit.getConsoleSender(), trimmed)
             } catch (t: Throwable) {
-                plugin.logger.warning("Command failed (ignored): $trimmed")
-                plugin.logger.warning("Reason: ${t::class.simpleName}: ${t.message}")
+                plugin.logger.warning("Perk command failed (ignored): ${t::class.simpleName}")
             }
         }
+    }
+
+    private fun validatedCommand(command: String): String? {
+        if (command.any { it.isISOControl() || it == '\u2028' || it == '\u2029' }) return null
+        return command.trim().takeIf { it.isNotEmpty() }
     }
 
     private fun commandRoot(command: String): String? {
@@ -1026,7 +1026,7 @@ class PerkService(private val plugin: MayorPlugin) {
             .substringBefore(' ')
             .lowercase()
         if (token.isBlank()) return null
-        return token.substringAfter(':')
+        return token.substringAfter(':').takeIf { it.isNotBlank() }
     }
 
     private fun warnBlockedCommandRoot(root: String) {

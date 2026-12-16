@@ -26,7 +26,6 @@ import java.time.Duration
 import java.time.Instant
 import java.time.OffsetDateTime
 import java.util.UUID
-import java.lang.reflect.Method
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -100,25 +99,13 @@ class TermService internal constructor(
 
     private enum class BroadcastMode { DISABLED, CHAT, TITLE, BOTH }
 
-    // Reflection-only support for PlaceholderAPI (optional dependency)
-    private val papiSetPlaceholders: Method? = runCatching {
-        val cls = Class.forName("me.clip.placeholderapi.PlaceholderAPI")
-        cls.getMethod("setPlaceholders", Player::class.java, String::class.java)
-    }.getOrNull()
-
-    private fun applyPlaceholders(p: Player, raw: String): String {
-        val m = papiSetPlaceholders ?: return raw
-        return MiniMessageSafety.applyPlaceholderApiSafely(raw) { input ->
-            runCatching { m.invoke(null, p, input) as? String }.getOrNull() ?: input
-        }
-    }
-
-    private fun replaceBuiltins(
+    internal fun replaceBuiltins(
         raw: String,
         termHuman: Int,
         mayorUuid: UUID? = null,
         mayorName: String? = null,
-        extraPlaceholders: Map<String, String> = emptyMap()
+        extraPlaceholders: Map<String, String> = emptyMap(),
+        resolvePlaceholder: (String) -> String = { it }
     ): String {
         val rawMayorName = mayorRawName(mayorName)
         val titledMayor = mayorDisplayName(mayorUuid, mayorName)
@@ -132,7 +119,7 @@ class TermService internal constructor(
             when (token) {
                 "%mayor_name%" -> rawMayorName
                 "%mayor_display_name%" -> titledMayor
-                else -> extraPlaceholders[token.substring(1, token.lastIndex)]
+                else -> extraPlaceholders[token.substring(1, token.lastIndex)] ?: resolvePlaceholder(token)
             }
         }
     }
@@ -150,7 +137,7 @@ class TermService internal constructor(
     private fun mayorDisplayName(mayorUuid: UUID?, mayorName: String?): String {
         val baseName = mayorRawName(mayorName)
         if (baseName.equals("None", ignoreCase = true)) return baseName
-        return if (mayorUuid == null) baseName else plugin.playerDisplayNames.resolveMayor(mayorUuid, baseName).mini
+        return if (mayorUuid == null) baseName else plugin.playerDisplayNames.resolveMayor(mayorUuid, mayorName).mini
     }
 
     private fun parseBroadcastMode(raw: String?, default: BroadcastMode): BroadcastMode {
@@ -171,8 +158,11 @@ class TermService internal constructor(
     private fun sendAnnouncement(
         event: String,
         mode: BroadcastMode,
+        termHuman: Int,
         chatLines: List<String> = plugin.config.getStringList("election.broadcast.$event.chat_lines"),
-        expand: (String) -> String
+        mayorUuid: UUID? = null,
+        mayorName: String? = null,
+        extraPlaceholders: Map<String, String> = emptyMap()
     ) {
         if (mode == BroadcastMode.DISABLED) return
         val config = plugin.config
@@ -184,14 +174,19 @@ class TermService internal constructor(
             Duration.ofMillis(config.getLong("election.broadcast.title.fade_out_ms", 800L))
         )
 
+        fun render(player: Player, raw: String) =
+            replaceBuiltins(raw, termHuman, mayorUuid, mayorName, extraPlaceholders) { token ->
+                MayorBroadcasts.applyPapi(player, token)
+            }
+
         if (mode != BroadcastMode.TITLE && chatLines.isNotEmpty()) {
-            MayorBroadcasts.broadcastChat(chatLines) { _, line -> expand(line) }
+            MayorBroadcasts.broadcastResolvedChat(chatLines, ::render)
         }
         if (mode == BroadcastMode.CHAT) return
 
         for (player in Bukkit.getOnlinePlayers()) {
-            fun render(raw: String) = MayorBroadcasts.deserialize(applyPlaceholders(player, expand(raw)))
-            player.showTitle(Title.title(render(title), render(subtitle), times))
+            fun component(raw: String) = MayorBroadcasts.deserialize(render(player, raw))
+            player.showTitle(Title.title(component(title), component(subtitle), times))
         }
     }
 
@@ -215,14 +210,12 @@ class TermService internal constructor(
         val rawCandidateName = rawPlayerName(candidateName)
         val placeholders = mapOf(
             "player_name" to rawVoterName,
-            "player_display_name" to plugin.playerDisplayNames.resolve(voterUuid, rawVoterName).mini,
+            "player_display_name" to plugin.playerDisplayNames.resolve(voterUuid, voterName).mini,
             "candidate_name" to rawCandidateName,
-            "candidate_display_name" to plugin.playerDisplayNames.resolve(candidateUuid, rawCandidateName).mini
+            "candidate_display_name" to plugin.playerDisplayNames.resolve(candidateUuid, candidateName).mini
         )
 
-        sendAnnouncement("vote", mode) { raw ->
-            replaceBuiltins(raw, termHuman, extraPlaceholders = placeholders)
-        }
+        sendAnnouncement("vote", mode, termHuman, extraPlaceholders = placeholders)
     }
 
     fun broadcastApplyActivity(termIndex: Int, playerUuid: UUID, playerName: String) {
@@ -237,12 +230,10 @@ class TermService internal constructor(
         val rawPlayerName = rawPlayerName(playerName)
         val placeholders = mapOf(
             "player_name" to rawPlayerName,
-            "player_display_name" to plugin.playerDisplayNames.resolve(playerUuid, rawPlayerName).mini
+            "player_display_name" to plugin.playerDisplayNames.resolve(playerUuid, playerName).mini
         )
 
-        sendAnnouncement("apply", mode) { raw ->
-            replaceBuiltins(raw, termHuman, extraPlaceholders = placeholders)
-        }
+        sendAnnouncement("apply", mode, termHuman, extraPlaceholders = placeholders)
     }
 
     private suspend fun observeElectionOpen(now: Instant, electionTermIndex: Int) {
@@ -267,9 +258,7 @@ class TermService internal constructor(
         val termHuman = electionTermIndex + 1
         val mode = broadcastMode()
 
-        sendAnnouncement("open", mode) { raw ->
-            replaceBuiltins(raw, termHuman)
-        }
+        sendAnnouncement("open", mode, termHuman)
     }
 
     private suspend fun maybeBroadcastMayorElected(termIndex: Int, mayorUuid: UUID, mayorName: String) {
@@ -284,15 +273,13 @@ class TermService internal constructor(
         val baseChatLines = plugin.config.getStringList("election.broadcast.elected.chat_lines")
         if (baseChatLines.isEmpty() && mode == BroadcastMode.CHAT) return
 
-        val perkLine = buildPerkSummaryLine(termIndex, mayorUuid, baseChatLines)
+        val perkLine = buildPerkSummaryLine(termIndex, mayorUuid)
         val chatLines = if (perkLine == null) baseChatLines else baseChatLines + perkLine
 
-        sendAnnouncement("elected", mode, chatLines) { raw ->
-            replaceBuiltins(raw, termHuman, mayorUuid = mayorUuid, mayorName = mayorName)
-        }
+        sendAnnouncement("elected", mode, termHuman, chatLines, mayorUuid, mayorName)
     }
 
-    private fun buildPerkSummaryLine(termIndex: Int, mayorUuid: UUID, chatLines: List<String>): String? {
+    private fun buildPerkSummaryLine(termIndex: Int, mayorUuid: UUID): String? {
         val chosen = plugin.store.chosenPerks(termIndex, mayorUuid)
         if (chosen.isEmpty()) return null
 
@@ -1122,9 +1109,10 @@ class TermService internal constructor(
         if (!plugin.config.getBoolean("election.broadcast.enabled", true)) return
         val names = plugin.store.candidates(term, includeRemoved = false)
             .filter { it.uuid in finalists }.map { rawPlayerName(it.lastKnownName) }.sorted()
-        sendAnnouncement("runoff", broadcastMode("election.broadcast.runoff.mode", BroadcastMode.CHAT)) { raw ->
-            replaceBuiltins(raw, term + 1, extraPlaceholders = mapOf("finalists" to names.joinToString(", ")))
-        }
+        sendAnnouncement(
+            "runoff", broadcastMode("election.broadcast.runoff.mode", BroadcastMode.CHAT), term + 1,
+            extraPlaceholders = mapOf("finalists" to names.joinToString(", "))
+        )
     }
 
     private suspend fun endPreviousTerm(term: Int, settled: Boolean) {
@@ -1201,16 +1189,14 @@ class TermService internal constructor(
                 acknowledgeCleanup(previousTerm)
                 publishLifecycle(ElectionFinalizedEvent(electionTerm, ElectionFinalizedEvent.Outcome.VACANT))
                 if (!plugin.settings.isBlocked(SystemGateOption.BROADCASTS) && plugin.config.getBoolean("election.broadcast.enabled", true)) {
-                    sendAnnouncement("runoff_vacant", broadcastMode("election.broadcast.runoff.mode", BroadcastMode.CHAT)) {
-                        replaceBuiltins(it, termHuman)
-                    }
+                    sendAnnouncement("runoff_vacant", broadcastMode("election.broadcast.runoff.mode", BroadcastMode.CHAT), termHuman)
                 }
                 return
             }
             val chatLines = plugin.config.getStringList("election.broadcast.no_candidates.chat_lines").ifEmpty {
                 plugin.config.getString("election.broadcast.no_candidates.chat")?.let { listOf(it) } ?: emptyList()
             }
-            sendAnnouncement("no_candidates", mode, chatLines) { replaceBuiltins(it, termHuman) }
+            sendAnnouncement("no_candidates", mode, termHuman, chatLines)
 
             val now = Instant.now()
             val requestedStart = now.plus(plugin.settings.voteWindow)
@@ -1786,13 +1772,13 @@ class TermService internal constructor(
             val chosen = plugin.store.chosenPerks(endedTerm, winnerUuid)
             val customIds = chosen.asSequence()
                 .filter { it.startsWith("custom:", ignoreCase = true) }
-                .mapNotNull { it.substringAfter("custom:").toIntOrNull() }
+                .mapNotNull { it.substringAfter(':').toIntOrNull() }
                 .toSet()
 
             if (customIds.isEmpty()) return@withContext null
 
-            val requests = plugin.store.listRequests(endedTerm)
-                .filter { it.id in customIds && it.status == RequestStatus.APPROVED }
+            val requests = plugin.store.listRequestsForCandidate(endedTerm, winnerUuid, RequestStatus.APPROVED)
+                .filter { it.id in customIds }
 
             if (requests.isEmpty()) return@withContext null
             WinnerCustomPerksSnapshot(winnerUuid, requests)

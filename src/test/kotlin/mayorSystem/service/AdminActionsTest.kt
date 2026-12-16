@@ -579,11 +579,42 @@ class AdminActionsTest {
     }
 
     @Test
+    fun `settlement serializes approval and reset and rechecks staff access`() = runBlocking {
+        val store = mockk<MayorStore>(relaxed = true)
+        val plugin = mockAdminActionsPlugin(store)
+        val actor = mockk<Player>(relaxed = true)
+        var allowed = true
+        every { plugin.hasTermService() } returns true
+        every { actor.hasPermission(any<String>()) } answers { allowed }
+        val actions = AdminActions(plugin)
+        val pending = plugin.termService.withElectionWrite {
+            listOf(
+                async(start = CoroutineStart.UNDISPATCHED) { actions.setRequestStatus(actor, 1, 7, RequestStatus.DENIED) },
+                async(start = CoroutineStart.UNDISPATCHED) { actions.resetElectionTerms(actor) }
+            ).also { allowed = false }
+        }
+        pending.forEach { assertTrue(it.await() is ActionResult.Rejected) }
+        verify(exactly = 0) { store.setRequestStatus(any(), any(), any()) }
+        verify(exactly = 0) { store.resetTermData() }
+    }
+
+    @Test
+    fun `an already promoted request cannot be reported as denied`() = runBlocking {
+        val store = mockk<MayorStore>(relaxed = true)
+        val plugin = mockAdminActionsPlugin(store)
+        every { store.requestById(1, 7) } returns null
+        val result = AdminActions(plugin).setRequestStatus(null, 1, 7, RequestStatus.DENIED)
+        assertTrue(result is ActionResult.Rejected)
+        verify(exactly = 0) { store.setRequestStatus(any(), any(), any()) }
+    }
+
+    @Test
     fun `setRequestStatus writes request status with permission guard`() {
         val store = mockk<MayorStore>(relaxed = true)
         val plugin = mockAdminActionsPlugin(store)
         val actor = mockk<Player>(relaxed = true)
 
+        every { store.requestById(1, 7) } returns mockk()
         every { actor.hasPermission(Perms.ADMIN_PERKS_REQUESTS) } returns false
 
         val denied = runBlocking {
@@ -610,6 +641,7 @@ class AdminActionsTest {
         val plugin = mockAdminActionsPlugin(store, logger = logger)
         val boom = IllegalStateException("storage unavailable")
 
+        every { store.requestById(1, 7) } returns mockk()
         every { store.setRequestStatus(1, 7, RequestStatus.APPROVED) } throws boom
 
         val result = runBlocking {

@@ -40,6 +40,13 @@ class PerkSummaryLineTest {
     }
 
     @Test
+    fun `a perk title cannot insert an expansion into the elected announcement`() {
+        val line = perkSummaryLine(listOf("<gold>%player_name%</gold>"))!!
+        assertEquals(line, MiniMessageSafety.applyPlaceholderApiSafely(line) { error("unexpected expansion") })
+        assertTrue("％player_name％" in line)
+    }
+
+    @Test
     fun `plain names are joined and blank names are dropped`() {
         val line = perkSummaryLine(listOf("<white>Haste</white>", "<gold> </gold>", "<aqua>Luck</aqua>"))
         assertEquals("<gray>Perks:</gray> <yellow>Haste, Luck", line)

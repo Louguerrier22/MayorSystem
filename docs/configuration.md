@@ -55,6 +55,8 @@ Either privacy option hides ranked PlaceholderAPI values. Anonymous voting also 
 - `perks.command_execution.enable_console_commands`: controls command execution for non-effect perks.
 - `perks.command_execution.allow_roots`: allowlist for command roots that are blocked by default.
 
+Use one command per entry. MayorSystem skips entries containing control characters or line breaks. Only approved custom requests belonging to the elected mayor can run commands. Failed dispatches log the exception type without command arguments.
+
 ## Examples
 - [Example config.yml](examples/config.yml)
 - [Example messages.yml](examples/messages.yml)

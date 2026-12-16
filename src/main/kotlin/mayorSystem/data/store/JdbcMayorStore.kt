@@ -354,7 +354,9 @@ sealed class JdbcMayorStore(
             RegistrationMode.REAPPLY -> check(previous?.status == CandidateStatus.REMOVED && previous.stepdown)
             RegistrationMode.FORCE -> Unit
         }
-        val next = activeRecord(previous, uuid, name).copy(perksLocked = true, perks = perks.toMutableSet())
+        val selected = validSelections(term, uuid, perks)
+        check(selected.size == perks.size) { "Custom perk selection is no longer available" }
+        val next = activeRecord(previous, uuid, name).copy(perksLocked = true, perks = selected)
         commitWrite { connection ->
             upsertCandidateDb(connection, term, next)
             replacePerks(connection, term, uuid, next.perks)
@@ -753,12 +755,21 @@ sealed class JdbcMayorStore(
     // ------------------------------------------------------------------------
 
     override fun chosenPerks(termIndex: Int, candidate: UUID): Set<String> = readState {
-        candidatesByTerm[termIndex]?.get(candidate)?.perks?.toSet() ?: emptySet()
+        val chosen = candidatesByTerm[termIndex]?.get(candidate)?.perks ?: return@readState emptySet()
+        validSelections(termIndex, candidate, chosen)
     }
+
+    private fun validSelections(termIndex: Int, candidate: UUID, chosen: Set<String>) =
+        chosen.mapNotNullTo(linkedSetOf()) { id ->
+            if (!id.startsWith("custom:", ignoreCase = true)) return@mapNotNullTo id
+            val requestId = id.substringAfter(':').toIntOrNull() ?: return@mapNotNullTo null
+            val request = requestsByTerm[termIndex]?.get(requestId)
+            if (request?.candidate == candidate && request.status == RequestStatus.APPROVED) "custom:$requestId" else null
+        }
 
     override fun setChosenPerks(termIndex: Int, candidate: UUID, perks: Set<String>) = writeState {
         val rec = candidatesByTerm[termIndex]?.get(candidate) ?: return@writeState
-        val selected = perks.toSet()
+        val selected = validSelections(termIndex, candidate, perks)
         enqueueWrite { c -> runInTransaction(c) { replacePerks(c, termIndex, candidate, selected) } }
         rec.perks.clear()
         rec.perks.addAll(selected)
@@ -849,19 +860,25 @@ sealed class JdbcMayorStore(
 
     override fun setRequestStatus(termIndex: Int, requestId: Int, status: RequestStatus) = writeState {
         val record = requestsByTerm[termIndex]?.get(requestId) ?: return@writeState
+        val keepSelection = record.status == RequestStatus.APPROVED && status == RequestStatus.APPROVED
         record.status = status
         val candidate = record.candidate
-        val customId = "custom:$requestId"
-        val removedCustomPerk = status != RequestStatus.APPROVED &&
-            candidatesByTerm[termIndex]?.get(candidate)?.perks?.remove(customId) == true
+        val chosen = candidatesByTerm[termIndex]?.get(candidate)?.perks
+        val removed = if (keepSelection) emptyList() else chosen.orEmpty().filter {
+            it.startsWith("custom:", ignoreCase = true) && it.substringAfter(':').toIntOrNull() == requestId
+        }
+        chosen?.removeAll(removed.toSet())
         enqueueWrite { c ->
             runInTransaction(c) {
-                if (removedCustomPerk) {
-                    c.prepareStatement("DELETE FROM candidate_perks WHERE term=? AND uuid=? AND perk_id=?").use {
-                        it.setInt(1, termIndex)
-                        it.setString(2, candidate.toString())
-                        it.setString(3, customId)
-                        it.executeUpdate()
+                if (removed.isNotEmpty()) {
+                    c.prepareStatement("DELETE FROM candidate_perks WHERE term=? AND uuid=? AND perk_id=?").use { ps ->
+                        ps.setInt(1, termIndex)
+                        ps.setString(2, candidate.toString())
+                        for (id in removed) {
+                            ps.setString(3, id)
+                            ps.addBatch()
+                        }
+                        ps.executeBatch()
                     }
                 }
                 c.prepareStatement(

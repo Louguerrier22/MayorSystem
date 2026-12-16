@@ -731,26 +731,12 @@ class TermServiceTest {
         val service = termService()
         val mayorUuid = UUID.fromString("00000000-0000-0000-0000-000000000777")
 
-        val rendered = invokePrivateString(
-            service = service,
-            methodName = "replaceBuiltins",
-            argTypes = arrayOf(
-                String::class.java,
-                Int::class.javaPrimitiveType!!,
-                UUID::class.java,
-                String::class.java,
-                Map::class.java
-            ),
-            args = arrayOf(
-                "%mayor_name%|%mayor_display_name%",
-                4,
-                mayorUuid,
-                "Alice",
-                emptyMap<String, String>()
-            )
-        )
+        val rendered = service.replaceBuiltins("%mayor_name%|%mayor_display_name%", 4, mayorUuid, "Alice")
 
         assertEquals("Alice|Mayor Alice", plain.serialize(MayorBroadcasts.deserialize(rendered)))
+        val fallback = "Alice <Builder \\"
+        val names = service.replaceBuiltins("%mayor_name%|%mayor_display_name%", 4, mayorUuid, fallback)
+        assertEquals("$fallback|Mayor $fallback", plain.serialize(MayorBroadcasts.deserialize(names)))
     }
 
     @Test
@@ -966,15 +952,17 @@ class TermServiceTest {
         }
     }
 
-    private fun invokePrivateString(
-        service: TermService,
-        methodName: String,
-        argTypes: Array<Class<*>>,
-        args: Array<Any?>
-    ): String {
-        val method = TermService::class.java.getDeclaredMethod(methodName, *argTypes)
-        method.isAccessible = true
-        return method.invoke(service, *args) as String
+    @Test
+    fun `announcement values cannot introduce new placeholders`() {
+        val seen = mutableListOf<String>()
+        val rendered = termService().replaceBuiltins(
+            "%player_display_name% %server_name%", 4, extraPlaceholders = mapOf("player_display_name" to "%literal_name%")
+        ) { token ->
+            seen += token
+            "Server"
+        }
+        assertEquals(listOf("%server_name%"), seen)
+        assertEquals("%literal_name% Server", rendered)
     }
 
     private fun readField(target: Any, name: String): Any? {
