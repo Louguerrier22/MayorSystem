@@ -47,6 +47,7 @@ class BedrockMenusTest {
         every { plugin.guiTexts.get(any(), any(), Locale.FRENCH) } answers { firstArg<String>() }
         every { plugin.server.scheduler.runTask(plugin, capture(queued)) } returns mockk()
         every { plugin.voteAccess.currentElectionTerm(any()) } returns 4
+        every { plugin.voteAccess.voteAccessDenial(any(), any(), any()) } returns null
         every { plugin.voteAccess.roundCandidates(4) } returns entries.reversed()
         every { plugin.settings } returns mockk<Settings>(relaxed = true)
     }
@@ -58,14 +59,55 @@ class BedrockMenusTest {
         every { player.hasPermission(Perms.USE) } returns true
         every { player.hasPermission(Perms.VOTE) } returns false
         assertTrue(forms.open(player, MainMenu(plugin)))
-        assertTrue(labels.containsAll(listOf("menus.main.history.name", "menus.main.hall.name", "menus.main.compare.name")))
+        assertTrue(labels.contains("menus.status.title"))
+        assertTrue(labels.none { it in setOf("menus.main.history.name", "menus.main.hall.name", "menus.main.compare.name") })
         assertFalse(labels.contains("menus.main.vote.name"))
+        assertTrue(labels.contains("menus.main.browse.name"))
+        reply(labels.indexOf("menus.main.browse.name"))
+        verify { plugin.gui.open(player, any<mayorSystem.ui.menus.CandidatePickerMenu>()) }
         assertFalse(labels.contains("menus.main.reminders_off.name"))
         every { plugin.voteReminders.isEnabled(player) } returns true
         assertTrue(forms.open(player, MainMenu(plugin)))
         reply(labels.indexOf("menus.main.reminders_on.name"))
         val reminders = plugin.voteReminders
         verify(exactly = 1) { reminders.toggle(player, true) }
+    }
+
+    @Test
+    fun `comparison is on the ballot and requires menu access`() {
+        every { player.hasPermission(Perms.USE) } returns false
+        assertTrue(forms.open(player, VoteMenu(plugin)))
+        assertFalse(labels.contains("menus.main.compare.name"))
+        every { player.hasPermission(Perms.USE) } returns true
+        assertTrue(forms.open(player, VoteMenu(plugin)))
+        reply(labels.indexOf("menus.main.compare.name"))
+        verify { plugin.gui.open(player, any<mayorSystem.ui.menus.CandidatePickerMenu>()) }
+    }
+
+    @Test
+    fun `a locked ballot keeps comparison accessible while voting is open`() {
+        every { plugin.termService.computeCached(any()) } returns (3 to 4)
+        every { plugin.termService.electionTimeLeft(any(), any(), any()) } returns null
+        every { plugin.voteAccess.isElectionOpen(any(), 4) } returns true
+        every { player.hasPermission(Perms.USE) } returns true
+        every { plugin.voteAccess.voteAccessDenial(4, viewer, any()) } returns
+            mayorSystem.service.VoteAccessService.Denial("public.vote_already")
+        assertTrue(forms.open(player, MainMenu(plugin)))
+        reply(labels.indexOf("menus.main.vote.name"))
+        verify { plugin.gui.open(player, any<mayorSystem.ui.menus.CandidatePickerMenu>()) }
+    }
+
+    @Test
+    fun `returning to the ballot after comparing keeps the Bedrock page`() {
+        every { player.hasPermission(Perms.USE) } returns true
+        val ballot = VoteMenu(plugin)
+        assertTrue(forms.open(player, ballot))
+        reply(labels.indexOf("menus.vote.controls.next.name"))
+        assertEquals("Player8", labels.first())
+        reply(labels.indexOf("menus.main.compare.name"))
+        verify { plugin.gui.open(player, any<mayorSystem.ui.menus.CandidatePickerMenu>()) }
+        assertTrue(forms.open(player, ballot))
+        assertEquals("Player8", labels.first())
     }
 
     private fun reply(index: Int) {

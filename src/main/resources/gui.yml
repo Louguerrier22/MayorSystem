@@ -40,13 +40,15 @@ menus:
     header:
       name: <gold>🏛 %title_name% · Election status</gold>
       lore:
-        click_view: <gray>Click to view:</gray> <white>Status & Timeline</white>
+        click_view: <gray>View timeline, history and Hall of Fame.</gray>
         current_term_active: <gray>Current term:</gray> <white>#%term%</white>
         current_term_not_started: <gray>Current term:</gray> <white>Not started</white>
         election_closed: <red>Election is CLOSED</red>
         election_open: <green>Election is OPEN</green>
         hint: <dark_gray>Use the buttons below.</dark_gray>
         mayor: <gray>%title_name%:</gray> <white>%mayor%</white>
+    browse:
+      name: <aqua>Browse candidates</aqua>
     vote:
       name: <aqua>🗳 Vote</aqua>
       lore:
@@ -1736,18 +1738,18 @@ layouts:
   admin_settings_term: []
   candidate: []
   candidate_comparison: []
-  election_archive: []
-  candidate_picker: []
   candidate_perks_view: []
   mayor_profile: []
-  status: []
   # Slots 0 to 44
+  status: []
+  election_archive: []
   admin: []
   admin_election: []
   admin_fake_vote_adjust: []
   admin_settings: []
   main: []
   # Slots 0 to 53
+  candidate_picker: []
   admin_apply_ban_search: []
   admin_audit: []
   admin_candidates: []

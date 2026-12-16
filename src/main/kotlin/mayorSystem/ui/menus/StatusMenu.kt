@@ -1,6 +1,7 @@
 package mayorSystem.ui.menus
 
 import mayorSystem.MayorPlugin
+import mayorSystem.security.Perms
 import mayorSystem.ui.Menu
 import net.kyori.adventure.text.Component
 import org.bukkit.Material
@@ -13,7 +14,7 @@ import java.time.format.DateTimeFormatter
 class StatusMenu(plugin: MayorPlugin) : Menu(plugin, "status") {
 
     override val title: Component get() = gc("menus.status.title")
-    override val rows: Int = 4
+    override val rows: Int = 5
 
     override fun draw(player: Player, inv: Inventory) {
         border(inv)
@@ -41,7 +42,7 @@ class StatusMenu(plugin: MayorPlugin) : Menu(plugin, "status") {
         val electionOpen = plugin.voteAccess.isElectionOpen(now, safeElectionTerm)
 
         inv.setItem(
-            13,
+            21,
             icon(
                 Material.CLOCK,
                 g("menus.status.timeline.name"),
@@ -52,7 +53,7 @@ class StatusMenu(plugin: MayorPlugin) : Menu(plugin, "status") {
                     ),
                     g("menus.status.timeline.lore.next_term", mapOf("term" to (safeElectionTerm + 1).toString())),
                     "",
-                    electionCountdown(now, safeElectionTerm, electionOpen, 13 to 3),
+                    electionCountdown(now, safeElectionTerm, electionOpen, 21 to 3),
                     g("menus.status.timeline.lore.term_start", mapOf("time" to fmt.format(times.termStart))),
                     g("menus.status.timeline.lore.voting_open", mapOf("time" to fmt.format(times.electionOpen))),
                     g("menus.status.timeline.lore.voting_close", mapOf("time" to fmt.format(times.electionClose))),
@@ -77,7 +78,7 @@ class StatusMenu(plugin: MayorPlugin) : Menu(plugin, "status") {
         }
 
         inv.setItem(
-            21,
+            19,
             icon(
                 Material.GOLDEN_HELMET,
                 g("menus.status.current_mayor.name"),
@@ -85,9 +86,9 @@ class StatusMenu(plugin: MayorPlugin) : Menu(plugin, "status") {
             )
         )
         if (currentMayorUuid != null && currentTerm >= 0) {
-            val item = inv.getItem(21)
+            val item = inv.getItem(19)
             if (item != null) {
-                set(21, item) { p, _ ->
+                set(19, item) { p, _ ->
                     val mayorName = plugin.playerDisplayNames.resolveMayor(
                         currentMayorUuid,
                         mayorFallbackName(currentTerm, currentMayorUuid)
@@ -144,9 +145,9 @@ class StatusMenu(plugin: MayorPlugin) : Menu(plugin, "status") {
             g("menus.status.election.name"),
             leaderLore
         )
-        inv.setItem(23, electionItem)
+        inv.setItem(4, electionItem)
         if (canOpenRanking) {
-            set(23, electionItem) { p, _ ->
+            set(4, electionItem) { p, _ ->
                 plugin.gui.open(
                     p,
                     ElectionRankingMenu(
@@ -158,8 +159,16 @@ class StatusMenu(plugin: MayorPlugin) : Menu(plugin, "status") {
             }
         }
 
-        inv.setItem(27, icon(Material.ARROW, g("menus.common.back.name")))
-        set(27, inv.getItem(27)!!) { p -> plugin.gui.open(p, MainMenu(plugin)) }
+        if (player.hasPermission(Perms.USE)) {
+            inv.button(23, iconCfg(Material.WRITTEN_BOOK, "menus.main.history")) { p ->
+                openElectionArchive(plugin, p, hall = false)
+            }
+            inv.button(25, iconCfg(Material.GOLD_INGOT, "menus.main.hall")) { p ->
+                openElectionArchive(plugin, p, hall = true)
+            }
+        }
+
+        inv.back(36) { MainMenu(plugin) }
     }
 
     private fun mayorFallbackName(term: Int, uuid: java.util.UUID): String =

@@ -8,9 +8,9 @@ import mayorSystem.platform.paper.BedrockForms
 import mayorSystem.platform.paper.FloodgateForms
 import mayorSystem.security.Perms
 import mayorSystem.messaging.MiniMessageSafety
-import mayorSystem.ui.menus.openElectionArchive
-import mayorSystem.ui.menus.openCandidatePicker
+import mayorSystem.ui.menus.CandidatePickerMenu
 import mayorSystem.ui.menus.MainMenu
+import mayorSystem.ui.menus.openBallot
 import mayorSystem.ui.menus.StatusMenu
 import mayorSystem.ui.menus.VoteConfirmMenu
 import mayorSystem.ui.menus.VoteMenu
@@ -32,7 +32,7 @@ internal class BedrockMenus(
         sessions.remove(viewer)
     }
 
-    fun open(player: Player, menu: Menu, page: Int = 0): Boolean {
+    fun open(player: Player, menu: Menu, page: Int = (menu as? VoteMenu)?.bedrockPage ?: 0): Boolean {
         if (menu.renderedAsInventory || !forms.available()) return false
         val viewer = player.uniqueId
         val settings = plugin.settings
@@ -79,17 +79,11 @@ internal class BedrockMenus(
                 DisplayTextParser.plain(plugin.clockLabel(now, election, open, player.locale()))
             ).joinToString("\n")
             return Page(text("main.title"), body, buildList {
-                if (player.hasPermission(Perms.VOTE)) add(Button(text("main.vote.name")) {
-                    val denial = plugin.voteAccess.voteAccessDenial(election, player.uniqueId)
-                    if (denial != null) plugin.messages.msg(player, denial.messageKey, denial.placeholders)
-                    else plugin.gui.open(player, VoteMenu(plugin))
+                val canVote = player.hasPermission(Perms.VOTE)
+                if (canVote || player.hasPermission(Perms.USE)) add(Button(text(if (canVote) "main.vote.name" else "main.browse.name")) {
+                    plugin.openBallot(player, election) { key, values -> plugin.messages.msg(player, key, values) }
                 })
                 add(Button(text("status.title")) { plugin.gui.open(player, StatusMenu(plugin)) })
-                if (player.hasPermission(Perms.USE)) {
-                    add(Button(text("main.compare.name")) { openCandidatePicker(plugin, player) })
-                    add(Button(text("main.history.name")) { openElectionArchive(plugin, player, false) })
-                    add(Button(text("main.hall.name")) { openElectionArchive(plugin, player, true) })
-                }
                 val enabled = plugin.voteReminders.isEnabled(player)
                 if (player.hasPermission(if (enabled) Perms.USE else Perms.VOTE)) {
                     add(Button(text(if (enabled) "main.reminders_on.name" else "main.reminders_off.name")) {
@@ -103,12 +97,14 @@ internal class BedrockMenus(
 
         fun candidates(menu: VoteMenu, page: Int): Page {
             val term = plugin.voteAccess.currentElectionTerm()
-            val runoff = plugin.store.runoff(term) != null
+            val round = plugin.store.runoff(term)
+            val runoff = round != null
             val candidates = plugin.voteAccess.roundCandidates(term)
                 .filter { it.status == CandidateStatus.ACTIVE }
                 .sortedBy { it.lastKnownName.lowercase() }
             val pages = menuPageCount(candidates.size, 8)
             val index = page.coerceIn(0, pages - 1)
+            menu.bedrockPage = index
             val title = text("vote.title_page", "page" to (index + 1).toString(), "total_pages" to pages.toString())
             val body = if (candidates.isEmpty()) text("status.election.lore.no_candidates")
                 else if (runoff) text("vote.header.lore.runoff")
@@ -120,6 +116,11 @@ internal class BedrockMenus(
                 for (candidate in candidates.drop(index * 8).take(8)) {
                     add(Button(label(candidate.lastKnownName)) {
                         plugin.gui.open(player, VoteConfirmMenu(plugin, term, candidate.uuid, runoff))
+                    })
+                }
+                if (player.hasPermission(Perms.USE)) {
+                    add(Button(text("main.compare.name")) {
+                        plugin.gui.open(player, CandidatePickerMenu(plugin, term, round) { menu })
                     })
                 }
                 if (index > 0) add(Button(text("vote.controls.prev.name")) { changePage(index - 1) })

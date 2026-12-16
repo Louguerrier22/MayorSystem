@@ -9,6 +9,7 @@ import java.nio.file.LinkOption
 import java.util.Locale
 
 internal val legacyGuiDefaults = mapOf(
+    "menus.main.header.lore.click_view" to "<gray>Click to view:</gray> <white>Status & Timeline</white>",
     "menus.main.header.name" to "<gold>🏛 %title_name% System</gold>",
     "menus.main.vote.lore.pick" to "<gray>Pick a candidate.</gray>",
     "menus.main.apply.name" to "<yellow>📜 Apply</yellow>",

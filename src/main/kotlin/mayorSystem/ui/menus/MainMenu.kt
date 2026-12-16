@@ -62,26 +62,13 @@ class MainMenu(plugin: MayorPlugin) : Menu(plugin, "main") {
         )
         set(4, inv.getItem(4)!!) { p -> plugin.gui.open(p, StatusMenu(plugin)) }
 
-        if (player.hasPermission(Perms.USE)) {
-            inv.button(11, iconCfg(Material.WRITTEN_BOOK, "menus.main.history")) { p ->
-                openElectionArchive(plugin, p, hall = false)
-            }
-            inv.button(15, iconCfg(Material.GOLDEN_HELMET, "menus.main.hall")) { p ->
-                openElectionArchive(plugin, p, hall = true)
-            }
-            inv.button(29, iconCfg(Material.SPYGLASS, "menus.main.compare")) { p ->
-                if (requirePerm(p, Perms.USE) && plugin.gui.canOpenMenus(p)) {
-                    openCandidatePicker(plugin, p)
-                }
-            }
-        }
-
-        if (player.hasPermission(Perms.VOTE)) {
+        val canVote = player.hasPermission(Perms.VOTE)
+        if (canVote || player.hasPermission(Perms.USE)) {
             inv.setItem(
                 20,
                 icon(
                     Material.PAPER,
-                    g("menus.main.vote.name"),
+                    g(if (canVote) "menus.main.vote.name" else "menus.main.browse.name"),
                     listOf(
                         if (electionOpen) g("menus.main.vote.lore.open") else g("menus.main.vote.lore.closed"),
                         countdown,
@@ -91,12 +78,7 @@ class MainMenu(plugin: MayorPlugin) : Menu(plugin, "main") {
             )
             set(20, inv.getItem(20)!!) { p, _ ->
                 if (!requireNotBlocked(p, mayorSystem.config.SystemGateOption.ACTIONS)) return@set
-                val denial = plugin.voteAccess.voteAccessDenial(electionTerm, p.uniqueId, Instant.now())
-                if (denial != null) {
-                    denyMsg(p, denial.messageKey, denial.placeholders)
-                    return@set
-                }
-                plugin.gui.open(p, VoteMenu(plugin))
+                plugin.openBallot(p, electionTerm) { key, values -> denyMsg(p, key, values) }
             }
         }
 
@@ -169,7 +151,7 @@ class MainMenu(plugin: MayorPlugin) : Menu(plugin, "main") {
         if (player.hasPermission(if (reminders) Perms.USE else Perms.VOTE)) {
             val key = if (reminders) "menus.main.reminders_on" else "menus.main.reminders_off"
             val bell = iconCfg(Material.BELL, key)
-            inv.button(33, if (reminders) glow(bell) else bell) { p ->
+            inv.button(44, if (reminders) glow(bell) else bell) { p ->
                 if (!requirePerm(p, if (reminders) Perms.USE else Perms.VOTE)) return@button
                 if (!reminders && !plugin.gui.canOpenMenus(p)) return@button
                 plugin.voteReminders.toggle(p, reminders)

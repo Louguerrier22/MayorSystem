@@ -7,8 +7,8 @@ Most server-owner setup can be done from in-game menus instead of editing files 
 - Status menu
 - Election ranking menu
 - Vote menu and vote confirm menu
-- Compare candidates from the main menu or a candidate’s voting profile. Choose two active candidates to see their bios and perks. The command `/mayor compare <first> <second>` opens the same comparison.
-- Election history lists completed terms. Hall of Fame ranks mayors by wins, with the most recent win breaking ties.
+- Compare candidates from Vote or a candidate’s voting profile. Players without voting permission and players with a locked ballot open the comparison picker directly from the same slot. Choose two active candidates to see their bios and perks. The command `/mayor compare <first> <second>` opens the same comparison.
+- Open Status for Election history and the Hall of Fame. Election history lists completed terms. Hall of Fame ranks mayors by wins, with the most recent win breaking ties.
 - The bell toggles private voting reminders. A glowing bell means reminders are on. You get one reminder in the last 24 hours of a round if you are online, eligible and have not voted.
 - Candidate menu
 - Candidate perk catalog, section, and selected-perks menus
@@ -41,9 +41,9 @@ Use **Elections → Preview election result** to see the outcome without ending 
 
 ## Change button positions
 
-Edit the existing `layouts` section at the bottom of [gui.yml](examples/gui.yml). Each inventory has its own entry. Count slots from zero, left to right, nine per row. The main menu has slots 0–44. Status is at 4, Election history at 11, Hall of Fame at 15, Vote at 20, Run for office at 22, My campaign at 24, Compare candidates at 29, Voting reminders at 33 and Staff at 40.
+Edit the existing `layouts` section at the bottom of [gui.yml](examples/gui.yml). Each inventory has its own entry. Count slots from zero, left to right, nine per row. The main menu has slots 0–44. Status is at 4, Vote at 20, Run for office at 22, My campaign at 24, Staff at 40 and Voting reminders at 44. In Status, the live ranking is at 4, Current mayor at 19, Timeline at 21, Election history at 23, Hall of Fame at 25 and Back at 36. Compare candidates is at 48 in Vote. Check existing layout swaps against these positions when upgrading.
 
-To swap Vote with Apply and move Staff to the bottom right, change the `main` entry to match this example.
+To swap Vote with Apply and swap Staff with the reminder bell, change the `main` entry to match this example.
 
 ```yaml
 layouts:

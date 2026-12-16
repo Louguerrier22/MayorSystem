@@ -16,6 +16,18 @@ import org.bukkit.inventory.Inventory
 import java.time.Instant
 import java.util.UUID
 
+internal fun MayorPlugin.openBallot(player: Player, term: Int, deny: (String, Map<String, String>) -> Unit) {
+    val denial = voteAccess.voteAccessDenial(term, player.uniqueId)
+    val voter = player.hasPermission(Perms.VOTE)
+    when {
+        denial != null && denial.messageKey != "public.vote_already" -> deny(denial.messageKey, denial.placeholders)
+        voter && denial == null -> gui.open(player, VoteMenu(this))
+        player.hasPermission(Perms.USE) -> gui.open(player, CandidatePickerMenu(this, term) { MainMenu(this) })
+        denial != null -> deny(denial.messageKey, denial.placeholders)
+        else -> deny("errors.no_permission", emptyMap())
+    }
+}
+
 class VoteMenu(plugin: MayorPlugin) : Menu(plugin, "vote") {
 
     override val title: Component get() = gc("menus.vote.title")
@@ -50,6 +62,7 @@ class VoteMenu(plugin: MayorPlugin) : Menu(plugin, "vote") {
     private var sortMode: SortMode = SortMode.ONLINE_FIRST
     private var filter: String = ""
     private var page: Int = 0
+    internal var bedrockPage = 0
     private var perkSortStrict: Boolean = false
     private var perkSortPerks: LinkedHashSet<String> = linkedSetOf()
 
@@ -280,7 +293,7 @@ class VoteMenu(plugin: MayorPlugin) : Menu(plugin, "vote") {
             inv.setItem(statusSlot, icon(Material.BARRIER, g("menus.vote.receipt.closed")))
         }
 
-        val canVoteThisTerm = plugin.voteAccess.voteAccessDenial(term, player.uniqueId, now) == null
+        val canVoteThisTerm = player.hasPermission(Perms.VOTE) && plugin.voteAccess.voteAccessDenial(term, player.uniqueId, now) == null
 
         if (candidatePage.shown.isEmpty()) {
             val filtered = filter.isNotBlank() || sortMode == SortMode.PERK_MATCH && perkSortPerks.isNotEmpty()
@@ -328,9 +341,9 @@ class VoteMenu(plugin: MayorPlugin) : Menu(plugin, "vote") {
                 }
 
                 add("")
-                if (c.status == CandidateStatus.ACTIVE) {
+                if (canVoteThisTerm && c.status == CandidateStatus.ACTIVE) {
                     add(g("menus.vote.candidate.lore.click_vote"))
-                } else {
+                } else if (c.status != CandidateStatus.ACTIVE) {
                     add(g("menus.vote.candidate.lore.not_eligible"))
                 }
             }

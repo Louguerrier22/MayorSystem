@@ -15,12 +15,6 @@ import org.bukkit.inventory.Inventory
 import java.time.Instant
 import java.util.UUID
 
-internal fun openCandidatePicker(plugin: MayorPlugin, player: Player) {
-    if (!plugin.isReady() || !player.hasPermission(Perms.USE)) return
-    val term = plugin.voteAccess.currentElectionTerm()
-    plugin.gui.open(player, CandidatePickerMenu(plugin, term) { MainMenu(plugin) })
-}
-
 internal fun MayorPlugin.canCompareCandidates(player: Player, term: Int, round: RunoffRound?): Boolean {
     if (!isReady() || !player.hasPermission(Perms.USE)) return false
     if ((settings.isDisabled(SystemGateOption.ACTIONS) || !settings.publicEnabled) && !Perms.isAdmin(player)) {

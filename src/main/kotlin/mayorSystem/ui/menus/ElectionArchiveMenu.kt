@@ -87,7 +87,7 @@ private class ElectionArchiveMenu(
 
     override fun draw(player: Player, inv: Inventory) {
         border(inv)
-        inv.back(36) { MainMenu(plugin) }
+        inv.back(36) { StatusMenu(plugin) }
         if (page.index > 0) {
             inv.button(39, icon(Material.ARROW, g("menus.election_archive.previous"))) { viewer: Player ->
                 openElectionArchivePage(plugin, viewer, hall, page.index - 1)
