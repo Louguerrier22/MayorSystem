@@ -46,5 +46,5 @@ Use a trusted previous server JAR. The compatibility check loads its database im
 Use a trusted Paper test installation with an accepted `eula.txt` beside the Paper JAR and a compatible LuckPerms Bukkit JAR. The script creates a temporary server bound to loopback with fresh plugin data. It checks startup, the admin commands, a forced winner, rejection of an invalid layout, recovery and shutdown. It leaves the test installation alone. Use `--cache` with a test server directory to reuse cached libraries or `--java` to choose the Java executable.
 
 ```sh
-python3 scripts/paper-smoke.py --paper /path/to/paper.jar --luckperms /path/to/LuckPerms.jar --plugin build/libs/MayorSystem-1.1.10.jar
+python3 scripts/paper-smoke.py --paper /path/to/paper.jar --luckperms /path/to/LuckPerms.jar --plugin build/libs/MayorSystem-1.2.0.jar
 ```
