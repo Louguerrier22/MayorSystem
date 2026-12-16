@@ -28,6 +28,10 @@ Run `./gradlew apiJar` to build the API for this checkout. For 1.2.0, the output
 
 Use the `-all` jar for local tests and the [offline storage tool](storage.md#offline-backups-and-backend-transfers). Use the normal jar for server installs and uploads.
 
+## Documentation site
+
+Use Node.js 22.23.4 or newer for the Astro build. From the repository root, run `npm ci` and `npm run build`. The static files are written to `dist/`. The site build uses the latest public GitHub release when available and falls back to `src/data/project.json` when offline. These npm dependencies are separate from the plugin JAR.
+
 ## Verification
 
 Use Java 21 and Python 3.10 or later. Run the scripts from the project root. On Windows use `gradlew.bat` and `python`.
