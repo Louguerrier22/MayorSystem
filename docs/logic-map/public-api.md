@@ -8,7 +8,8 @@ flowchart TD
     API["MayorSystemApi\nsingle addon entrypoint"]
     Impl["platform.paper.api\nruntime implementation"]
     Snapshots["api.snapshot\nimmutable DTOs"]
-    Events["api.events\nMayorPerksAppliedEvent\nMayorPerksClearedEvent"]
+    Events["api.events\nPerk events and election lifecycle events"]
+    Elections["TermService"]
     Registry["AddonPerkSourceRegistry"]
     Config["perks.sections.*\nmissing keys only"]
     Perks["PerkService reload"]
@@ -22,6 +23,7 @@ flowchart TD
     Registry --> Config
     Registry --> Perks
     Perks --> Events
+    Elections --> Events
     Events --> Addon
 ```
 

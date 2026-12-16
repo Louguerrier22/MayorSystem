@@ -48,8 +48,8 @@ class PaperListenerRegistrar(
     }
 
     fun registerPlaceholderExpansion(): MayorPlaceholderExpansion? {
-        if (plugin.server.pluginManager.getPlugin("PlaceholderAPI") == null) return null
-        return MayorPlaceholderExpansion(plugin).also { it.register() }
+        if (!plugin.server.pluginManager.isPluginEnabled("PlaceholderAPI")) return null
+        return MayorPlaceholderExpansion(plugin).takeIf { it.register() }
     }
 
     fun registerEconomyRefreshListener() {

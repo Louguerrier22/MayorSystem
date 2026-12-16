@@ -5,6 +5,7 @@ import me.clip.placeholderapi.expansion.PlaceholderExpansion
 import mayorSystem.data.CandidateEntry
 import mayorSystem.messaging.DisplayTextParser
 import mayorSystem.util.LeaderboardLimits
+import java.time.Instant
 import org.bukkit.Bukkit
 import org.bukkit.entity.Player
 
@@ -37,17 +38,22 @@ class MayorPlaceholderExpansion(private val plugin: MayorPlugin) : PlaceholderEx
     override fun onPlaceholderRequest(player: Player?, params: String): String? {
         if (!plugin.isReady()) return ""
 
-        when (params.lowercase()) {
+        val key = params.lowercase()
+        when (key) {
             "title_name" -> return plugin.settings.titleName
             "title_name_lower" -> return plugin.settings.titleNameLower()
             "title_display" -> return legacyTitle(plugin.settings.resolvedTitlePlayerPrefix())
             "title_tag" -> return "&6[${plugin.settings.titleName}]"
         }
 
-        val (_, electionTerm) = plugin.termService.computeNow()
-        val term = electionTerm
-        if (params.equals("leaderboard_term", ignoreCase = true)) {
-            return if (term >= 0) (term + 1).toString() else ""
+        val (currentTerm, term) = plugin.termService.computeNow()
+        when (key) {
+            "current_term" -> return displayTerm(currentTerm)
+            "election_term", "leaderboard_term" -> return displayTerm(term)
+            "election_open" -> return (term >= 0 &&
+                plugin.termService.isElectionOpen(Instant.now(), term, persistPause = false)).toString()
+            "election_opens_at" -> return if (term >= 0) plugin.termService.timesFor(term).electionOpen.toString() else ""
+            "election_closes_at" -> return if (term >= 0) plugin.termService.timesFor(term).electionClose.toString() else ""
         }
 
         val parts = params.split('_')
@@ -57,7 +63,7 @@ class MayorPlaceholderExpansion(private val plugin: MayorPlugin) : PlaceholderEx
             val field = parts.drop(2).joinToString("_").lowercase()
             val entries = leaderboard(term, pos.coerceAtMost(LeaderboardLimits.MAX_ENTRIES))
             val entry = entries.getOrNull(pos - 1) ?: return ""
-            if (!plugin.isReady() || plugin.settings.hideLiveResults) return ""
+            if (!plugin.isReady() || rankingsHidden()) return ""
             return when (field) {
                 "name" -> entry.candidate.lastKnownName
                 "display_name" -> entry.displayName
@@ -70,8 +76,12 @@ class MayorPlaceholderExpansion(private val plugin: MayorPlugin) : PlaceholderEx
         return ""
     }
 
+    private fun rankingsHidden() = plugin.settings.run { hideLiveResults || anonymousVoting }
+
+    private fun displayTerm(term: Int): String = if (term >= 0) (term + 1).toString() else ""
+
     private fun leaderboard(term: Int, limit: Int): List<LeaderboardEntrySnapshot> {
-        if (term < 0 || plugin.settings.hideLiveResults) return emptyList()
+        if (term < 0 || rankingsHidden()) return emptyList()
         val safeLimit = limit.coerceIn(1, LeaderboardLimits.MAX_ENTRIES)
         val now = System.currentTimeMillis()
         val cached = snapshot

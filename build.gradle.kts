@@ -87,6 +87,12 @@ repositories {
             includeModule("team.unnamed", "creative-api")
         }
     }
+    maven("https://nexus.scarsz.me/content/groups/public/") {
+        content { includeModule("com.discordsrv", "discordsrv") }
+    }
+    maven("https://jitpack.io") {
+        content { includeModule("com.github.plan-player-analytics", "Plan") }
+    }
 }
 
 java {
@@ -137,6 +143,8 @@ dependencies {
     compileOnly("com.nexomc:nexo:1.29.1") { isTransitive = false }
     // Public type returned by Nexo's Shift.fontProvider (same version as Nexo's API POM).
     compileOnly("team.unnamed:creative-api:1.15.3") { isTransitive = false }
+    compileOnly("com.discordsrv:discordsrv:1.30.2") { isTransitive = false }
+    compileOnly("com.github.plan-player-analytics:Plan:5.8.3638") { isTransitive = false }
 
     // Runtime libraries are declared in plugin.yml for the slim Spigot upload jar.
     // Shadow can still build an optional -all jar for local/offline testing.
@@ -168,6 +176,7 @@ dependencies {
     testImplementation("net.luckperms:api:5.5")
     testImplementation("com.nexomc:nexo:1.29.1") { isTransitive = false }
     testImplementation("team.unnamed:creative-api:1.15.3") { isTransitive = false }
+    testImplementation("com.github.plan-player-analytics:Plan:5.8.3638") { isTransitive = false }
 }
 
 tasks.processResources {

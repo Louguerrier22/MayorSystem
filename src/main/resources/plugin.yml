@@ -13,6 +13,8 @@ softdepend:
   - SystemSkyblockStyleSystem
   - SystemSkyblockStyle
   - PlaceholderAPI
+  - DiscordSRV
+  - Plan
   - LuckPerms
   - DeluxeTags
   - DecentHolograms

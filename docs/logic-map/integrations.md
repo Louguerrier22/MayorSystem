@@ -6,6 +6,7 @@ flowchart TB
     Economy["EconomyProvider\nVaultEconomyProvider / no economy"]
     Permissions["PermissionGroupProvider\nLuckPerms / no group provider"]
     Placeholders["PlaceholderBridge + MayorPlaceholderExpansion\nPlaceholderAPI optional"]
+    Elections["ElectionIntegrations\nDiscordSRV announcements and Plan server data"]
     Tags["DisplayTagProvider\nDeluxeTags optional"]
     NPC["NpcBackend + MayorNpcProvider\nCitizens, FancyNpcs, disabled"]
     Holograms["HologramBackend + LeaderboardHologramProvider\nDecentHolograms, FancyHolograms, disabled"]
@@ -15,6 +16,7 @@ flowchart TB
     Runtime --> Economy
     Runtime --> Permissions
     Runtime --> Placeholders
+    Runtime --> Elections
     Runtime --> Tags
     Runtime --> NPC
     Runtime --> Holograms

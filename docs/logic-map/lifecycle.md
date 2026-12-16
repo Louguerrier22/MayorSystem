@@ -10,9 +10,9 @@ flowchart TD
     Register["Register commands, listeners, API service, placeholders"]
     Bootstrap["Async store load"]
     Fail["Fail closed\ndisable plugin on store startup failure"]
-    Ready["Main-thread bootstrap\ntick terms, rebuild perks, sync displays, mark ready"]
+    Ready["Main-thread bootstrap\ntick terms, rebuild perks, register optional Plan data, sync displays"]
     Disable["MayorPlugin.onDisable"]
-    Shutdown["Unregister API/placeholders\nstop term runner\ncleanup displays/rewards\nflush skins\ncancel coroutines\nshutdown audit/store"]
+    Shutdown["Unregister API/placeholders/Plan\nstop term runner\ncleanup displays/rewards\nflush skins\ncancel coroutines\nshutdown audit/store"]
 
     Enable --> Runtime --> Defaults --> Services --> Integrations --> Register --> Bootstrap
     Bootstrap -->|store load failed| Fail

@@ -27,6 +27,20 @@ The default is off. Java players and servers without a compatible Floodgate form
 - Used in messages, broadcasts, and the MayorSystem placeholder expansion.
 - See [placeholders](placeholders.md).
 
+## DiscordSRV
+
+Install DiscordSRV and add a mapping in its `Channels` configuration for a game channel dedicated to MayorSystem. Set `integrations.discordsrv.enabled` to `true` and set `integrations.discordsrv.channel` to that mapping's game channel name. The default is `mayorsystem`. Apply the configuration with `/mayor admin reload`.
+
+Discord receives opening, extension, and finalization notices with the term number and lifecycle status. Messages contain no player names, UUIDs, or ballot details. The broadcasts pause setting also pauses these notices. A missing channel or disconnected provider skips delivery. Notices are best effort and MayorSystem does not queue them for replay.
+
+## Plan
+
+Install Plan, set `integrations.plan.enabled` to `true`, and run `/mayor admin reload`. The MayorSystem extension appears in Plan's server data. It reports the latest term with a recorded winner or terminal vacancy and the total number of recorded ballots for that term. The total excludes staff vote adjustments. Anonymous voting hides the total. Live results and player records stay out of the extension.
+
+After reloading Plan from its own command, reload MayorSystem to register the extension again.
+
+Both integrations are off by default. To stop future data sharing, set the relevant `enabled` value to `false` and reload. DiscordSRV and Plan manage data already delivered to them.
+
 ## Nexo
 - Optional glyph support uses Nexo's own glyph and shift resolvers in display names, menu titles/items, configured messages, and broadcasts. Use `<glyph:your_glyph_id>` and `<shift:-8>` with the glyph IDs defined on your server. Nexo handles custom fonts, bitmap arguments, and glyph colors; MayorSystem includes no server-specific rank table or resource pack.
 - Glyph definitions are read from the installed Nexo plugin. Reloading Nexo affects newly parsed text without restarting MayorSystem. Existing display-reward tag prefixes have a 750 ms cache, and open menus refresh when reopened.

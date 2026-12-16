@@ -24,6 +24,25 @@ import org.bukkit.configuration.file.YamlConfiguration
 
 class SqliteMayorStoreTest {
     @Test
+    fun `winner publication waits for successful queued persistence`() {
+        for (queued in listOf(false, true)) {
+            withStore({
+                set("data.store.sqlite.async_writes", queued)
+                set("data.store.sqlite.strict", !queued)
+            }) { store ->
+                val connection = SqliteMayorStore::class.java.getDeclaredField("conn").apply { isAccessible = true }.get(store) as java.sql.Connection
+                connection.createStatement().use {
+                    it.execute("CREATE TRIGGER reject_winner BEFORE INSERT ON terms BEGIN SELECT RAISE(ABORT, 'test'); END")
+                }
+                val id = UUID.randomUUID()
+                assertFailsWith<java.sql.SQLException> { store.commitWinner(1, id, "Alice") }
+                assertNull(store.winner(1))
+                assertFalse(store.hasEverBeenMayor(id))
+            }
+        }
+    }
+
+    @Test
     fun `a confirmed commit is never reported as a failed application after cleanup fails`() = withStore { store ->
         val field = SqliteMayorStore::class.java.getDeclaredField("conn").apply { isAccessible = true }
         val connection = field.get(store) as java.sql.Connection

@@ -1,6 +1,10 @@
 package mayorSystem.elections
 
 import mayorSystem.MayorPlugin
+import mayorSystem.api.events.ElectionExtendedEvent
+import mayorSystem.api.events.ElectionFinalizedEvent
+import mayorSystem.api.events.ElectionLifecycleEvent
+import mayorSystem.api.events.ElectionOpenedEvent
 import mayorSystem.data.store.RegistrationMode
 import mayorSystem.config.Settings
 import mayorSystem.data.MayorStore
@@ -66,7 +70,13 @@ data class TermTimes(
  *
  * The goal is: no matter what admins do, every component reads from the same source of truth.
  */
-class TermService(private val plugin: MayorPlugin) {
+class TermService internal constructor(
+    private val plugin: MayorPlugin,
+    private val publishLifecycle: (ElectionLifecycleEvent) -> Unit,
+    private val refreshAnalytics: () -> Unit = {}
+) {
+    constructor(plugin: MayorPlugin) : this(plugin, { Bukkit.getPluginManager().callEvent(it) })
+
     private val plain = PlainTextComponentSerializer.plainText()
     private fun mmSafe(input: String): String = MiniMessageSafety.escapeUntrustedPlayerText(input)
 
@@ -232,17 +242,24 @@ class TermService(private val plugin: MayorPlugin) {
         }
     }
 
-    private suspend fun maybeBroadcastElectionOpen(now: Instant, electionTermIndex: Int) {
-        if (plugin.settings.isBlocked(SystemGateOption.BROADCASTS)) return
+    private suspend fun observeElectionOpen(now: Instant, electionTermIndex: Int) {
         if (electionTermIndex < 0) return
-        if (!plugin.config.getBoolean("election.broadcast.enabled", true)) return
         if (!isElectionOpen(now, electionTermIndex)) return
         if (plugin.store.electionOpenAnnounced(electionTermIndex)) return
 
-        // Mark first so if something downstream throws, we still avoid spamming every tick.
-        withContext(Dispatchers.IO) {
-            plugin.store.setElectionOpenAnnounced(electionTermIndex, true)
+        val observed = plugin.config.getInt("admin.last_open_event", -1) == electionTermIndex
+        val broadcast = !plugin.settings.isBlocked(SystemGateOption.BROADCASTS) &&
+            plugin.config.getBoolean("election.broadcast.enabled", true)
+        if (broadcast) {
+            withContext(Dispatchers.IO) {
+                plugin.store.setElectionOpenAnnounced(electionTermIndex, true)
+            }
+        } else if (!observed) {
+            plugin.config.set("admin.last_open_event", electionTermIndex)
+            plugin.saveConfig()
         }
+        if (!observed) publishLifecycle(ElectionOpenedEvent(electionTermIndex))
+        if (!broadcast) return
 
         val termHuman = electionTermIndex + 1
         val mode = broadcastMode()
@@ -609,6 +626,7 @@ class TermService(private val plugin: MayorPlugin) {
             plugin.saveConfig()
             invalidateScheduleCache()
             selfHealScheduleState(Instant.now(), allowActivationRecovery = false)
+            if (terminalCleared) refreshAnalytics()
             terminalCleared
         }
     }
@@ -656,9 +674,7 @@ class TermService(private val plugin: MayorPlugin) {
             val currentTerm = recovered.currentTerm
             val nextElectionTerm = recovered.nextElectionTerm
 
-            // Optional UX: announce once when elections become open.
-            // Stored in elections.yml so it survives restart/reload without spamming.
-            maybeBroadcastElectionOpen(now, nextElectionTerm)
+            observeElectionOpen(now, nextElectionTerm)
 
             // -----------------------------------------------------------------
             // 1) Catch-up guardrail (startup + normal runtime)
@@ -1089,18 +1105,23 @@ class TermService(private val plugin: MayorPlugin) {
                     // Suppress the "election open" broadcast after an extension.
                     plugin.store.setElectionOpenAnnounced(electionTerm, true)
                 }
-                invalidateScheduleCache()
             }
 
             clearElectionOverride(electionTerm)
             clearForcedMayor(electionTerm)
             plugin.saveConfig()
+            invalidateScheduleCache()
+            if (resolvedStart == null) {
+                publishLifecycle(ElectionFinalizedEvent(electionTerm, ElectionFinalizedEvent.Outcome.VACANT))
+            } else {
+                publishLifecycle(ElectionExtendedEvent(electionTerm))
+            }
             return
         }
 
         // 3) Mark winner
         withContext(Dispatchers.IO) {
-            plugin.store.setWinner(electionTerm, winnerEntry.uuid, winnerEntry.lastKnownName)
+            plugin.store.commitWinner(electionTerm, winnerEntry.uuid, winnerEntry.lastKnownName)
         }
         setTerminalVacant(electionTerm, false)
         setMayorVacant(electionTerm, false)
@@ -1137,6 +1158,7 @@ class TermService(private val plugin: MayorPlugin) {
         plugin.saveConfig()
         invalidateScheduleCache()
 
+        publishLifecycle(ElectionFinalizedEvent(electionTerm, ElectionFinalizedEvent.Outcome.ELECTED))
         completeTermActivation(
             termIndex = electionTerm,
             winnerUuid = winnerEntry.uuid,
@@ -1453,6 +1475,15 @@ class TermService(private val plugin: MayorPlugin) {
 
     private fun latestPersistedWinnerTerm(): Int? =
         runCatching { plugin.store.highestWinnerTermOrNull() }.getOrNull()
+
+    internal fun latestFinalizedElection(): Pair<Int, ElectionFinalizedEvent.Outcome>? {
+        val winner = latestPersistedWinnerTerm()
+        val vacant = latestTerminalVacantTerm()
+        if (winner != null && (vacant == null || winner >= vacant)) {
+            return winner to ElectionFinalizedEvent.Outcome.ELECTED
+        }
+        return vacant?.let { it to ElectionFinalizedEvent.Outcome.VACANT }
+    }
 
     private suspend fun reconcileScheduleToLatestWinner(
         now: Instant,

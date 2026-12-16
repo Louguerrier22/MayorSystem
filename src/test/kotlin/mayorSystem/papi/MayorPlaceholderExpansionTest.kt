@@ -5,6 +5,7 @@ import io.mockk.mockk
 import io.mockk.mockkStatic
 import io.mockk.unmockkStatic
 import io.mockk.verify
+import java.time.Instant
 import java.util.UUID
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -17,10 +18,12 @@ import mayorSystem.data.CandidateEntry
 import mayorSystem.data.CandidateStatus
 import mayorSystem.data.MayorStore
 import mayorSystem.elections.TermService
+import mayorSystem.elections.TermTimes
 import mayorSystem.service.NoDisplayRewardTagResolver
 import mayorSystem.service.PlayerDisplayNameService
 import mayorSystem.util.LeaderboardLimits
 import org.bukkit.Bukkit
+import org.bukkit.configuration.file.YamlConfiguration
 
 class MayorPlaceholderExpansionTest {
     private val store = mockk<MayorStore>()
@@ -108,5 +111,51 @@ class MayorPlaceholderExpansionTest {
 
         assertEquals("", expansion.onPlaceholderRequest(null, "leaderboard_999_votes"))
         verify { store.topCandidates(1, LeaderboardLimits.MAX_ENTRIES, includeRemoved = false) }
+    }
+
+    @Test
+    fun `privacy settings immediately hide live ranking fields even when cached`() {
+        val config = YamlConfiguration()
+        val plugin = mockk<MayorPlugin>(relaxed = true)
+        val entry = CandidateEntry(UUID.randomUUID(), "Alice", CandidateStatus.ACTIVE)
+        every { plugin.settings } answers { Settings.from(config) }
+        every { plugin.isReady() } returns true
+        every { plugin.termService } returns termService
+        every { plugin.store } returns store
+        every { termService.computeNow() } returns (0 to 1)
+        every { store.topCandidates(1, 1, includeRemoved = false) } returns listOf(entry to 9)
+        val expansion = MayorPlaceholderExpansion(plugin)
+
+        assertEquals("9", expansion.onPlaceholderRequest(null, "leaderboard_1_votes"))
+        for (key in listOf("election.hide_live_results", "election.anonymous_voting")) {
+            config.set(key, true)
+            for (field in listOf("name", "display_name", "votes", "uuid")) {
+                assertEquals("", expansion.onPlaceholderRequest(null, "leaderboard_1_$field"))
+            }
+            config.set(key, false)
+        }
+        assertEquals("9", expansion.onPlaceholderRequest(null, "leaderboard_1_votes"))
+        verify(exactly = 1) { store.topCandidates(1, 1, includeRemoved = false) }
+    }
+
+    @Test
+    fun `term and open status are available when live rankings are private`() {
+        val config = YamlConfiguration().apply { set("election.hide_live_results", true) }
+        val plugin = mockk<MayorPlugin>(relaxed = true)
+        every { plugin.config } returns config
+        every { plugin.isReady() } returns true
+        every { plugin.termService } returns termService
+        every { termService.computeNow() } returns (-1 to 0)
+        every { termService.isElectionOpen(any(), 0, persistPause = false) } returns true
+        val opens = Instant.parse("2026-12-12T00:00:00Z")
+        val closes = Instant.parse("2026-12-15T00:00:00Z")
+        every { termService.timesFor(0) } returns TermTimes(closes, Instant.parse("2026-12-29T00:00:00Z"), opens, closes)
+        val expansion = MayorPlaceholderExpansion(plugin)
+
+        assertEquals("", expansion.onPlaceholderRequest(null, "current_term"))
+        assertEquals("1", expansion.onPlaceholderRequest(null, "election_term"))
+        assertEquals("true", expansion.onPlaceholderRequest(null, "election_open"))
+        assertEquals(opens.toString(), expansion.onPlaceholderRequest(null, "election_opens_at"))
+        assertEquals(closes.toString(), expansion.onPlaceholderRequest(null, "election_closes_at"))
     }
 }

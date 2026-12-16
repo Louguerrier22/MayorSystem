@@ -97,6 +97,8 @@ class MayorStore(private val plugin: MayorPlugin) {
     fun highestWinnerTermOrNull(): Int? = backend.highestWinnerTermOrNull()
     fun setWinner(termIndex: Int, uuid: UUID, lastKnownName: String) =
         backend.setWinner(termIndex, uuid, lastKnownName)
+    internal fun commitWinner(termIndex: Int, uuid: UUID, lastKnownName: String) =
+        backend.commitWinner(termIndex, uuid, lastKnownName)
     fun clearWinner(termIndex: Int) = backend.clearWinner(termIndex)
 
     fun electionOpenAnnounced(termIndex: Int): Boolean =

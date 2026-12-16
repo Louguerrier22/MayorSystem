@@ -110,6 +110,13 @@ bedrock:
   forms:
     enabled: false
 
+integrations:
+  discordsrv:
+    enabled: false
+    channel: "mayorsystem"
+  plan:
+    enabled: false
+
 election:
   # If true, players can change their vote any time before voting closes.
   allow_vote_change: true

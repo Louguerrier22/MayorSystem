@@ -114,16 +114,52 @@ sealed class JdbcMayorStore(
     override fun highestWinnerTermOrNull(): Int? = readState { winners.keys.maxOrNull() }
 
     override fun setWinner(termIndex: Int, uuid: UUID, lastKnownName: String) = writeState {
-        winners[termIndex] = uuid
-        winnerNames[termIndex] = lastKnownName
+        recordWinner(termIndex, uuid, lastKnownName)
+        enqueueWrite { saveWinner(it, termIndex, uuid, lastKnownName) }
+    }
+
+    override fun commitWinner(termIndex: Int, uuid: UUID, lastKnownName: String) = mutationLock.withLock {
+        commitWrite { saveWinner(it, termIndex, uuid, lastKnownName) }
+        stateLock.write { recordWinner(termIndex, uuid, lastKnownName) }
+    }
+
+    private fun recordWinner(term: Int, uuid: UUID, name: String) {
+        winners[term] = uuid
+        winnerNames[term] = name
         everMayors.add(uuid)
-        enqueueWrite { c ->
-            c.prepareStatement(winnerUpsert).use {
-                it.setInt(1, termIndex)
-                it.setString(2, uuid.toString())
-                it.setString(3, lastKnownName)
-                it.executeUpdate()
+    }
+
+    private fun saveWinner(connection: Connection, term: Int, uuid: UUID, name: String) {
+        connection.prepareStatement(winnerUpsert).use {
+            it.setInt(1, term)
+            it.setString(2, uuid.toString())
+            it.setString(3, name)
+            it.executeUpdate()
+        }
+    }
+
+    private fun commitWrite(action: (Connection) -> Unit) {
+        check(healthy && initialized.get() && !executor.isShutdown) { "Store is unavailable" }
+        val persist = writes.track(queued = asyncWrites && !strictWrites) {
+            writeLock.withLock {
+                check(healthy) { "Store needs a reload" }
+                var committed = false
+                try {
+                    withConnection { connection ->
+                        runInTransaction(connection, onCommit = { committed = true }) {
+                            action(connection)
+                        }
+                    }
+                } catch (failure: Throwable) {
+                    if (!committed) throw failure
+                    plugin.logger.warning("Transaction committed but $backendName connection cleanup failed")
+                }
             }
+        }
+        if (asyncWrites && !strictWrites) {
+            CompletableFuture.supplyAsync({ runCatching(persist) }, executor).join().getOrThrow()
+        } else {
+            persist()
         }
     }
 
@@ -212,27 +248,9 @@ sealed class JdbcMayorStore(
             RegistrationMode.FORCE -> Unit
         }
         val next = activeRecord(previous, uuid, name).copy(perksLocked = true, perks = perks.toMutableSet())
-        val persist = writes.track(queued = asyncWrites && !strictWrites) {
-            writeLock.withLock {
-                check(healthy) { "Store needs a reload" }
-                var committed = false
-                try {
-                    withConnection { connection ->
-                        runInTransaction(connection, onCommit = { committed = true }) {
-                            upsertCandidateDb(connection, term, next)
-                            replacePerks(connection, term, uuid, next.perks)
-                        }
-                    }
-                } catch (failure: Throwable) {
-                    if (!committed) throw failure
-                    plugin.logger.warning("Registration committed but $backendName connection cleanup failed")
-                }
-            }
-        }
-        if (asyncWrites && !strictWrites) {
-            CompletableFuture.supplyAsync({ runCatching(persist) }, executor).join().getOrThrow()
-        } else {
-            persist()
+        commitWrite { connection ->
+            upsertCandidateDb(connection, term, next)
+            replacePerks(connection, term, uuid, next.perks)
         }
         stateLock.write {
             candidatesByTerm.computeIfAbsent(term) { ConcurrentHashMap() }[uuid] = next

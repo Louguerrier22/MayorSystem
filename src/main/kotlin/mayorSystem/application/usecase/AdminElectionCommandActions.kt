@@ -332,6 +332,7 @@ class AdminElectionCommandActions(
             plugin.config.set("admin.term_start_override", null)
             plugin.config.set("admin.mayor_vacant", null)
             plugin.config.set("admin.election_terminal_vacant", null)
+            plugin.config.set("admin.last_open_event", null)
             plugin.config.set("admin.pause", null)
             plugin.config.set("pause.enabled", false)
             plugin.config.set(FIRST_TERM_START_PATH, RESET_FIRST_TERM_START)

@@ -22,6 +22,9 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import mayorSystem.MayorPlugin
+import mayorSystem.api.events.ElectionExtendedEvent
+import mayorSystem.api.events.ElectionFinalizedEvent
+import mayorSystem.api.events.ElectionOpenedEvent
 import mayorSystem.config.Settings
 import mayorSystem.config.TiePolicy
 import mayorSystem.data.CandidateEntry
@@ -40,18 +43,21 @@ import org.bukkit.Bukkit
 import org.bukkit.OfflinePlayer
 import org.bukkit.configuration.file.YamlConfiguration
 import org.bukkit.entity.Player
+import org.bukkit.plugin.PluginManager
 import io.mockk.verify
 import io.mockk.verifyOrder
 
 class TermServiceTest {
     private val store = mockk<MayorStore>(relaxed = true)
     private val perks = mockk<PerkService>(relaxed = true, relaxUnitFun = true)
+    private val pluginManager = mockk<PluginManager>(relaxUnitFun = true)
     private val plain = PlainTextComponentSerializer.plainText()
 
     @BeforeTest
     fun setUpBukkit() {
         mockkStatic(Bukkit::class)
         every { Bukkit.isPrimaryThread() } returns true
+        every { Bukkit.getPluginManager() } returns pluginManager
         every { Bukkit.getPlayer(any<UUID>()) } returns null
         every { Bukkit.getOnlinePlayers() } returns mutableSetOf()
         every { Bukkit.getOfflinePlayer(any<UUID>()) } returns mockk<OfflinePlayer>(relaxed = true).also {
@@ -109,7 +115,7 @@ class TermServiceTest {
         verify(exactly = 0) {
             store.pickWinner(any(), any(), any(), any(), any())
             store.setCandidate(any(), any(), any())
-            store.setWinner(any(), any(), any())
+            store.commitWinner(any(), any(), any())
         }
     }
 
@@ -134,7 +140,7 @@ class TermServiceTest {
 
         assertEquals(null, checkNotNull(service.previewElection(now)).winner)
         assertEquals(incumbent, checkNotNull(service.previewElection(now)).winner)
-        verify(exactly = 0) { store.setWinner(any(), any(), any()) }
+        verify(exactly = 0) { store.commitWinner(any(), any(), any()) }
     }
 
     @Test
@@ -451,8 +457,72 @@ class TermServiceTest {
         assertTrue(ok)
         verifyOrder {
             store.registerCandidate(any(), mayor, "Alice", chosen, mayorSystem.data.store.RegistrationMode.FORCE)
+            store.commitWinner(1, mayor, "Alice")
+            pluginManager.callEvent(match {
+                it is ElectionFinalizedEvent && it.term == 1 && it.outcome == ElectionFinalizedEvent.Outcome.ELECTED
+            })
             perks.applyPerks(any(), any())
         }
+    }
+
+    @Test
+    fun `opening publishes once across ticks with in-game broadcasts disabled`() = runBlocking {
+        val config = YamlConfiguration()
+        val viewer = mockk<Player>(relaxed = true)
+        val sent = mutableListOf<Component>()
+        every { viewer.sendMessage(capture(sent)) } just runs
+        every { Bukkit.getOnlinePlayers() } returns mutableSetOf(viewer)
+        val service = termService(
+            firstTermStart = OffsetDateTime.now().plusDays(1),
+            overrides = arrayOf(
+                "election.broadcast.enabled" to false,
+                "election.broadcast.mode" to "CHAT",
+                "election.broadcast.open.chat_lines" to listOf("Polls open")
+            ),
+            config = config
+        )
+        var announced = false
+        every { store.electionOpenAnnounced(0) } answers { announced }
+        every { store.setElectionOpenAnnounced(0, true) } answers { announced = true }
+        repeat(2) { service.tickNow() }
+        verify(exactly = 1) { pluginManager.callEvent(any<ElectionOpenedEvent>()) }
+        assertTrue(sent.isEmpty())
+        assertFalse(announced)
+        config.set("election.broadcast.enabled", true)
+        repeat(2) { service.tickNow() }
+        assertTrue(announced)
+        assertEquals(1, sent.count { plain.serialize(it).contains("Polls open") })
+        verify(exactly = 1) { pluginManager.callEvent(any<ElectionOpenedEvent>()) }
+    }
+
+    @Test
+    fun `no candidates publishes an extension when the schedule can move`() = runBlocking {
+        val service = termService(
+            firstTermStart = OffsetDateTime.now().minusDays(1),
+            overrides = arrayOf("election.broadcast.enabled" to false)
+        )
+        every { store.winner(0) } returns null
+        every { store.pickWinner(0, any(), any(), any(), any()) } returns null
+
+        service.tickNow()
+
+        verify(exactly = 1) { pluginManager.callEvent(match { it is ElectionExtendedEvent && it.term == 0 }) }
+        verify(exactly = 0) { pluginManager.callEvent(any<ElectionFinalizedEvent>()) }
+    }
+
+    @Test
+    fun `failed winner write does not publish a finalized election`() = runBlocking {
+        val service = termService(
+            firstTermStart = OffsetDateTime.now().minusDays(10),
+            overrides = arrayOf("election.broadcast.enabled" to false)
+        )
+        val mayor = UUID.randomUUID()
+        every { store.commitWinner(1, mayor, "Alice") } throws IllegalStateException("winner write failed")
+
+        service.forceElectNow(mayor, "Alice")
+
+        verify(exactly = 1) { store.commitWinner(1, mayor, "Alice") }
+        verify(exactly = 0) { pluginManager.callEvent(any<ElectionFinalizedEvent>()) }
     }
 
     @Test
@@ -466,10 +536,15 @@ class TermServiceTest {
             "admin.election_terminal_vacant.2" to true
         )
 
-        val terminalCleared = service.clearAllOverridesForTerm(2)
-
         val plugin = readField(service, "plugin") as MayorPlugin
-        assertTrue(terminalCleared)
+        var refreshes = 0
+        val observed = TermService(plugin, {}, {
+            assertEquals(null, plugin.config.get("admin.election_terminal_vacant.2"))
+            refreshes++
+        })
+        assertTrue(observed.clearAllOverridesForTerm(2))
+        assertFalse(observed.clearAllOverridesForTerm(2))
+        assertEquals(1, refreshes)
         assertEquals(null, plugin.config.get("admin.election_override.2"))
         assertEquals(null, plugin.config.get("admin.forced_mayor.2"))
         assertEquals(null, plugin.config.get("admin.term_start_override.2"))

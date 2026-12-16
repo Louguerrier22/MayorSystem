@@ -25,6 +25,7 @@ interface StoreBackend {
     fun winnerName(termIndex: Int): String?
     fun highestWinnerTermOrNull(): Int?
     fun setWinner(termIndex: Int, uuid: UUID, lastKnownName: String)
+    fun commitWinner(termIndex: Int, uuid: UUID, lastKnownName: String)
     fun clearWinner(termIndex: Int)
 
     fun electionOpenAnnounced(termIndex: Int): Boolean

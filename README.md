@@ -17,6 +17,7 @@ MayorSystem is a fully customizable Paper 1.21.4+ mayor election plugin for serv
 - Optional Mayor NPC and leaderboard hologram displays.
 - Optional LuckPerms rank reward and DeluxeTags tag reward for the current mayor.
 - Drop-in optional integrations with Vault, PlaceholderAPI, Citizens, FancyNpcs, DecentHolograms, FancyHolograms, SystemSellAddon, and SystemSkyblockStyleAddon.
+- Opt-in DiscordSRV election announcements and Plan election statistics.
 - Admin menus, health checks, audit log, reload tools, and config default sync.
 - Public addon API for snapshots, events, and addon-provided perk sections.
 

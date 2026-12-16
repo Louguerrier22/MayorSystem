@@ -25,6 +25,7 @@ import mayorSystem.economy.EconomyHook
 import mayorSystem.elections.TermService
 import mayorSystem.hologram.LeaderboardHologramService
 import mayorSystem.integration.economy.VaultEconomyProvider
+import mayorSystem.integration.election.ElectionIntegrations
 import mayorSystem.integration.permissions.LuckPermsPermissionGroupProvider
 import mayorSystem.integration.text.NexoTextIntegration
 import mayorSystem.messaging.ChatPrompts
@@ -80,6 +81,7 @@ class MayorRuntime(private val plugin: MayorPlugin) {
     private var papiExpansion: MayorPlaceholderExpansion? = null
     private var apiService: MayorSystemApiImpl? = null
     private val nexoText = NexoTextIntegration(plugin)
+    private val electionIntegrations = ElectionIntegrations(plugin)
 
     fun isReady(): Boolean = readyState == ReadyState.READY && services.store.isReady()
 
@@ -118,7 +120,7 @@ class MayorRuntime(private val plugin: MayorPlugin) {
         services.prompts = ChatPrompts(plugin)
         services.updateNotifier = UpdateNotifier(plugin)
 
-        services.termService = TermService(plugin)
+        services.termService = TermService(plugin, electionIntegrations::publish, electionIntegrations::refreshPlan)
         services.mayorUsernamePrefix = MayorUsernamePrefixService(plugin)
         services.displayRewardTags = DisplayRewardTagResolver(plugin)
         services.playerDisplayNames = PlayerDisplayNameService(plugin, identityService = services.playerIdentities)
@@ -129,6 +131,7 @@ class MayorRuntime(private val plugin: MayorPlugin) {
         services.leaderboardHologram = LeaderboardHologramService(plugin)
 
         listenerRegistrar.registerStartupListeners()
+        plugin.server.pluginManager.registerEvents(electionIntegrations, plugin)
         services.mayorUsernamePrefix.onEnable()
         services.mayorNpc.onEnable()
         services.leaderboardHologram.onEnable()
@@ -144,6 +147,7 @@ class MayorRuntime(private val plugin: MayorPlugin) {
 
     fun disable() {
         nexoText.disable()
+        electionIntegrations.closePlan()
         listenerRegistrar.unregisterApiService(apiService)
         apiService = null
         stopTermRunner()
@@ -197,6 +201,7 @@ class MayorRuntime(private val plugin: MayorPlugin) {
 
     private fun beginConfigurationReload() {
         readyState = ReadyState.LOADING
+        electionIntegrations.closePlan()
         invalidateBootstrap()
         stopTermRunner()
     }
@@ -285,6 +290,7 @@ class MayorRuntime(private val plugin: MayorPlugin) {
         if (services.hasShowcase()) {
             services.showcase.sync()
         }
+        electionIntegrations.refreshPlan()
     }
 
     private fun applyTexts(prepared: ConfigPreflight.Ready) {
@@ -465,6 +471,7 @@ class MayorRuntime(private val plugin: MayorPlugin) {
 
                 updateTermRunnerState()
                 readyState = ReadyState.READY
+                electionIntegrations.refreshPlan()
                 if (services.hasMayorUsernamePrefix()) {
                     services.mayorUsernamePrefix.syncAllOnline()
                 }
