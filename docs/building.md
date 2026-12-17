@@ -19,7 +19,7 @@ io.github.louguerrier22:mayorsystem-api:<version>
 
 Addon projects should use the API package as a `compileOnly` dependency. The full MayorSystem plugin jar is still required on the server at runtime.
 
-Run `./gradlew apiJar` to build the API for this checkout. For 1.2.0, the output is `build/api-libs/MayorSystem-1.2.0-api.jar`. Use it to compile addons that listen for election events added in 1.2.0.
+Run `./gradlew apiJar` to build the API for this checkout. For 1.2.1, the output is `build/api-libs/MayorSystem-1.2.1-api.jar`. Use it to compile addons that listen for election events added in 1.2.0.
 
 ## Local Fat Jar
 ```bash
@@ -50,7 +50,7 @@ Use a trusted previous server JAR. The compatibility check loads its database im
 Use a trusted Paper test installation with an accepted `eula.txt` beside the Paper JAR and a compatible LuckPerms Bukkit JAR. The script creates a temporary server bound to loopback with fresh plugin data. It sets a forced winner, then writes slot 27 to `layouts/vote_confirm.yml` (valid slots are 0–26). Both validate and reload must reject the edit, leave the file untouched and keep the forced winner active. The script restores the layout, reloads the original settings, checks the election preview and stops the server. It leaves the test installation alone. Use `--cache` with a test server directory to reuse cached libraries or `--java` to choose the Java executable.
 
 ```sh
-python3 scripts/paper-smoke.py --paper /path/to/paper.jar --luckperms /path/to/LuckPerms.jar --plugin build/libs/MayorSystem-1.2.0.jar
+python3 scripts/paper-smoke.py --paper /path/to/paper.jar --luckperms /path/to/LuckPerms.jar --plugin build/libs/MayorSystem-1.2.1.jar
 ```
 
 ### Upgrade a test server
