@@ -10,6 +10,7 @@ MayorSystem supports SQLite and MySQL.
 - Config: `data.store.type: mysql`
 - Connection settings live under `data.store.mysql`.
 - Placeholder credentials such as `CHANGE_ME` are rejected.
+- TLS defaults to `sslMode=VERIFY_IDENTITY` for non-loopback hosts and `sslMode=REQUIRED` for loopback hosts when `use_ssl: true` and `ssl_mode` is blank. Set `data.store.mysql.ssl_mode` (`DISABLED`, `PREFERRED`, `REQUIRED`, `VERIFY_CA`, or `VERIFY_IDENTITY`) to override explicitly.
 
 ## Startup Safety
 Store startup is fail-closed. If the configured backend cannot load, MayorSystem disables itself instead of silently falling back to another backend and splitting election data.
@@ -30,8 +31,8 @@ Use the bundled `MayorSystem-<version>-all.jar` as a command-line tool with Java
 For the default SQLite location:
 
 ```sh
-java -jar MayorSystem-1.2.0-all.jar backup --offline sqlite plugins/MayorSystem/elections.db backups/elections-2026-12-15.sqlite
-java -jar MayorSystem-1.2.0-all.jar verify backups/elections-2026-12-15.sqlite
+java -jar MayorSystem-1.2.1-all.jar backup --offline sqlite plugins/MayorSystem/elections.db backups/elections-2026-12-15.sqlite
+java -jar MayorSystem-1.2.1-all.jar verify backups/elections-2026-12-15.sqlite
 ```
 
 Before a MySQL backup, have an administrator who can inspect all tables and triggers verify that the source is a dedicated MayorSystem database with no custom tables or triggers. A read-only account can see only the metadata MySQL exposes to it. The tool copies election rows and excludes server-side triggers and routines.
@@ -39,8 +40,8 @@ Before a MySQL backup, have an administrator who can inspect all tables and trig
 For MySQL, set `MAYORSYSTEM_MYSQL_USER` to an account with `SELECT` on the source database. Supply the password at the hidden prompt or inject `MAYORSYSTEM_MYSQL_PASSWORD` into the process environment for unattended use. Keep credentials out of command arguments and shell history.
 
 ```sh
-java -jar MayorSystem-1.2.0-all.jar backup --offline mysql db.example.net 3306 mayor_elections backups/elections-2026-12-15.sqlite
-java -jar MayorSystem-1.2.0-all.jar verify backups/elections-2026-12-15.sqlite
+java -jar MayorSystem-1.2.1-all.jar backup --offline mysql db.example.net 3306 mayor_elections backups/elections-2026-12-15.sqlite
+java -jar MayorSystem-1.2.1-all.jar verify backups/elections-2026-12-15.sqlite
 ```
 
 `mysql` verifies the server's TLS certificate and hostname. The issuing CA must be trusted by the JVM. For a database reached directly over loopback without TLS, use `mysql-local 127.0.0.1 <port> <database>` in place of the MySQL endpoint.
@@ -52,7 +53,7 @@ Choose a fresh destination without leftover SQLite journal, WAL or shared-memory
 Use the same snapshot from either backup command. For SQLite, choose a new filename in the plugin's data directory:
 
 ```sh
-java -jar MayorSystem-1.2.0-all.jar restore --offline backups/elections-2026-12-15.sqlite sqlite plugins/MayorSystem/elections-restored.db
+java -jar MayorSystem-1.2.1-all.jar restore --offline backups/elections-2026-12-15.sqlite sqlite plugins/MayorSystem/elections-restored.db
 ```
 
 After verification, set `data.store.type: sqlite` and `data.store.sqlite.file: elections-restored.db` when ready to switch.
@@ -60,7 +61,7 @@ After verification, set `data.store.type: sqlite` and `data.store.sqlite.file: e
 For MySQL, provision a separate empty database with `utf8mb4`. Use a restore account with `CREATE`, `SELECT`, `INSERT`, and `UPDATE` on that database. Set the restore account through the same environment variables or password prompt.
 
 ```sh
-java -jar MayorSystem-1.2.0-all.jar restore --offline backups/elections-2026-12-15.sqlite mysql db.example.net 3306 mayor_elections_new
+java -jar MayorSystem-1.2.1-all.jar restore --offline backups/elections-2026-12-15.sqlite mysql db.example.net 3306 mayor_elections_new
 ```
 
 After verification, set `data.store.type: mysql` and configure the new connection under `data.store.mysql`. Start the server and check known election state before reopening it to players.
@@ -82,7 +83,7 @@ The tool refuses unknown table layouts, malformed UUIDs, and text values above 1
 Stop every writer and back up the latest database with the current tool. Run this check on that new snapshot before returning to the previous nine-table version.
 
 ```sh
-java -jar MayorSystem-1.2.0-all.jar verify-rollback backups/elections-2026-12-15.sqlite
+java -jar MayorSystem-1.2.1-all.jar verify-rollback backups/elections-2026-12-15.sqlite
 ```
 
 Only proceed after the check passes. Restore the verified snapshot into a fresh destination with the current tool and point the older plugin at that destination. Keep the upgraded database and matching configuration intact. Never start the previous version directly on the upgraded database. It ignores runoff records. A pending term cleanup or format 2 snapshot blocks this downgrade. Continue with the current version and preserve the data.

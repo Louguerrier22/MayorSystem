@@ -510,10 +510,13 @@ class TermService internal constructor(
     }
 
     suspend fun forceMayorStepdownNow(mayorUuid: UUID, policy: MayorStepdownPolicy): Boolean {
-        if (policy == MayorStepdownPolicy.OFF) return false
+        val livePolicy = plugin.settings.mayorStepdownPolicy
+        if (policy == MayorStepdownPolicy.OFF || livePolicy == MayorStepdownPolicy.OFF) return false
         if (plugin.settings.isBlocked(SystemGateOption.SCHEDULE)) return false
 
         return stateLock.withLock {
+            val effectivePolicy = plugin.settings.mayorStepdownPolicy
+            if (effectivePolicy == MayorStepdownPolicy.OFF) return@withLock false
             val now = Instant.now()
             selfHealScheduleState(now, allowActivationRecovery = false)
             val (currentTerm, electionTerm) = compute(now)
@@ -525,7 +528,7 @@ class TermService internal constructor(
             val opened = pendingRunoff() != null || forceStartElectionNowInternal(now, electionTerm)
             if (!opened) return@withLock false
 
-            if (policy == MayorStepdownPolicy.NO_MAYOR) {
+            if (effectivePolicy == MayorStepdownPolicy.NO_MAYOR) {
                 if (!plugin.settings.isBlocked(SystemGateOption.PERKS)) {
                     try {
                         plugin.perks.clearPerks(currentTerm)

@@ -1,6 +1,6 @@
 {
   "name": "MayorSystem",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "minecraft": "Paper 1.21.4+",
   "java": "Java 21",
   "_apiCoordinateComment": "Only bump apiCoordinate after manually running the publish-maven-central-api GitHub Actions workflow for that version.",

@@ -824,15 +824,21 @@ sealed class JdbcMayorStore(
             onStart = emptyList(),
             onEnd = emptyList()
         )
-        requestsByTerm.computeIfAbsent(termIndex) { ConcurrentHashMap() }[id] = record.copy()
-        enqueueWrite { c ->
-            c.prepareStatement(
-                "INSERT INTO requests(term,id,candidate_uuid,title,description,status,created_at,on_start,on_end) " +
-                    "VALUES(?,?,?,?,?,?,?,?,?)"
-            ).use {
-                bindRequest(it, termIndex, record)
-                it.executeUpdate()
+        val termMap = requestsByTerm.computeIfAbsent(termIndex) { ConcurrentHashMap() }
+        termMap[id] = record.copy()
+        try {
+            enqueueWrite { c ->
+                c.prepareStatement(
+                    "INSERT INTO requests(term,id,candidate_uuid,title,description,status,created_at,on_start,on_end) " +
+                        "VALUES(?,?,?,?,?,?,?,?,?)"
+                ).use {
+                    bindRequest(it, termIndex, record)
+                    it.executeUpdate()
+                }
             }
+        } catch (t: Throwable) {
+            termMap.remove(id)
+            throw t
         }
         return id
     }

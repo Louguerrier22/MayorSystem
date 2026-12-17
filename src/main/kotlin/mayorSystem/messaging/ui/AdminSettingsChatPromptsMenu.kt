@@ -27,16 +27,25 @@ class AdminSettingsChatPromptsMenu(plugin: MayorPlugin) : Menu(plugin, "admin_se
 
         val s = plugin.settings
 
-        val help = listOf(
+        val stepHelp = listOf(
             g("menus.admin_settings_chat_prompts.left_right_5"),
-            g("menus.admin_settings_chat_prompts.shift_25"),
-            g("menus.admin_settings_chat_prompts.min_1_max_500")
+            g("menus.admin_settings_chat_prompts.shift_25")
         )
 
-        fun limit(slot: Int, material: Material, field: String, name: String, usage: String, current: () -> Int) {
-            val item = icon(material, g(name, mapOf("value" to current().toString())), help + listOf("", g(usage)))
+        fun limit(
+            slot: Int,
+            material: Material,
+            field: String,
+            name: String,
+            usage: String,
+            max: Int,
+            rangeKey: String,
+            current: () -> Int
+        ) {
+            val lore = stepHelp + listOf(g(rangeKey), "", g(usage))
+            val item = icon(material, g(name, mapOf("value" to current().toString())), lore)
             inv.confirmButton(slot, item) { p, click ->
-                val next = nextInt(current(), click) ?: return@confirmButton denyClick()
+                val next = nextInt(current(), click, max) ?: return@confirmButton denyClick()
                 saveSettingAndReopen(
                     p, "ux.chat_prompts.max_length.$field", next, "admin.settings.chat_prompts_set",
                     mapOf("field" to field, "value" to next.toString())
@@ -46,21 +55,27 @@ class AdminSettingsChatPromptsMenu(plugin: MayorPlugin) : Menu(plugin, "admin_se
 
         limit(11, Material.NAME_TAG, "bio",
             "menus.admin_settings_chat_prompts.bio_max_length",
-            "menus.admin_settings_chat_prompts.used_for_candidate_bio_editing"
+            "menus.admin_settings_chat_prompts.used_for_candidate_bio_editing",
+            500,
+            "menus.admin_settings_chat_prompts.min_1_max_500"
         ) { s.chatPromptMaxBioChars }
         limit(13, Material.OAK_SIGN, "title",
             "menus.admin_settings_chat_prompts.request_title_max_length",
-            "menus.admin_settings_chat_prompts.used_for_custom_perk_request_titles"
+            "menus.admin_settings_chat_prompts.used_for_custom_perk_request_titles",
+            128,
+            "menus.admin_settings_chat_prompts.min_1_max_128"
         ) { s.chatPromptMaxTitleChars }
         limit(15, Material.BOOK, "description",
             "menus.admin_settings_chat_prompts.request_description_max_length",
-            "menus.admin_settings_chat_prompts.used_for_custom_perk_request_descriptions"
+            "menus.admin_settings_chat_prompts.used_for_custom_perk_request_descriptions",
+            500,
+            "menus.admin_settings_chat_prompts.min_1_max_500"
         ) { s.chatPromptMaxDescChars }
 
         inv.link(18, Material.ARROW, g("menus.admin_settings_chat_prompts.back")) { AdminSettingsMenu(plugin) }
     }
 
-    private fun nextInt(current: Int, click: ClickType): Int? {
+    internal fun nextInt(current: Int, click: ClickType, max: Int = 500): Int? {
         val delta = when {
             click == ClickType.SHIFT_LEFT -> 25
             click == ClickType.SHIFT_RIGHT -> -25
@@ -68,7 +83,7 @@ class AdminSettingsChatPromptsMenu(plugin: MayorPlugin) : Menu(plugin, "admin_se
             click == ClickType.RIGHT -> -5
             else -> return null
         }
-        return (current + delta).coerceIn(1, 500)
+        return (current + delta).coerceIn(1, max)
     }
 }
 

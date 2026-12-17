@@ -252,8 +252,13 @@ internal class ConfigPreflight(private val directory: File, private val resource
             integer(path, 0..Int.MAX_VALUE)
         }
         integer("ux.chat_prompt_timeout_seconds", 30..Int.MAX_VALUE)
-        for (field in listOf("bio", "title", "description")) {
+        for (field in listOf("bio", "description")) {
             integer("ux.chat_prompts.max_length.$field", 1..500)
+        }
+        integer("ux.chat_prompts.max_length.title", 1..128)
+        check("data.store.mysql.ssl_mode", "Expected blank or one of DISABLED, PREFERRED, REQUIRED, VERIFY_CA, VERIFY_IDENTITY.") {
+            val raw = (it as? String)?.trim().orEmpty()
+            raw.isEmpty() || raw.uppercase() in setOf("DISABLED", "PREFERRED", "REQUIRED", "VERIFY_CA", "VERIFY_IDENTITY")
         }
         check("apply.cost", "Expected a finite non-negative amount.") { it is Number && it.toDouble() >= 0 }
     }

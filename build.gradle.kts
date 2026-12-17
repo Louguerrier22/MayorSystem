@@ -8,6 +8,7 @@ import org.gradle.api.tasks.bundling.Zip
 import org.gradle.process.ExecOperations
 import com.github.jengelman.gradle.plugins.shadow.tasks.ShadowJar
 import javax.inject.Inject
+import java.io.ByteArrayInputStream
 import java.util.zip.ZipFile
 
 abstract class GpgSignCentralPortalStagingTask @Inject constructor(
@@ -16,7 +17,7 @@ abstract class GpgSignCentralPortalStagingTask @Inject constructor(
     @get:Internal
     abstract val stagingDirectory: DirectoryProperty
 
-    @get:Input
+    @get:Internal
     abstract val signingPassword: Property<String>
 
     @TaskAction
@@ -35,16 +36,18 @@ abstract class GpgSignCentralPortalStagingTask @Inject constructor(
             throw GradleException("No staged Maven Central files were found to sign.")
         }
 
+        val passphraseBytes = signingPassword.get().toByteArray(Charsets.UTF_8)
         signableFiles.forEach { file ->
             execOperations.exec {
+                standardInput = ByteArrayInputStream(passphraseBytes)
                 commandLine(
                     "gpg",
                     "--batch",
                     "--yes",
                     "--pinentry-mode",
                     "loopback",
-                    "--passphrase",
-                    signingPassword.get(),
+                    "--passphrase-fd",
+                    "0",
                     "--armor",
                     "--detach-sign",
                     file.absolutePath
@@ -64,7 +67,7 @@ plugins {
 }
 
 group = "mayorSystem"
-version = "1.2.0"
+version = "1.2.1"
 
 // Capture once during configuration so task actions don't reach for Task.project at execution time.
 val pluginVersion = project.version.toString()

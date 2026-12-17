@@ -82,6 +82,9 @@ data:
       user: "CHANGE_ME"
       password: "CHANGE_ME"
       use_ssl: true
+      # Optional explicit Connector/J sslMode: DISABLED, PREFERRED, REQUIRED, VERIFY_CA, VERIFY_IDENTITY.
+      # When blank and use_ssl is true, remote hosts default to VERIFY_IDENTITY and loopback hosts default to REQUIRED.
+      ssl_mode: ""
       server_timezone: "UTC"
       params: ""
       # Connection pool size (HikariCP). Increase for busy servers.

@@ -1422,6 +1422,7 @@ menus:
     left_right_5: "<gray>Left/right:</gray> <white>+/-5</white>"
     shift_25: "<gray>Shift:</gray> <white>+/-25</white>"
     min_1_max_500: "<dark_gray>Min 1, max 500.</dark_gray>"
+    min_1_max_128: "<dark_gray>Min 1, max 128.</dark_gray>"
     bio_max_length: "<yellow>Bio max length:</yellow> <white>%value%</white>"
     used_for_candidate_bio_editing: "<gray>Used for candidate bio editing.</gray>"
     request_title_max_length: "<yellow>Request title max length:</yellow> <white>%value%</white>"

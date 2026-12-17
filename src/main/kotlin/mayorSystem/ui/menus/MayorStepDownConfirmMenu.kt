@@ -90,7 +90,13 @@ class MayorStepDownConfirmMenu(
                         plugin.gui.open(p, MainMenu(plugin))
                         return@trySerialized
                     }
-                    val ok = plugin.termService.forceMayorStepdownNow(p.uniqueId, policy)
+                    val livePolicy = plugin.settings.mayorStepdownPolicy
+                    if (livePolicy == MayorStepdownPolicy.OFF) {
+                        denyMsg(p, "public.stepdown_unavailable")
+                        plugin.gui.open(p, MainMenu(plugin))
+                        return@trySerialized
+                    }
+                    val ok = plugin.termService.forceMayorStepdownNow(p.uniqueId, livePolicy)
                     if (ok) {
                         plugin.messages.msg(p, "public.mayor_stepdown_accepted", mapOf("term" to electionTerm.toString()))
                     } else {

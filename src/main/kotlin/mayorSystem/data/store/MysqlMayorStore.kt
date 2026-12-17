@@ -14,6 +14,7 @@ class MysqlMayorStore(plugin: MayorPlugin) : JdbcMayorStore(plugin, "MySQL") {
     private val username = plugin.config.getString("data.store.mysql.user", "root") ?: "root"
     private val password = plugin.config.getString("data.store.mysql.password", "") ?: ""
     private val useSsl = plugin.config.getBoolean("data.store.mysql.use_ssl", false)
+    private val sslMode = plugin.config.getString("data.store.mysql.ssl_mode", "")?.trim().orEmpty()
     private val serverTimezone = plugin.config.getString("data.store.mysql.server_timezone", "UTC") ?: "UTC"
     private val params = plugin.config.getString("data.store.mysql.params", "") ?: ""
     private val poolSize = plugin.config.getInt("data.store.mysql.pool_size", 4).coerceAtLeast(1)
@@ -95,19 +96,32 @@ class MysqlMayorStore(plugin: MayorPlugin) : JdbcMayorStore(plugin, "MySQL") {
     private fun dataSource(): HikariDataSource =
         dataSource ?: throw IllegalStateException("MySQL store not loaded.")
 
-    private fun buildJdbcUrl(): String {
+    internal fun buildJdbcUrl(): String {
         val base = "jdbc:mysql://$host:$port/$database"
-        val extras = mutableListOf(
-            "useSSL=$useSsl",
-            "serverTimezone=$serverTimezone",
-            "useUnicode=true",
-            "characterEncoding=UTF-8"
-        )
-        val trimmed = params.trim()
+        val trimmed = params.trim().trimStart('?', '&')
+        val hasCustomTlsParam = Regex("(?i)(^|&)(sslMode|verifyServerCertificate)=").containsMatchIn(trimmed)
+        val resolvedSslMode = when {
+            sslMode.isNotEmpty() -> sslMode.uppercase()
+            !useSsl -> "DISABLED"
+            isLoopbackHost(host) -> "REQUIRED"
+            else -> "VERIFY_IDENTITY"
+        }
+        val extras = mutableListOf<String>()
+        if (!hasCustomTlsParam) {
+            extras.add("sslMode=$resolvedSslMode")
+        }
+        extras.add("serverTimezone=$serverTimezone")
+        extras.add("useUnicode=true")
+        extras.add("characterEncoding=UTF-8")
         if (trimmed.isNotEmpty()) {
-            extras.add(trimmed.trimStart('?', '&'))
+            extras.add(trimmed)
         }
         return base + "?" + extras.joinToString("&")
+    }
+
+    private fun isLoopbackHost(value: String): Boolean {
+        val normalized = value.trim().lowercase().removeSurrounding("[", "]")
+        return normalized == "localhost" || normalized == "127.0.0.1" || normalized == "::1"
     }
 
 }

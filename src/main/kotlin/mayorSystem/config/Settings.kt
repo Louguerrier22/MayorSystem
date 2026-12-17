@@ -178,7 +178,7 @@ data class Settings(
             val chatPromptMaxBioChars = cfg.getInt("ux.chat_prompts.max_length.bio", 50)
                 .coerceIn(1, 500)
             val chatPromptMaxTitleChars = cfg.getInt("ux.chat_prompts.max_length.title", 50)
-                .coerceIn(1, 500)
+                .coerceIn(1, 128)
             val chatPromptMaxDescChars = cfg.getInt("ux.chat_prompts.max_length.description", 50)
                 .coerceIn(1, 500)
 
